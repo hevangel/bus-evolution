@@ -302,7 +302,7 @@
     .compare-bar.show { display: flex; }
 
     dialog {
-      max-width: 920px;
+      max-width: 960px;
       width: calc(100% - 28px);
       max-height: 90vh;
       overflow-y: auto;
@@ -360,7 +360,7 @@
 
     .tut-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-template-columns: 1fr;
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -369,18 +369,31 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 14px 16px;
     }
     .tut-card .label {
       font-family: var(--mono);
-      font-size: 0.72rem;
-      color: var(--muted);
+      font-size: 0.74rem;
+      color: var(--accent);
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 4px;
+      letter-spacing: 0.05em;
+      font-weight: 700;
+      margin-bottom: 6px;
     }
     .tut-card .value {
-      font-size: 0.87rem;
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .tut-card .sub-box {
+      background: var(--bg-elev);
+      border-left: 3px solid var(--accent-2);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .tut-card .sub-box strong {
       color: var(--text);
     }
 
@@ -466,7 +479,7 @@
       <div>
         <h1>The Evolution of Computer Buses</h1>
         <p class="subtitle">
-          From 1960s mainframe channels to PCIe Gen 6.0 and CXL. Built for AI-native engineers who can ask AI for the <em>how</em>, and want deep clarity on the <em>why</em> and <em>what</em>.
+          From 1960s mainframe channels to PCIe Gen 6.0 and CXL. Built for AI-native engineers who can ask AI for the <em>how</em>, and want deep clarity on the <em>why</em>, <em>what</em>, and cross-protocol trade-offs.
         </p>
       </div>
       <div class="header-actions">
@@ -529,15 +542,49 @@
   </dialog>
 
   <script>
+    // Cross-protocol comparison library for deep architectural trade-offs
+    const CROSS_COMPARE = {
+      pins: {
+        parallel_cable: "vs. Edge Connectors (ISA/PCI) & Differential Serial (PCIe): IBM 360's dual shielded coax cables (Bus & Tag) could run tens of meters across a raised-floor data center, trading bulk and cable cost for distance and noise immunity. PC backplane slots (ISA, PCI) cut cabling cost by putting short copper traces on one PCB, while PCIe shrinks pin counts per lane to 4 differential pins (TX+/−, RX+/−) so it can scale speed by doubling bit-rate rather than adding wires.",
+        parallel_slot: "vs. Multiplexed (PCI/NuBus) & Serial (PCIe): Dedicated non-multiplexed address + data pins (UNIBUS, ISA, EISA) let address and data move without extra cycles, but balloon pin counts (up to 198 pins on EISA). Multiplexing AD0–AD31 (PCI, NuBus) cuts connector size roughly in half at the cost of one address phase per burst. Serial differential pairs (PCIe) eliminate wide parallel buses entirely, trading silicon SerDes complexity for massive pin efficiency.",
+        serial_lane: "vs. Wide Parallel Buses (PCI/PCI-X): A 64-bit parallel PCI-X slot needed 188 pins and tightly length-matched copper traces to fight clock skew. PCIe replaces that with 4 signal pins per lane—scaling from x1 (36 pins) to x16 (164 pins) and reaching 63–126 GB/s by raising per-lane frequency and switching to PAM4 rather than widening the slot."
+      },
+      arbitration: {
+        daisychain: "vs. Centralized REQ#/GNT# (PCI) & Credit Flow Control (PCIe): Daisy-chained Select/Grant priority (IBM 360, UNIBUS) is cheap in wiring because no per-slot arbiter pins are needed, but physically closer devices can starve farther ones and removing a card breaks the chain. PCI fixed this with dedicated REQ#/GNT# pairs for fair round-robin hidden arbitration. PCIe/HT/QPI eliminate shared-bus contention altogether using point-to-point switches and credit-based flow control.",
+        central_arb: "vs. Distributed Open-Collector (NuBus) & Switch Fabrics (PCIe): Central arbiters (MCA, EISA, PCI) make fairness policies easy to enforce in one chip, but limit slot counts because every slot needs dedicated control wires. NuBus avoided a central arbiter by using 4 open-collector ARB lines where masters self-arbitrate, while PCIe removes shared-bus arbitration entirely with packetized switches and virtual channels.",
+        credit_fabric: "vs. Shared-Bus Arbitration (PCI/FSB): In shared buses, devices fight for exclusive copper ownership before speaking. Credit-based point-to-point fabrics (PCIe, HT, QPI, CXL) give every sender its own lane and track receiver buffer credits—preventing packet drops and head-of-line blocking across Virtual Channels (Posted, Non-Posted, Response)."
+      },
+      discovery: {
+        manual: "vs. Geographic IDs (NuBus) & Extended Config Space (PCI/PCIe): Hardcoded jumpers/DIP switches (IBM 360, UNIBUS, S-100, ISA) required zero boot firmware and minimal silicon, but caused infamous IRQ/address conflicts. NuBus moved to hardwired slot IDs + Declaration ROM, MCA added software POS, and PCI/PCIe standardized 256B/4KB Configuration Space with recursive BDF (Bus/Device/Function) tree enumeration.",
+        config_space: "vs. Manual Jumpers (ISA) & Firmware Topology (QPI/HT): PCI's Configuration Space decoupled hardware discovery from human memory—an OS can walk the entire device tree and assign BARs automatically. Point-to-point CPU fabrics (HT, QPI/UPI) skip hot-plug slot discovery and rely on BIOS link training to map static socket topologies at boot.",
+        dvsec_tunnel: "vs. Native PCI BDF Enumeration: Modern standards like CXL and USB4/Thunderbolt preserve PCI's tree-discovery mental model so OS drivers keep working—CXL layers DVSEC capability headers onto PCIe CXL.io, while Thunderbolt/USB4 uses USB-C CC negotiation plus a Connection Manager to enumerate tunneled PCIe/DP/USB routers."
+      },
+      errorControl: {
+        parity: "vs. Hardware Retry/CRC (PCIe) & Mandatory FEC (PCIe 6.0 / USB4): Per-byte odd parity (IBM 360, PCI PAR/PERR#) is cheap—just 1 bit per byte—and catches single-bit flips, but it cannot detect even-bit bursts or recover automatically; usually the OS halts or logs an error. Serial protocols (PCIe, HT, QPI) add 32-bit CRC + hardware ACK/NAK replay buffers to silently fix errors in nanoseconds. At 64 GT/s PAM4, PCIe 6.0 adds always-on Forward Error Correction (FEC) to catch bit errors before they ever trigger a replay.",
+        none_nmi: "vs. Parity (PCI) & CRC+Replay (PCIe): Minimalist buses (S-100, ISA, VLB) skipped data-integrity checks completely or only offered a blunt NMI line (IOCHCK#), relying on short PCB traces and slow clocks. As speeds rose, silent bit flips became unacceptable—driving the progression from parity (PCI) to ECC (PCI-X Mode 2) to CRC+Replay (PCIe 1–5) to FEC+CRC (PCIe 6.0 / USB4).",
+        crc_replay: "vs. Simple Parity (PCI) & FEC (PCIe 6.0): 32-bit LCRC with a Data Link replay buffer guarantees lossless delivery over noisy links without interrupting the OS—far stronger than PCI's PERR# parity pin. Once signaling hits PAM4 (PCIe 6.0) or long external cables (USB4), raw bit-error rates rise enough that waiting for replay would hurt latency, so lightweight Forward Error Correction (FEC) fixes errors on the fly."
+      },
+      controlProtocol: {
+        async_tag: "vs. Synchronous Framed (PCI) & Packetized Flits (PCIe): Interlocked asynchronous handshakes (IBM 360 Tag lines, UNIBUS MSYN/SSYN, GPIB 3-wire) automatically adapt to any device speed—slow and fast peripherals coexist without wait-state counters—but round-trip propagation delay caps maximum throughput. Synchronous buses (ISA, PCI) remove handshake round-trips with a shared clock, and packetized serial buses (PCIe, CXL) embed the clock in the data stream (CDR) to break through multi-GHz ceilings.",
+        sync_strobe: "vs. Async Handshake (UNIBUS) & Layered Packets (PCIe): Shared-clock strobe cycles (ISA IOR/IOW, PCI FRAME#/IRDY#/TRDY#) deliver high efficiency on short PCB traces because every signal is sampled on a known clock edge. However, clock skew across 32–64 parallel wires caps frequencies at a few hundred MHz. PCIe replaces global strobes with self-clocked 3-layer packets (TLP, DLLP, Physical) and fixed 256B FLITs (PCIe 6.0).",
+        packet_layer: "vs. Synchronous Pin-Toggle Protocols (PCI/AGP): Instead of dedicating separate physical wires to FRAME#, IRDY#, TRDY#, and DEVSEL#, packetized serial protocols encode commands, addresses, and flow control inside headers (TLP/DLLP or coherent flits). That costs a tiny header/latency overhead, but lets one set of differential pairs evolve seamlessly from 2.5 GT/s (PCIe 1.0) to 64 GT/s (PCIe 6.0) and carry CXL memory semantics."
+      }
+    };
+
     const BUSES = [
       {
         id: "ibm360", name: "IBM System/360 I/O Channel", year: 1964, era: "Mainframe & Mini",
         type: "Parallel Channel", width: "8-bit + parity", bwMBs: 1.3,
         pins: "48 pins (two 24-pin Bus & Tag coax cables: Bus Out, Bus In, parity, and Tag control lines)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_cable,
         arbitration: "Centralized channel-initiated polling with daisy-chained Select Out / Select In priority.",
+        arbCmp: CROSS_COMPARE.arbitration.daisychain,
         discovery: "Hardcoded physical control-unit addresses via jumpers/switches; Sense command queries device ID.",
+        discCmp: CROSS_COMPARE.discovery.manual,
         errorControl: "Odd parity bit on every Bus Out / Bus In byte, plus hardware check-stop & Sense error codes.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Interlocked asynchronous handshake using Tag lines (Address, Command, Service, Status Out/In).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.async_tag,
         solved: "Decoupled the CPU from slow peripherals using dedicated I/O processors (channels).",
         changed: "Standardized peripheral attachment across an entire family of mainframes.",
         aged: "Exceptionally well — evolved into ESCON and FICON, still powering modern IBM Z mainframes.",
@@ -555,10 +602,15 @@
         id: "unibus", name: "DEC UNIBUS", year: 1969, era: "Mainframe & Mini",
         type: "Asynchronous Parallel", width: "16-bit data / 18-bit addr", bwMBs: 2.5,
         pins: "56 signal lines (16 Data, 18 Address, 2 Control, 4 Interrupt/Grant, arbitration, power/ground)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "4-level daisy-chained Bus Request (BR4–BR7) & Bus Grant (BG4–BG7), plus Non-Processor Request (NPR) for DMA.",
+        arbCmp: CROSS_COMPARE.arbitration.daisychain,
         discovery: "Fixed memory-mapped CSR (Control & Status Register) addresses configured by physical DIP switches/jumpers.",
+        discCmp: CROSS_COMPARE.discovery.manual,
         errorControl: "Optional parity lines (PA/PB); relies on bus timeout (NXM trap) if a slave fails to assert SSYN.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Fully asynchronous master-slave handshake (MSYN asserted by master, SSYN asserted by slave).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.async_tag,
         solved: "Eliminated separate CPU-memory and CPU-I/O buses by putting everything on one unified address space.",
         changed: "Pioneered memory-mapped I/O, a concept nearly every modern computer still uses.",
         aged: "Well for its era, eventually bottlenecked by a single shared bus.",
@@ -576,10 +628,15 @@
         id: "gpib", name: "IEEE-488 (GPIB / HP-IB)", year: 1972, era: "Mainframe & Mini",
         type: "Parallel Instrumentation Bus", width: "8-bit", bwMBs: 1,
         pins: "24 pins (8 DIO data, 3 handshake: DAV/NRFD/NDAC, 5 management: ATN/IFC/REN/SRQ/EOI, 8 ground)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_cable,
         arbitration: "Single Active Controller manages bus ownership; devices request attention via SRQ (Service Request) line.",
+        arbCmp: CROSS_COMPARE.arbitration.daisychain,
         discovery: "Manual DIP/menu addresses (0–30); SCPI *IDN? command identifies attached instruments.",
+        discCmp: CROSS_COMPARE.discovery.manual,
         errorControl: "Hardware handshake verifies every listener accepted each byte; no built-in CRC/parity on data.",
+        errCmp: CROSS_COMPARE.errorControl.none_nmi,
         controlProtocol: "3-wire interlocked wired-OR handshake (DAV, NRFD, NDAC) so the slowest listener paces the bus.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.async_tag,
         solved: "Let engineers daisy-chain lab instruments (oscilloscopes, multimeters) to a controller cleanly.",
         changed: "Introduced standardized controller/talker/listener protocols across vendors.",
         aged: "Remarkably well in engineering labs and test benches.",
@@ -597,10 +654,15 @@
         id: "s100", name: "S-100 Bus (Altair 8800)", year: 1974, era: "Parallel Expansion",
         type: "Shared Parallel", width: "8-bit (later 16-bit)", bwMBs: 2,
         pins: "100 pins (edge connector: separate 8-bit DI/DO buses, 16–24 addr, clock, interrupts, unregulated ±8V/+16V power)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Simple HOLD / HLDA (Hold Acknowledge) lines; later IEEE-696 added 4-bit Temporary Master Arbitration (TMA).",
+        arbCmp: CROSS_COMPARE.arbitration.daisychain,
         discovery: "None — users manually set I/O port and memory base addresses with jumpers or DIP switches.",
+        discCmp: CROSS_COMPARE.discovery.manual,
         errorControl: "None in the original Altair spec (prone to crosstalk); relied on external software/hardware checks.",
+        errCmp: CROSS_COMPARE.errorControl.none_nmi,
         controlProtocol: "Direct exposure of Intel 8080 CPU control signals (pSYNC, pDBIN, pWR, sM1, sMEMR, sINP, sOUT).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Gave early hobbyist microcomputers a modular backplane for RAM, serial cards, and disk controllers.",
         changed: "Sparked the first third-party PC expansion card ecosystem.",
         aged: "Poorly due to inconsistent pinouts and electrical noise; later standardized as IEEE-696.",
@@ -618,10 +680,15 @@
         id: "isa8", name: "ISA 8-bit (PC/XT Bus)", year: 1981, era: "Parallel Expansion",
         type: "Synchronous Parallel", width: "8-bit @ 4.77 MHz", bwMBs: 2.38,
         pins: "62 pins (8-bit data, 20-bit addr up to 1 MB, 6 usable IRQs, 3 usable DMA channels, ±5V/±12V power)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Single Intel 8237 DMA controller (DRQ1–3 / DACK1–3); no true expansion-card bus mastering.",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "None — manual DIP switches and jumpers for IRQ, DMA, and I/O port addresses.",
+        discCmp: CROSS_COMPARE.discovery.manual,
         errorControl: "IOCHCK# line triggers a Non-Maskable Interrupt (NMI) on fatal hardware/parity error.",
+        errCmp: CROSS_COMPARE.errorControl.none_nmi,
         controlProtocol: "Intel 8088-derived strobe cycles (IOR#/IOW#/MEMR#/MEMW#) with IOCHRDY wait states.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Provided a cheap, open expansion slot for the original IBM PC (5150) and PC/XT.",
         changed: "Ignited the global IBM PC clone and third-party add-in card ecosystem.",
         aged: "Lasted over a decade on motherboards; every 16-bit ISA slot accepted 8-bit cards.",
@@ -639,10 +706,15 @@
         id: "isa16", name: "ISA 16-bit (AT Bus)", year: 1984, era: "Parallel Expansion",
         type: "Synchronous Parallel", width: "16-bit @ 8.33 MHz", bwMBs: 8.33,
         pins: "98 pins (62-pin XT slot + new 36-pin extension: D8–D15, LA17–LA23, IRQ10–15, DRQ/DACK 5–7, MASTER#)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Cascaded dual 8237 DMA controllers + rudimentary bus mastering via MASTER# line.",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "Manual jumpers (later 1993 ISA PnP spec added a fragile serial isolation protocol).",
+        discCmp: CROSS_COMPARE.discovery.manual,
         errorControl: "Inherited IOCHCK# / NMI; still no parity or CRC on standard bus data transfers.",
+        errCmp: CROSS_COMPARE.errorControl.none_nmi,
         controlProtocol: "Adds MEMCS16#/IOCS16# and SBHE# so 8-bit and 16-bit cards coexist in the same slot.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Doubled data width and address space (16 MB) for the Intel 80286 IBM PC/AT without breaking XT cards.",
         changed: "Added a second daisy-chained 8259 PIC (IRQs 8–15) and second 8237 DMA controller.",
         aged: "Exceptionally well (~15+ years) until PCI replaced it at the turn of the millennium.",
@@ -660,10 +732,15 @@
         id: "nubus", name: "NuBus", year: 1984, era: "Parallel Expansion",
         type: "Synchronous Parallel", width: "32-bit @ 10 MHz", bwMBs: 40,
         pins: "96 pins (DIN 41612 3-row connector: multiplexed AD0–AD31, 4 geographic ID pins, arbitration, TM0/TM1, power)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Distributed fair arbitration using 4 open-collector ARB lines + RQST (no central arbiter required).",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "Geographic slot addressing via 4 hardwired ID pins per slot + on-card Declaration ROM.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Optional parity bit on AD bus and TM status codes indicating bus timeout or transfer errors.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Synchronous 10 MHz multiplexed address/data transfers driven by START, ACK, and TM0/TM1 lines.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Eliminated jumper switches with automatic card identification and fair bus arbitration.",
         changed: "Introduced early plug-and-play concepts and geographic slot addressing.",
         aged: "Moderately well; powered classic Macintosh II/Quadra systems until PCI replaced it.",
@@ -681,10 +758,15 @@
         id: "mca", name: "MCA (Micro Channel Architecture)", year: 1987, era: "Parallel Expansion",
         type: "Parallel", width: "16-bit / 32-bit @ 10 MHz", bwMBs: 40,
         pins: "116 pins (16-bit) or 182 pins (32-bit) with ground/power interleaved every 4th pin for EMI shielding",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Centralized 4-bit ARB bus supporting up to 15 bus masters + DMA with burst-mode fairness.",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "Programmable Option Select (POS): each card has a unique 16-bit ID configured by software via SETUP line.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Card-level CHCK error reporting and optional parity checking on address/data lines.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Asynchronous command strobe protocol (CMD, S0/S1, ADL, CD CHRDY) supporting level-triggered shared IRQs.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Fixed ISA's slow speed, lack of bus mastering, and painful IRQ conflicts.",
         changed: "Added software configuration (POS) and better electromagnetic shielding.",
         aged: "Technically strong, commercially failed due to IBM's strict licensing fees.",
@@ -702,10 +784,15 @@
         id: "eisa", name: "EISA (Extended ISA)", year: 1988, era: "Parallel Expansion",
         type: "Parallel", width: "32-bit @ 8.33 MHz", bwMBs: 33,
         pins: "198 pins (double-depth edge connector: upper row matches ISA, lower row adds 32-bit data/addr/burst signals)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Centralized EISA arbiter with 3-way rotating priority (CPU, DMA, and EISA bus masters).",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "Slot-specific AENx lines and 32-bit Product ID registers read by an EISA Configuration Utility (ECU).",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Bus timeout protection and ISA-compatible IOCHCK / NMI reporting.",
+        errCmp: CROSS_COMPARE.errorControl.none_nmi,
         controlProtocol: "Synchronous 8.33 MHz burst-mode protocol (START, CMD, MSBURST, SLBURST) with ISA compatibility.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Delivered 32-bit speed and auto-configuration without paying IBM MCA royalties.",
         changed: "Used a clever double-height connector that stayed backward-compatible with ISA cards.",
         aged: "Well in servers for a few years, quickly superseded by PCI.",
@@ -723,10 +810,15 @@
         id: "vlb", name: "VLB (VESA Local Bus)", year: 1992, era: "Parallel Expansion",
         type: "Local Parallel", width: "32-bit @ 33–40 MHz", bwMBs: 160,
         pins: "116-pin MCA-style inline extension behind a standard 16-bit ISA slot (direct 486 CPU pins)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Simple point-to-point LREQ / LGNT per slot (up to 3 slots max due to electrical loading).",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "No native bus discovery — relied on the attached ISA slot / driver configuration.",
+        discCmp: CROSS_COMPARE.discovery.manual,
         errorControl: "None beyond basic CPU bus ready/timeout (LRDY) signaling.",
+        errCmp: CROSS_COMPARE.errorControl.none_nmi,
         controlProtocol: "Directly mirrored the Intel 486 local bus protocol (ADS, M/IO, W/R, LRDY, LDEV).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "ISA was way too slow for Windows 3.1 video graphics and fast IDE drives.",
         changed: "Tapped directly into the 486 CPU's local bus for a massive bandwidth jump.",
         aged: "Poorly — tied tightly to the 486 architecture and electrically unstable with >2 cards.",
@@ -744,10 +836,15 @@
         id: "pci", name: "PCI (Peripheral Component Interconnect)", year: 1992, era: "Parallel Expansion",
         type: "Shared Parallel", width: "32-bit / 64-bit @ 33–66 MHz", bwMBs: 266,
         pins: "124 pins (32-bit) or 188 pins (64-bit): multiplexed AD0–AD31/63, C/BE, control, power (3.3V/5V), ground",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Centralized hidden arbitration with dedicated REQ# and GNT# pair per slot (overlaps with current transfer).",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "256-byte Configuration Space per device probed via unique IDSEL line during BIOS/OS enumeration.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Per-transaction PAR parity bit with PERR# (data parity) and SERR# (system/address error) signals.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Synchronous framed handshake using FRAME#, IRDY#, TRDY#, DEVSEL#, and STOP#; supports burst transfers.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Replaced the fragmented ISA/EISA/VLB/NuBus mess with a CPU-independent local bus.",
         changed: "Made true Plug-and-Play standard across both PCs and Macs.",
         aged: "Superbly — dominated for over a decade and still appears in specialized motherboards.",
@@ -765,10 +862,15 @@
         id: "agp", name: "AGP (Accelerated Graphics Port)", year: 1997, era: "Parallel Expansion",
         type: "Point-to-Point Parallel", width: "32-bit @ 66 MHz (up to 8x)", bwMBs: 2133,
         pins: "124 pins (132 with Pro extension): PCI-derived pins + Sideband Address (SBA0–SBA7) + differential strobes (AD_STB)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Point-to-point (single graphics card only) — no multi-slot contention with other peripherals.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Uses standard PCI Configuration Space (Device 0 on a dedicated PCI-to-AGP bridge) + AGP capability header.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Inherited PCI PAR/PERR#/SERR#; high-speed 4x/8x modes rely on source-synchronous strobes.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Pipelined split-transaction protocol separating requests (SBA) from data; up to 8 transfers per clock (8x).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "3D GPUs were saturating shared PCI bandwidth and competing with disk/network traffic.",
         changed: "Gave the graphics card a dedicated high-speed lane directly to system memory (GART).",
         aged: "Served its purpose for ~7 years until PCIe replaced both AGP and PCI.",
@@ -786,10 +888,15 @@
         id: "pcix", name: "PCI-X", year: 1998, era: "Parallel Expansion",
         type: "Shared Parallel", width: "64-bit @ 66–533 MHz", bwMBs: 4266,
         pins: "188 pins (backward compatible with 64-bit PCI slot layout, running at 3.3V/1.5V)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Centralized REQ#/GNT# arbiter; split transactions free the bus while a target prepares data.",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "Standard PCI Configuration Space enumeration with a PCI-X Capability Register.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Parity on Mode 1 (66–133 MHz); Mode 2 (266–533 MHz) adds 8-bit ECC across every 64-bit quadword.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Attribute-phase split transactions with source-synchronous strobes (Mode 2) replacing traditional wait states.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Servers needed far more bandwidth for RAID, Fibre Channel, and Gigabit Ethernet.",
         changed: "Pushed parallel PCI to extreme clock rates with split transactions.",
         aged: "Well in enterprise servers, eventually hit the physical wall of parallel clock skew.",
@@ -807,10 +914,15 @@
         id: "fsb", name: "FSB (Front-Side Bus)", year: 1993, era: "CPU Interconnect",
         type: "Shared Parallel", width: "64-bit", bwMBs: 12800,
         pins: "Dozens to hundreds of dedicated CPU socket pins (64-bit data, 32–36+ bit addr, differential strobes, control)",
+        pinsCmp: CROSS_COMPARE.pins.parallel_slot,
         arbitration: "Symmetric bus arbitration (BREQ/BPRI) among CPU cores/sockets and the Northbridge chipset.",
+        arbCmp: CROSS_COMPARE.arbitration.central_arb,
         discovery: "Fixed motherboard topology configured by BIOS straps and MSRs (not hot-plug or card-enumerated).",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Parity / ECC on address and data signals (especially on Xeon/server MP platforms) + Machine Check Architecture.",
+        errCmp: CROSS_COMPARE.errorControl.parity,
         controlProtocol: "Pipelined multi-phase protocol (Arbitration, Request, Snoop, Response, Data) with MESI cache snooping.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.sync_strobe,
         solved: "Connected the CPU directly to the Northbridge chipset (memory controller & graphics).",
         changed: "Scaled via double/quad-pumping data rates for 15+ years.",
         aged: "Eventually choked multi-core CPUs because all cores fought over one shared bus.",
@@ -828,10 +940,15 @@
         id: "ht", name: "HyperTransport (HT)", year: 2001, era: "CPU Interconnect",
         type: "Point-to-Point Serial", width: "Packetized lanes", bwMBs: 25600,
         pins: "Variable differential pairs per direction (2, 4, 8, 16, or 32 lanes + clock/control pairs)",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Point-to-point links with credit-based flow control (no shared-bus arbitration).",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Link-level initialization and topology enumeration by BIOS/firmware during boot.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "32-bit CRC (Cyclic Redundancy Check) on every packet plus link-level retry on error.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "Bidirectional packetized protocol with separate virtual channels (Posted, Non-Posted, Response).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "Replaced the bottlenecked shared FSB on AMD Athlon/Opteron processors.",
         changed: "Linked CPU sockets directly to each other and to I/O hubs at very low latency.",
         aged: "Very well; laid the groundwork for AMD Infinity Fabric.",
@@ -849,10 +966,15 @@
         id: "pcie1", name: "PCIe 1.0", year: 2003, era: "PCIe Generations",
         type: "Point-to-Point Serial (NRZ, 8b/10b)", width: "2.5 GT/s · 250 MB/s per lane (x16 = 4 GB/s)", bwMBs: 4000,
         pins: "36 (x1), 64 (x4), 98 (x8), 164 (x16) — 4 signal pins per lane (TX+/−, RX+/−) + refclk/power",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Switch-based point-to-point fabric with credit-based flow control and Virtual Channels.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "4 KB Extended Config Space per function via recursive BDF (Bus/Device/Function) enumeration.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "8b/10b line code (20% overhead), 32-bit LCRC with hardware ACK/NAK replay, optional ECRC & AER.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "3-layer packet stack (TLP, DLLP, Physical) with embedded clock recovery (CDR).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "Eliminated parallel clock skew and shared-bus contention forever.",
         changed: "Replaced shared parallel PCI/AGP with differential serial lanes while keeping 100% PCI software compatibility.",
         aged: "Set the foundational architecture still used 20+ years later.",
@@ -870,10 +992,15 @@
         id: "pcie2", name: "PCIe 2.0", year: 2007, era: "PCIe Generations",
         type: "Point-to-Point Serial (NRZ, 8b/10b)", width: "5.0 GT/s · 500 MB/s per lane (x16 = 8 GB/s)", bwMBs: 8000,
         pins: "Same physical slot & pinout as PCIe 1.0 (full backward & forward compatibility)",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Same credit-based switch fabric; introduced dynamic link-speed and link-width negotiation.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Standard BDF enumeration plus new PCIe 2.0 Link Control/Status 2 capability registers.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Kept 8b/10b + LCRC/ACK-NAK replay; added Completion Timeout Ranges & Access Control Services (ACS).",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "Doubled bit-rate to 5.0 GT/s; added dynamic power/speed downshifting when idle.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "Dual-GPU rigs, early SSDs, and 10GbE NICs were saturating PCIe 1.0.",
         changed: "Doubled transfer rate cleanly to 5 GT/s and introduced Access Control Services (ACS) for virtualization.",
         aged: "Extremely well — still found on legacy chipset lanes and low-end peripherals.",
@@ -891,10 +1018,15 @@
         id: "pcie3", name: "PCIe 3.0", year: 2010, era: "PCIe Generations",
         type: "Point-to-Point Serial (NRZ, 128b/130b)", width: "8.0 GT/s · 985 MB/s per lane (x16 = 15.75 GB/s)", bwMBs: 15750,
         pins: "Same physical connector & pinout; tighter PCB trace-loss budgets.",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Same switch/credit fabric; added AtomicOps (fetch-add, swap, CAS) across PCIe.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Standard BDF enumeration; added Equalization Control registers for link training.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Switched to 128b/130b encoding (only ~1.5% overhead!) + scrambling + 3-tap TX/RX equalization.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "Dropped 8b/10b; introduced multi-phase dynamic Link Equalization to fight signal attenuation.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "Eliminated the 20% 8b/10b tax so effective bandwidth nearly doubled without jumping straight to 10 GT/s.",
         changed: "Added 128b/130b scrambling, dynamic link equalization, and PCIe AtomicOps.",
         aged: "Legendary workhorse — dominated PCs, NVMe SSDs, and servers for nearly a decade.",
@@ -912,10 +1044,15 @@
         id: "pcie4", name: "PCIe 4.0", year: 2017, era: "PCIe Generations",
         type: "Point-to-Point Serial (NRZ, 128b/130b)", width: "16.0 GT/s · 1.97 GB/s per lane (x16 = 31.5 GB/s)", bwMBs: 31500,
         pins: "Same physical slot; requires low-loss PCB materials and retimers/redrivers for long traces.",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Same credit fabric; added Lane Margining at the Receiver and extended tags for deeper queues.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Standard BDF enumeration; added Receiver Lane Margining diagnostics.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Kept 128b/130b + LCRC/replay; tightened BER targets & added Lane Margining to catch marginal signals.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "Doubled signaling rate to 16 GT/s NRZ with improved equalization and optional retimers.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "400GbE NICs, fast NVMe SSDs, and multi-GPU servers were choking on PCIe 3.0.",
         changed: "Doubled throughput to 16 GT/s and introduced in-silicon Lane Margining diagnostics.",
         aged: "Very well — current mainstream standard in desktops, laptops, and many cloud servers.",
@@ -933,10 +1070,15 @@
         id: "pcie5", name: "PCIe 5.0", year: 2019, era: "PCIe Generations",
         type: "Point-to-Point Serial (NRZ, 128b/130b)", width: "32.0 GT/s · 3.94 GB/s per lane (x16 = 63 GB/s)", bwMBs: 63000,
         pins: "Same CEM slot (plus new EDSFF/MCIO server cables) with strict signal-integrity & power budgets.",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Same fabric; serves as the physical foundation for CXL 1.1 / 2.0 (ARB/MUX layer).",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Standard BDF + Alternate Protocol Negotiation (enabling CXL discovery over PCIe pins).",
+        discCmp: CROSS_COMPARE.discovery.dvsec_tunnel,
         errorControl: "Kept 128b/130b + LCRC/replay at 32 GT/s; pushes NRZ copper signaling to its absolute limit.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "32 GT/s NRZ with Alternate Protocol Negotiation so the same physical link can run CXL.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "AI training clusters, 400GbE/800GbE NICs, and CXL memory pooling demanded 63 GB/s per x16 slot.",
         changed: "Doubled speed to 32 GT/s NRZ and enabled CXL tunneling over standard PCIe connectors.",
         aged: "Current backbone of modern AI servers (H100/H200/B200 host interconnects).",
@@ -954,10 +1096,15 @@
         id: "pcie6", name: "PCIe 6.0", year: 2022, era: "PCIe Generations",
         type: "Point-to-Point Serial (PAM4, FLIT)", width: "64.0 GT/s · 7.88 GB/s per lane (x16 = 126 GB/s)", bwMBs: 126000,
         pins: "Same physical slot geometry; uses PAM4 (4 voltage levels = 2 bits per symbol) to double rate.",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Fixed 256-byte FLIT (Flow Control Unit) mode eliminates variable packet framing overhead.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Standard BDF enumeration with new Flit Mode & PAM4 capability structures.",
+        discCmp: CROSS_COMPARE.discovery.dvsec_tunnel,
         errorControl: "Mandatory lightweight Forward Error Correction (FEC) + CRC + L0p dynamic width scaling.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "PAM4 signaling + fixed 256B FLITs + Gray coding + L0p (resize active lanes without link reset).",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "Copper couldn't handle 64 GHz binary toggling, so PAM4 packs 2 bits into each voltage pulse.",
         changed: "Biggest physical-layer rewrite since PCIe 1.0: PAM4, mandatory FEC, fixed FLITs, and L0p.",
         aged: "Cutting edge — rolling out across next-gen AI and cloud silicon (2025–2026+).",
@@ -975,10 +1122,15 @@
         id: "qpi", name: "Intel QPI / UPI", year: 2008, era: "CPU Interconnect",
         type: "Point-to-Point Serial", width: "Coherent packetized lanes", bwMBs: 51200,
         pins: "20 differential lanes per direction (84 signal pins per link on QPI; expanded in UPI) + clock pair",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Direct point-to-point mesh/ring links with credit-based virtual network flow control.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Firmware/BIOS link training and socket topology mapping during boot.",
+        discCmp: CROSS_COMPARE.discovery.config_space,
         errorControl: "Link-level CRC (8-bit/16-bit) with flit-level retransmission, poison bit, and lane failover.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "Cache-coherent 5-layer flit protocol carrying snoop, home, data, and non-coherent messages.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "Replaced Intel's aging Front-Side Bus when integrated memory controllers arrived.",
         changed: "Provided cache-coherent links between multi-socket Xeon CPUs.",
         aged: "Still thriving as Ultra Path Interconnect (UPI) in modern servers.",
@@ -996,10 +1148,15 @@
         id: "tb", name: "Thunderbolt / USB4", year: 2011, era: "Modern Serial",
         type: "Tunneled Serial Cable", width: "Dual/quad high-speed lanes", bwMBs: 10000,
         pins: "24-pin reversible USB-C connector (TX1/RX1, TX2/RX2 differential pairs, CC config, SBU sideband, VBUS power)",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "Connection Manager assigns bandwidth across tunneled protocols (PCIe, DisplayPort, USB) via credit flow control.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "USB-C CC pin negotiation + Thunderbolt/USB4 Connection Manager enumerates daisy-chained routers & tunnels.",
+        discCmp: CROSS_COMPARE.discovery.dvsec_tunnel,
         errorControl: "Forward Error Correction (RS-FEC) in USB4/TB4+, CRC, and link-layer packet retry.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "Time-division packetized tunneling fabric that encapsulates native PCIe, DP, and USB3 packets over one cable.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "Brought internal PCIe and DisplayPort bandwidth outside the chassis over one thin cable.",
         changed: "Unified external storage, eGPUs, displays, and power delivery (now up to 80–120 Gbps).",
         aged: "Extremely well — merged with USB4 over USB-C.",
@@ -1017,10 +1174,15 @@
         id: "cxl", name: "CXL (Compute Express Link)", year: 2019, era: "Modern Serial",
         type: "Coherent Serial (over PCIe)", width: "PCIe physical layer", bwMBs: 128000,
         pins: "Reuses standard PCIe CEM / EDSFF / OCP physical connectors and differential lane pins",
+        pinsCmp: CROSS_COMPARE.pins.serial_lane,
         arbitration: "ARB/MUX layer dynamically arbitrates between CXL.io (PCIe), CXL.cache, and CXL.mem traffic per flit.",
+        arbCmp: CROSS_COMPARE.arbitration.credit_fabric,
         discovery: "Booted via standard PCIe CXL.io enumeration using CXL Designated Vendor-Specific Extended Capabilities (DVSEC).",
+        discCmp: CROSS_COMPARE.discovery.dvsec_tunnel,
         errorControl: "PCIe LCRC/replay plus enhanced 68B/256B flit CRC, retry, and RAS poison/containment handling.",
+        errCmp: CROSS_COMPARE.errorControl.crc_replay,
         controlProtocol: "Flex Bus multiplexing 3 protocols (CXL.io, CXL.cache, CXL.mem) over PCIe Gen 5/6 physical signaling.",
+        ctrlCmp: CROSS_COMPARE.controlProtocol.packet_layer,
         solved: "AI accelerators, GPUs, and memory expanders need cache-coherent sharing with CPUs.",
         changed: "Layered coherence and memory semantics directly on top of PCIe.",
         aged: "Rapidly growing as the backbone of modern data center and AI architectures.",
@@ -1135,13 +1297,40 @@
           <p>${b.aiAngle}</p>
         </div>
 
-        <div class="tut-grid">
-          <div class="tut-card"><div class="label">Pins & Connector</div><div class="value">${b.pins}</div></div>
-          <div class="tut-card"><div class="label">Arbitration</div><div class="value">${b.arbitration}</div></div>
-          <div class="tut-card"><div class="label">Device Discovery</div><div class="value">${b.discovery}</div></div>
-          <div class="tut-card"><div class="label">Error Control</div><div class="value">${b.errorControl}</div></div>
-          <div class="tut-card"><div class="label">Control Protocol</div><div class="value">${b.controlProtocol}</div></div>
-          <div class="tut-card"><div class="label">Longevity & Status</div><div class="value">${b.aged} <strong>Still around:</strong> ${b.stillAround}</div></div>
+        <div class="tut-section">
+          <h3>Deep Dive &amp; Cross-Protocol Trade-offs</h3>
+          <div class="tut-grid">
+            <div class="tut-card">
+              <div class="label">Pins &amp; Connector</div>
+              <div class="value">${b.pins}</div>
+              <div class="sub-box"><strong>Cross-protocol trade-off:</strong> ${b.pinsCmp}</div>
+            </div>
+            <div class="tut-card">
+              <div class="label">Arbitration</div>
+              <div class="value">${b.arbitration}</div>
+              <div class="sub-box"><strong>Cross-protocol trade-off:</strong> ${b.arbCmp}</div>
+            </div>
+            <div class="tut-card">
+              <div class="label">Device Discovery</div>
+              <div class="value">${b.discovery}</div>
+              <div class="sub-box"><strong>Cross-protocol trade-off:</strong> ${b.discCmp}</div>
+            </div>
+            <div class="tut-card">
+              <div class="label">Error Control</div>
+              <div class="value">${b.errorControl}</div>
+              <div class="sub-box"><strong>Cross-protocol trade-off:</strong> ${b.errCmp}</div>
+            </div>
+            <div class="tut-card">
+              <div class="label">Control Protocol</div>
+              <div class="value">${b.controlProtocol}</div>
+              <div class="sub-box"><strong>Cross-protocol trade-off:</strong> ${b.ctrlCmp}</div>
+            </div>
+            <div class="tut-card">
+              <div class="label">Longevity &amp; Status</div>
+              <div class="value">${b.aged}</div>
+              <div class="sub-box"><strong>Still around today?</strong> ${b.stillAround}</div>
+            </div>
+          </div>
         </div>
 
         <div class="tut-section">
