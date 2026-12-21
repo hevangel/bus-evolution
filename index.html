@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Evolution of Computer Buses</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elev: #121931;
+      --card: #161f3b;
+      --card-hover: #1d284a;
+      --border: #27345f;
+      --text: #e8edf7;
+      --muted: #9aa7c7;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --known: #22c55e;
+      --missed: #f59e0b;
+      --grid: rgba(56, 189, 248, 0.08);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f7fb;
+      --bg-elev: #ffffff;
+      --card: #ffffff;
+      --card-hover: #f0f5ff;
+      --border: #d7e0ef;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #6d28d9;
+      --known: #15803d;
+      --missed: #b45309;
+      --grid: rgba(2, 132, 199, 0.07);
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+        var(--bg);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.7rem, 3vw, 2.4rem);
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 680px;
+      font-size: 0.98rem;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      border-color: var(--accent);
+      background: var(--card-hover);
+    }
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+    }
+
+    .panel {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 26px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .dot.known { background: var(--known); }
+    .dot.missed { background: var(--missed); }
+
+    svg.chart {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .arch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 10px;
+    }
+
+    .arch-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: var(--card);
+    }
+
+    .arch-box h3 {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      color: var(--accent);
+    }
+
+    .arch-box p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: var(--card-hover);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .year {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge.known {
+      color: var(--known);
+      border-color: color-mix(in srgb, var(--known) 40%, transparent);
+      background: color-mix(in srgb, var(--known) 12%, transparent);
+    }
+    .badge.missed {
+      color: var(--missed);
+      border-color: color-mix(in srgb, var(--missed) 40%, transparent);
+      background: color-mix(in srgb, var(--missed) 12%, transparent);
+    }
+
+    .card h3 {
+      margin: 2px 0 0;
+      font-size: 1.08rem;
+    }
+
+    .specs {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .detail-row {
+      font-size: 0.86rem;
+      margin: 0;
+    }
+    .detail-row strong {
+      color: var(--text);
+    }
+    .detail-row span {
+      color: var(--muted);
+    }
+
+    .card-footer {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .compare-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-elev);
+      border: 1px solid var(--accent);
+      box-shadow: var(--shadow);
+      border-radius: 999px;
+      padding: 8px 16px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      z-index: 50;
+      font-size: 0.88rem;
+    }
+    .compare-bar.show { display: flex; }
+
+    dialog {
+      max-width: 780px;
+      width: calc(100% - 32px);
+      background: var(--bg-elev);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(2px);
+    }
+
+    table.compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 0.88rem;
+    }
+    table.compare-table th, table.compare-table td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.compare-table th {
+      background: var(--card);
+    }
+    .close-btn {
+      float: right;
+    }
+
+    footer {
+      margin-top: 36px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>The Evolution of Computer Buses</h1>
+        <p class="subtitle">
+          From 1960s mainframe channels to modern coherent serial interconnects — what changed, what problem each bus solved, how well it aged, and which essential buses sit between the ones you already know.
+        </p>
+      </div>
+      <div class="header-actions">
+        <button id="themeToggle" aria-label="Toggle light or dark mode">Light Mode</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="filter-group" id="eraFilters">
+        <button class="pill active" data-filter="all">All (18)</button>
+        <button class="pill" data-filter="known">You Know (7)</button>
+        <button class="pill" data-filter="missed">You Missed (11)</button>
+        <button class="pill" data-filter="Mainframe & Mini">Mainframe & Mini</button>
+        <button class="pill" data-filter="Parallel Expansion">Parallel Expansion</button>
+        <button class="pill" data-filter="CPU Interconnect">CPU Interconnect</button>
+        <button class="pill" data-filter="Modern Serial">Modern Serial</button>
+      </div>
+      <div class="legend">
+        <span><span class="dot known"></span>Known</span>
+        <span><span class="dot missed"></span>Missed / Essential</span>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Peak Bandwidth Over Time (Log Scale, MB/s)</h2>
+        <span style="font-size:0.82rem;color:var(--muted);">Hover any point for specs</span>
+      </div>
+      <svg id="bandwidthChart" class="chart" viewBox="0 0 920 270" role="img" aria-label="Logarithmic chart of computer bus bandwidth over time"></svg>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Parallel vs. Serial: The Fundamental Shift</h2>
+        <div>
+          <button id="toggleParallel" class="pill active">Parallel Shared Bus</button>
+          <button id="toggleSerial" class="pill">Point-to-Point Serial</button>
+        </div>
+      </div>
+      <div id="archContent" class="arch-grid"></div>
+    </section>
+
+    <section class="cards" id="busGrid"></section>
+
+    <footer>
+      Hosted on GitHub Pages · Source: <a href="https://github.com/hevangel/bus-evolution" target="_blank" rel="noopener">hevangel/bus-evolution</a>
+    </footer>
+  </div>
+
+  <div class="compare-bar" id="compareBar">
+    <span id="compareCount">0 selected</span>
+    <button id="openCompare" class="active">Compare</button>
+    <button id="clearCompare">Clear</button>
+  </div>
+
+  <dialog id="compareDialog">
+    <button class="close-btn" id="closeCompare">Close</button>
+    <h2 style="margin:0;">Side-by-Side Comparison</h2>
+    <div id="compareTableWrap"></div>
+  </dialog>
+
+  <script>
+    const BUSES = [
+      {
+        id: "ibm360", name: "IBM System/360 I/O Channel", year: 1964, era: "Mainframe & Mini", known: true,
+        type: "Parallel Channel", width: "8-bit + parity", bwMBs: 1.3,
+        solved: "Decoupled the CPU from slow peripherals using dedicated I/O processors (channels).",
+        changed: "Standardized peripheral attachment across an entire family of mainframes.",
+        aged: "Exceptionally well — evolved into ESCON and FICON, still powering modern IBM Z mainframes.",
+        stillAround: "Yes (as FICON / IBM Z)"
+      },
+      {
+        id: "unibus", name: "DEC UNIBUS", year: 1969, era: "Mainframe & Mini", known: false,
+        type: "Asynchronous Parallel", width: "16-bit data / 18-bit addr", bwMBs: 2.5,
+        solved: "Eliminated separate CPU-memory and CPU-I/O buses by putting everything on one unified address space.",
+        changed: "Pioneered memory-mapped I/O, a concept nearly every modern computer still uses.",
+        aged: "Well for its era, eventually bottlenecked by a single shared bus.",
+        stillAround: "No (legacy PDP-11)"
+      },
+      {
+        id: "gpib", name: "IEEE-488 (GPIB / HP-IB)", year: 1972, era: "Mainframe & Mini", known: false,
+        type: "Parallel Instrumentation Bus", width: "8-bit", bwMBs: 1,
+        solved: "Let engineers daisy-chain lab instruments (oscilloscopes, multimeters) to a controller cleanly.",
+        changed: "Introduced standardized controller/talker/listener protocols across vendors.",
+        aged: "Remarkably well in engineering labs and test benches.",
+        stillAround: "Yes (test equipment)"
+      },
+      {
+        id: "s100", name: "S-100 Bus (Altair 8800)", year: 1974, era: "Parallel Expansion", known: true,
+        type: "Shared Parallel", width: "8-bit (later 16-bit)", bwMBs: 2,
+        solved: "Gave early hobbyist microcomputers a modular backplane for RAM, serial cards, and disk controllers.",
+        changed: "Sparked the first third-party PC expansion card ecosystem.",
+        aged: "Poorly due to inconsistent pinouts and electrical noise; later standardized as IEEE-696.",
+        stillAround: "No (retro hobbyists)"
+      },
+      {
+        id: "isa", name: "ISA (Industry Standard Architecture)", year: 1981, era: "Parallel Expansion", known: true,
+        type: "Synchronous Parallel", width: "8-bit / 16-bit @ 8.33 MHz", bwMBs: 8,
+        solved: "Provided a low-cost, open expansion slot for the IBM PC and clones.",
+        changed: "Defined the PC clone market with widespread hardware compatibility.",
+        aged: "Great longevity (~20 years), though manual IRQ/DMA jumpers became painful.",
+        stillAround: "Rare (legacy industrial PCs)"
+      },
+      {
+        id: "nubus", name: "NuBus", year: 1984, era: "Parallel Expansion", known: false,
+        type: "Synchronous Parallel", width: "32-bit @ 10 MHz", bwMBs: 40,
+        solved: "Eliminated jumper switches with automatic card identification and fair bus arbitration.",
+        changed: "Introduced early plug-and-play concepts and geographic slot addressing.",
+        aged: "Moderately well; powered classic Macintosh II/Quadra systems until PCI replaced it.",
+        stillAround: "No"
+      },
+      {
+        id: "mca", name: "MCA (Micro Channel Architecture)", year: 1987, era: "Parallel Expansion", known: true,
+        type: "Parallel", width: "16-bit / 32-bit @ 10 MHz", bwMBs: 40,
+        solved: "Fixed ISA's slow speed, lack of bus mastering, and painful IRQ conflicts.",
+        changed: "Added software configuration (POS) and better electromagnetic shielding.",
+        aged: "Technically strong, commercially failed due to IBM's strict licensing fees.",
+        stillAround: "No"
+      },
+      {
+        id: "eisa", name: "EISA (Extended ISA)", year: 1988, era: "Parallel Expansion", known: false,
+        type: "Parallel", width: "32-bit @ 8.33 MHz", bwMBs: 33,
+        solved: "Delivered 32-bit speed and auto-configuration without paying IBM MCA royalties.",
+        changed: "Used a clever double-height connector that stayed backward-compatible with ISA cards.",
+        aged: "Well in servers for a few years, quickly superseded by PCI.",
+        stillAround: "No"
+      },
+      {
+        id: "vlb", name: "VLB (VESA Local Bus)", year: 1992, era: "Parallel Expansion", known: false,
+        type: "Local Parallel", width: "32-bit @ 33–40 MHz", bwMBs: 160,
+        solved: "ISA was way too slow for Windows 3.1 video graphics and fast IDE drives.",
+        changed: "Tapped directly into the 486 CPU's local bus for a massive bandwidth jump.",
+        aged: "Poorly — tied tightly to the 486 architecture and electrically unstable with >2 cards.",
+        stillAround: "No"
+      },
+      {
+        id: "pci", name: "PCI (Peripheral Component Interconnect)", year: 1992, era: "Parallel Expansion", known: true,
+        type: "Shared Parallel", width: "32-bit / 64-bit @ 33–66 MHz", bwMBs: 266,
+        solved: "Replaced the fragmented ISA/EISA/VLB/NuBus mess with a CPU-independent local bus.",
+        changed: "Made true Plug-and-Play standard across both PCs and Macs.",
+        aged: "Superbly — dominated for over a decade and still appears in specialized motherboards.",
+        stillAround: "Rare (legacy/industrial)"
+      },
+      {
+        id: "agp", name: "AGP (Accelerated Graphics Port)", year: 1997, era: "Parallel Expansion", known: true,
+        type: "Point-to-Point Parallel", width: "32-bit @ 66 MHz (up to 8x)", bwMBs: 2133,
+        solved: "3D GPUs were saturating shared PCI bandwidth and competing with disk/network traffic.",
+        changed: "Gave the graphics card a dedicated high-speed lane directly to system memory (GART).",
+        aged: "Served its purpose for ~7 years until PCIe replaced both AGP and PCI.",
+        stillAround: "No"
+      },
+      {
+        id: "pcix", name: "PCI-X", year: 1998, era: "Parallel Expansion", known: false,
+        type: "Shared Parallel", width: "64-bit @ 66–533 MHz", bwMBs: 4266,
+        solved: "Servers needed far more bandwidth for RAID, Fibre Channel, and Gigabit Ethernet.",
+        changed: "Pushed parallel PCI to extreme clock rates with split transactions.",
+        aged: "Well in enterprise servers, eventually hit the physical wall of parallel clock skew.",
+        stillAround: "No"
+      },
+      {
+        id: "fsb", name: "FSB (Front-Side Bus)", year: 1993, era: "CPU Interconnect", known: false,
+        type: "Shared Parallel", width: "64-bit", bwMBs: 12800,
+        solved: "Connected the CPU directly to the Northbridge chipset (memory controller & graphics).",
+        changed: "Scaled via double/quad-pumping data rates for 15+ years.",
+        aged: "Eventually choked multi-core CPUs because all cores fought over one shared bus.",
+        stillAround: "No"
+      },
+      {
+        id: "ht", name: "HyperTransport (HT)", year: 2001, era: "CPU Interconnect", known: false,
+        type: "Point-to-Point Serial", width: "Packetized lanes", bwMBs: 25600,
+        solved: "Replaced the bottlenecked shared FSB on AMD Athlon/Opteron processors.",
+        changed: "Linked CPU sockets directly to each other and to I/O hubs at very low latency.",
+        aged: "Very well; laid the groundwork for AMD Infinity Fabric.",
+        stillAround: "Evolved into Infinity Fabric"
+      },
+      {
+        id: "pcie", name: "PCIe (PCI Express)", year: 2003, era: "Modern Serial", known: true,
+        type: "Point-to-Point Serial", width: "x1 to x16 differential lanes", bwMBs: 64000,
+        solved: "Eliminated parallel clock skew and shared-bus contention forever.",
+        changed: "Switched to high-speed packetized serial lanes with embedded clocks, doubling speed every generation.",
+        aged: "Extraordinarily well — backward-compatible across 20+ years (Gen 1 through Gen 5/6).",
+        stillAround: "Yes (universal standard)"
+      },
+      {
+        id: "qpi", name: "Intel QPI / UPI", year: 2008, era: "CPU Interconnect", known: false,
+        type: "Point-to-Point Serial", width: "Coherent packetized lanes", bwMBs: 51200,
+        solved: "Replaced Intel's aging Front-Side Bus when integrated memory controllers arrived.",
+        changed: "Provided cache-coherent links between multi-socket Xeon CPUs.",
+        aged: "Still thriving as Ultra Path Interconnect (UPI) in modern servers.",
+        stillAround: "Yes (as Intel UPI)"
+      },
+      {
+        id: "tb", name: "Thunderbolt / USB4", year: 2011, era: "Modern Serial", known: false,
+        type: "Tunneled Serial Cable", width: "Dual/quad high-speed lanes", bwMBs: 10000,
+        solved: "Brought internal PCIe and DisplayPort bandwidth outside the chassis over one thin cable.",
+        changed: "Unified external storage, eGPUs, displays, and power delivery (now up to 80–120 Gbps).",
+        aged: "Extremely well — merged with USB4 over USB-C.",
+        stillAround: "Yes (mainstream)"
+      },
+      {
+        id: "cxl", name: "CXL (Compute Express Link)", year: 2019, era: "Modern Serial", known: false,
+        type: "Coherent Serial (over PCIe)", width: "PCIe physical layer", bwMBs: 128000,
+        solved: "AI accelerators, GPUs, and memory expanders need cache-coherent sharing with CPUs.",
+        changed: "Layered coherence and memory semantics directly on top of PCIe.",
+        aged: "Rapidly growing as the backbone of modern data center and AI architectures.",
+        stillAround: "Yes (cutting edge)"
+      }
+    ];
+
+    const ARCH_MODES = {
+      parallel: [
+        { title: "Shared Highway", body: "Multiple slots share the exact same physical copper traces. Only one device can talk at a time, causing contention as devices get faster." },
+        { title: "Clock Skew Problem", body: "At high frequencies, signals traveling along 32 or 64 parallel wires arrive at slightly different picoseconds, corrupting data." },
+        { title: "Complex Routing", body: "Wider buses demand dozens of length-matched traces on the motherboard, driving up cost and PCB layers." }
+      ],
+      serial: [
+        { title: "Dedicated Lanes", body: "Every device gets its own private point-to-point link to the CPU or switch. No fighting for the bus." },
+        { title: "Embedded Clock", body: "The clock signal is encoded inside the data stream itself using differential signaling, eliminating skew and enabling GHz speeds." },
+        { title: "Packetized & Scalable", body: "Data travels in packets over 1, 4, 8, or 16 lanes. Doubling speed per lane scales bandwidth effortlessly without adding pins." }
+      ]
+    };
+
+    const htmlEl = document.documentElement;
+    const themeToggle = document.getElementById("themeToggle");
+    function setTheme(theme) {
+      htmlEl.setAttribute("data-theme", theme);
+      localStorage.setItem("bus-theme", theme);
+      themeToggle.textContent = theme === "light" ? "Dark Mode" : "Light Mode";
+      renderChart();
+    }
+    const savedTheme = localStorage.getItem("bus-theme") ||
+      (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    setTheme(savedTheme);
+    themeToggle.addEventListener("click", () => {
+      setTheme(htmlEl.getAttribute("data-theme") === "light" ? "dark" : "light");
+    });
+
+    function renderArch(mode) {
+      const wrap = document.getElementById("archContent");
+      wrap.innerHTML = ARCH_MODES[mode].map(item => `
+        <div class="arch-box">
+          <h3>${item.title}</h3>
+          <p>${item.body}</p>
+        </div>
+      `).join("");
+    }
+    document.getElementById("toggleParallel").addEventListener("click", (e) => {
+      e.target.classList.add("active");
+      document.getElementById("toggleSerial").classList.remove("active");
+      renderArch("parallel");
+    });
+    document.getElementById("toggleSerial").addEventListener("click", (e) => {
+      e.target.classList.add("active");
+      document.getElementById("toggleParallel").classList.remove("active");
+      renderArch("serial");
+    });
+    renderArch("parallel");
+
+    let currentFilter = "all";
+    const selected = new Set();
+
+    function formatBW(mb) {
+      if (mb >= 1000) return (mb / 1000).toFixed(mb % 1000 === 0 ? 0 : 1) + " GB/s";
+      return mb + " MB/s";
+    }
+
+    function renderCards() {
+      const grid = document.getElementById("busGrid");
+      const items = BUSES.filter(b => {
+        if (currentFilter === "all") return true;
+        if (currentFilter === "known") return b.known;
+        if (currentFilter === "missed") return !b.known;
+        return b.era === currentFilter;
+      });
+      grid.innerHTML = items.map(b => `
+        <article class="card">
+          <div class="card-top">
+            <div>
+              <div class="year">${b.year} · ${b.era}</div>
+              <h3>${b.name}</h3>
+            </div>
+            <span class="badge ${b.known ? "known" : "missed"}">${b.known ? "Known" : "Missed"}</span>
+          </div>
+          <div class="specs">${b.type} · ${b.width} · ~${formatBW(b.bwMBs)}</div>
+          <p class="detail-row"><strong>Problem solved:</strong> <span>${b.solved}</span></p>
+          <p class="detail-row"><strong>What changed:</strong> <span>${b.changed}</span></p>
+          <p class="detail-row"><strong>How it aged:</strong> <span>${b.aged}</span></p>
+          <div class="card-footer">
+            <span><strong>Still around?</strong> ${b.stillAround}</span>
+            <label style="cursor:pointer;display:flex;align-items:center;gap:5px;">
+              <input type="checkbox" data-id="${b.id}" ${selected.has(b.id) ? "checked" : ""} /> Compare
+            </label>
+          </div>
+        </article>
+      `).join("");
+
+      grid.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const id = e.target.getAttribute("data-id");
+          if (e.target.checked) selected.add(id);
+          else selected.delete(id);
+          updateCompareBar();
+        });
+      });
+    }
+
+    function updateCompareBar() {
+      const bar = document.getElementById("compareBar");
+      document.getElementById("compareCount").textContent = `${selected.size} selected`;
+      bar.classList.toggle("show", selected.size > 0);
+    }
+
+    document.getElementById("clearCompare").addEventListener("click", () => {
+      selected.clear();
+      updateCompareBar();
+      renderCards();
+    });
+
+    document.getElementById("openCompare").addEventListener("click", () => {
+      const list = BUSES.filter(b => selected.has(b.id));
+      const cols = ["Year", "Era", "Architecture", "Width", "Peak Bandwidth", "Problem Solved", "How It Aged", "Still Around"];
+      const rows = [
+        b => b.year, b => b.era, b => b.type, b => b.width, b => "~" + formatBW(b.bwMBs),
+        b => b.solved, b => b.aged, b => b.stillAround
+      ];
+      let html = `<table class="compare-table"><thead><tr><th>Attribute</th>${list.map(b => `<th>${b.name}</th>`).join("")}</tr></thead><tbody>`;
+      cols.forEach((c, idx) => {
+        html += `<tr><th>${c}</th>${list.map(b => `<td>${rows[idx](b)}</td>`).join("")}</tr>`;
+      });
+      html += `</tbody></table>`;
+      document.getElementById("compareTableWrap").innerHTML = html;
+      document.getElementById("compareDialog").showModal();
+    });
+
+    document.getElementById("closeCompare").addEventListener("click", () => {
+      document.getElementById("compareDialog").close();
+    });
+
+    document.getElementById("eraFilters").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#eraFilters button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.getAttribute("data-filter");
+        renderCards();
+      });
+    });
+
+    function renderChart() {
+      const svg = document.getElementById("bandwidthChart");
+      const styles = getComputedStyle(document.documentElement);
+      const border = styles.getPropertyValue("--border").trim();
+      const muted = styles.getPropertyValue("--muted").trim();
+      const knownColor = styles.getPropertyValue("--known").trim();
+      const missedColor = styles.getPropertyValue("--missed").trim();
+      const accent = styles.getPropertyValue("--accent").trim();
+
+      const W = 920, H = 270, padL = 62, padR = 24, padT = 20, padB = 34;
+      const minY = 1960, maxY = 2022;
+      const minLog = Math.log10(0.5), maxLog = Math.log10(200000);
+
+      const x = year => padL + ((year - minY) / (maxY - minY)) * (W - padL - padR);
+      const y = bw => H - padB - ((Math.log10(bw) - minLog) / (maxLog - minLog)) * (H - padT - padB);
+
+      const yTicks = [1, 10, 100, 1000, 10000, 100000];
+      let out = "";
+      yTicks.forEach(t => {
+        const py = y(t);
+        out += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="${border}" stroke-dasharray="3,4" />`;
+        const label = t >= 1000 ? (t / 1000) + " GB/s" : t + " MB/s";
+        out += `<text x="${padL - 8}" y="${py + 4}" text-anchor="end" fill="${muted}" font-size="11" font-family="monospace">${label}</text>`;
+      });
+
+      for (let yr = 1960; yr <= 2020; yr += 10) {
+        const px = x(yr);
+        out += `<line x1="${px}" y1="${padT}" x2="${px}" y2="${H - padB}" stroke="${border}" opacity="0.4" />`;
+        out += `<text x="${px}" y="${H - 12}" text-anchor="middle" fill="${muted}" font-size="11" font-family="monospace">${yr}</text>`;
+      }
+
+      const sorted = [...BUSES].sort((a, b) => a.year - b.year);
+      const pathD = sorted.map((b, i) => `${i === 0 ? "M" : "L"}${x(b.year).toFixed(1)},${y(b.bwMBs).toFixed(1)}`).join(" ");
+      out += `<path d="${pathD}" fill="none" stroke="${accent}" stroke-width="2" opacity="0.55" />`;
+
+      sorted.forEach(b => {
+        const cx = x(b.year), cy = y(b.bwMBs);
+        const fill = b.known ? knownColor : missedColor;
+        out += `<g>
+          <circle cx="${cx}" cy="${cy}" r="5.5" fill="${fill}" stroke="#00000033" stroke-width="1">
+            <title>${b.name} (${b.year}) — ~${formatBW(b.bwMBs)}</title>
+          </circle>
+        </g>`;
+      });
+
+      svg.innerHTML = out;
+    }
+
+    renderCards();
+    renderChart();
+  </script>
+</body>
+</html>
