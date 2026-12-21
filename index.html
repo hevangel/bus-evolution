@@ -466,7 +466,7 @@
       <div>
         <h1>The Evolution of Computer Buses</h1>
         <p class="subtitle">
-          From 1960s mainframe channels to modern coherent serial interconnects. Built for AI-native engineers who can ask AI for the <em>how</em>, and want deep clarity on the <em>why</em> and <em>what</em>.
+          From 1960s mainframe channels to PCIe Gen 6.0 and CXL. Built for AI-native engineers who can ask AI for the <em>how</em>, and want deep clarity on the <em>why</em> and <em>what</em>.
         </p>
       </div>
       <div class="header-actions">
@@ -476,10 +476,11 @@
 
     <div class="controls">
       <div class="filter-group" id="eraFilters">
-        <button class="pill active" data-filter="all">All (18)</button>
+        <button class="pill active" data-filter="all">All (24)</button>
         <button class="pill" data-filter="Mainframe & Mini">Mainframe & Mini</button>
         <button class="pill" data-filter="Parallel Expansion">Parallel Expansion</button>
         <button class="pill" data-filter="CPU Interconnect">CPU Interconnect</button>
+        <button class="pill" data-filter="PCIe Generations">PCIe Generations</button>
         <button class="pill" data-filter="Modern Serial">Modern Serial</button>
       </div>
       <div class="hint-text">Click any bus card to open its full tutorial →</div>
@@ -614,24 +615,45 @@
         ]
       },
       {
-        id: "isa", name: "ISA (Industry Standard Architecture)", year: 1981, era: "Parallel Expansion",
-        type: "Synchronous Parallel", width: "8-bit / 16-bit @ 8.33 MHz", bwMBs: 8,
-        pins: "62 pins (8-bit XT) + 36 pins (16-bit AT) = 98 pins (addr, data, IRQ, DRQ/DACK, IOR/IOW, MEMR/MEMW, power)",
-        arbitration: "Centralized 8237 DMA controller using DRQ/DACK handshakes and fixed-priority IRQ lines (no true bus mastering originally).",
-        discovery: "Manual jumpers for IRQ/DMA/Base Address (late 1990s ISA PnP added a complex serial isolation sequence).",
-        errorControl: "Minimal — IOCHCK line signaled catastrophic parity/hardware error (triggering NMI); no data CRC.",
-        controlProtocol: "Synchronous strobe-based cycles (IOR/IOW/MEMR/MEMW) with optional IOCHRDY wait-state stretching.",
-        solved: "Provided a low-cost, open expansion slot for the IBM PC and clones.",
-        changed: "Defined the PC clone market with widespread hardware compatibility.",
-        aged: "Great longevity (~20 years), though manual IRQ/DMA jumpers became painful.",
-        stillAround: "Rare (legacy industrial PCs)",
-        mentalModel: "The 'everyone-speaks-8088' expansion slot: cheap enough to clone worldwide, rigid enough to become a 15-year bottleneck.",
-        whyInvented: "IBM wanted third-party developers to build add-in cards quickly for the IBM PC (5150). Publishing the spec turned ISA into the de facto global standard.",
-        coreTradeoff: "Massive ecosystem adoption and backward compatibility vs. manual jumper hell, fixed 8.33 MHz clock, and shared edge-triggered IRQs.",
-        aiAngle: "Standards win on distribution, not elegance. Understanding why ISA outlived technically superior MCA teaches you more about tech strategy than hardware alone.",
+        id: "isa8", name: "ISA 8-bit (PC/XT Bus)", year: 1981, era: "Parallel Expansion",
+        type: "Synchronous Parallel", width: "8-bit @ 4.77 MHz", bwMBs: 2.38,
+        pins: "62 pins (8-bit data, 20-bit addr up to 1 MB, 6 usable IRQs, 3 usable DMA channels, ±5V/±12V power)",
+        arbitration: "Single Intel 8237 DMA controller (DRQ1–3 / DACK1–3); no true expansion-card bus mastering.",
+        discovery: "None — manual DIP switches and jumpers for IRQ, DMA, and I/O port addresses.",
+        errorControl: "IOCHCK# line triggers a Non-Maskable Interrupt (NMI) on fatal hardware/parity error.",
+        controlProtocol: "Intel 8088-derived strobe cycles (IOR#/IOW#/MEMR#/MEMW#) with IOCHRDY wait states.",
+        solved: "Provided a cheap, open expansion slot for the original IBM PC (5150) and PC/XT.",
+        changed: "Ignited the global IBM PC clone and third-party add-in card ecosystem.",
+        aged: "Lasted over a decade on motherboards; every 16-bit ISA slot accepted 8-bit cards.",
+        stillAround: "No (retro PCs)",
+        mentalModel: "The original 8088 CPU's external bus turned into a 62-pin expansion slot—simple, cheap, and wide open to cloning.",
+        whyInvented: "IBM wanted fast time-to-market for the 5150 PC by letting external vendors build video, serial, floppy, and RAM cards.",
+        coreTradeoff: "Extreme simplicity and openness vs. 1 MB address limit, scarce IRQs, and painful manual jumper configuration.",
+        aiAngle: "Distribution beats elegance: publishing a dead-simple open interface turned IBM PC into the universal computing platform.",
         prompts: [
-          "Why did edge-triggered IRQs make sharing interrupts on ISA so unreliable?",
-          "How did backward compatibility both make ISA successful and eventually kill it?"
+          "Why did the 8-bit PC/XT bus only expose 20 address lines?",
+          "How did the 8237 DMA controller share the bus with the 8088 CPU?"
+        ]
+      },
+      {
+        id: "isa16", name: "ISA 16-bit (AT Bus)", year: 1984, era: "Parallel Expansion",
+        type: "Synchronous Parallel", width: "16-bit @ 8.33 MHz", bwMBs: 8.33,
+        pins: "98 pins (62-pin XT slot + new 36-pin extension: D8–D15, LA17–LA23, IRQ10–15, DRQ/DACK 5–7, MASTER#)",
+        arbitration: "Cascaded dual 8237 DMA controllers + rudimentary bus mastering via MASTER# line.",
+        discovery: "Manual jumpers (later 1993 ISA PnP spec added a fragile serial isolation protocol).",
+        errorControl: "Inherited IOCHCK# / NMI; still no parity or CRC on standard bus data transfers.",
+        controlProtocol: "Adds MEMCS16#/IOCS16# and SBHE# so 8-bit and 16-bit cards coexist in the same slot.",
+        solved: "Doubled data width and address space (16 MB) for the Intel 80286 IBM PC/AT without breaking XT cards.",
+        changed: "Added a second daisy-chained 8259 PIC (IRQs 8–15) and second 8237 DMA controller.",
+        aged: "Exceptionally well (~15+ years) until PCI replaced it at the turn of the millennium.",
+        stillAround: "Rare (legacy industrial PCs)",
+        mentalModel: "A brilliantly pragmatic extension: tack a 36-pin rear car onto the 8-bit bus so old cards keep plugging in while new AT cards go 2–3x faster.",
+        whyInvented: "The 16-bit 80286 CPU was throttled by the 8-bit XT bus. IBM had to double throughput and reach 16 MB RAM without stranding existing owners.",
+        coreTradeoff: "Preserved 100% XT backward compatibility, but inherited edge-triggered IRQ conflicts and a fixed 8.33 MHz ceiling.",
+        aiAngle: "The 36-pin extension pattern is pure engineering pragmatism—the same forward/backward compatibility mindset PCIe still uses with x1/x4/x8/x16 slots.",
+        prompts: [
+          "How did adding a second 8259 PIC and 8237 DMA preserve backward compatibility with 8-bit XT cards?",
+          "Why did ISA 16-bit stay locked at 8.33 MHz even when CPUs hit 100+ MHz?"
         ]
       },
       {
@@ -824,25 +846,129 @@
         ]
       },
       {
-        id: "pcie", name: "PCIe (PCI Express)", year: 2003, era: "Modern Serial",
-        type: "Point-to-Point Serial", width: "x1 to x16 differential lanes", bwMBs: 64000,
-        pins: "36 pins (x1), 64 (x4), 98 (x8), 164 (x16) — each lane uses 4 signal pins (TX+/TX−, RX+/RX−) + refclk/power",
-        arbitration: "Switch-based point-to-point fabric with credit-based flow control and virtual channels (no shared bus).",
-        discovery: "4 KB Extended Configuration Space per function probed via recursive Bus/Device/Function (BDF) tree enumeration.",
-        errorControl: "Layered: 8b/10b or 128b/130b framing, 32-bit LCRC with hardware ACK/NAK replay buffer, optional ECRC & AER.",
-        controlProtocol: "3-layer packet stack (Transaction/TLP, Data Link/DLLP, Physical) with embedded clock recovery (CDR).",
+        id: "pcie1", name: "PCIe 1.0", year: 2003, era: "PCIe Generations",
+        type: "Point-to-Point Serial (NRZ, 8b/10b)", width: "2.5 GT/s · 250 MB/s per lane (x16 = 4 GB/s)", bwMBs: 4000,
+        pins: "36 (x1), 64 (x4), 98 (x8), 164 (x16) — 4 signal pins per lane (TX+/−, RX+/−) + refclk/power",
+        arbitration: "Switch-based point-to-point fabric with credit-based flow control and Virtual Channels.",
+        discovery: "4 KB Extended Config Space per function via recursive BDF (Bus/Device/Function) enumeration.",
+        errorControl: "8b/10b line code (20% overhead), 32-bit LCRC with hardware ACK/NAK replay, optional ECRC & AER.",
+        controlProtocol: "3-layer packet stack (TLP, DLLP, Physical) with embedded clock recovery (CDR).",
         solved: "Eliminated parallel clock skew and shared-bus contention forever.",
-        changed: "Switched to high-speed packetized serial lanes with embedded clocks, doubling speed every generation.",
-        aged: "Extraordinarily well — backward-compatible across 20+ years (Gen 1 through Gen 5/6).",
-        stillAround: "Yes (universal standard)",
-        mentalModel: "A miniature Ethernet network inside your computer that pretends to be a 1992 PCI bus so legacy OS software still understands it.",
-        whyInvented: "Parallel clock skew hit a physical wall around a few hundred MHz. Differential serial lanes with embedded clocks broke through to multi-GHz speeds.",
-        coreTradeoff: "Higher protocol complexity (SerDes, CDR, packet framing, replay buffers) in exchange for effortless per-generation speed doubling and far fewer pins.",
-        aiAngle: "PCIe is the circulatory system of AI servers: GPUs, NVMe SSDs, and 400G/800G NICs all fight over PCIe lane topologies, switches, and root-complex bandwidth.",
+        changed: "Replaced shared parallel PCI/AGP with differential serial lanes while keeping 100% PCI software compatibility.",
+        aged: "Set the foundational architecture still used 20+ years later.",
+        stillAround: "Legacy (backward compatible)",
+        mentalModel: "A miniature Ethernet network inside your PC that pretends to be a 1992 PCI bus so operating systems didn't have to be rewritten.",
+        whyInvented: "Parallel buses hit a physical wall from clock skew. Serial differential pairs with embedded clocks broke through to multi-GHz speeds.",
+        coreTradeoff: "20% bandwidth lost to 8b/10b encoding overhead and added SerDes complexity, in exchange for rock-solid DC balance and clock recovery.",
+        aiAngle: "The blueprint for nearly every high-speed interconnect in modern AI servers: layered packets, credit flow control, and SerDes lanes.",
         prompts: [
-          "Why does removing the separate clock wire actually let PCIe run orders of magnitude faster?",
-          "Why does PCIe keep the 3-layer stack (TLP, DLLP, Physical) instead of flattening it?",
-          "Why do multi-GPU training clusters still need NVLink on top of PCIe?"
+          "Why did PCIe 1.0 give up 20% of raw bandwidth to 8b/10b encoding?",
+          "Why did PCIe keep the 3-layer stack (TLP, DLLP, Physical) instead of flattening it?"
+        ]
+      },
+      {
+        id: "pcie2", name: "PCIe 2.0", year: 2007, era: "PCIe Generations",
+        type: "Point-to-Point Serial (NRZ, 8b/10b)", width: "5.0 GT/s · 500 MB/s per lane (x16 = 8 GB/s)", bwMBs: 8000,
+        pins: "Same physical slot & pinout as PCIe 1.0 (full backward & forward compatibility)",
+        arbitration: "Same credit-based switch fabric; introduced dynamic link-speed and link-width negotiation.",
+        discovery: "Standard BDF enumeration plus new PCIe 2.0 Link Control/Status 2 capability registers.",
+        errorControl: "Kept 8b/10b + LCRC/ACK-NAK replay; added Completion Timeout Ranges & Access Control Services (ACS).",
+        controlProtocol: "Doubled bit-rate to 5.0 GT/s; added dynamic power/speed downshifting when idle.",
+        solved: "Dual-GPU rigs, early SSDs, and 10GbE NICs were saturating PCIe 1.0.",
+        changed: "Doubled transfer rate cleanly to 5 GT/s and introduced Access Control Services (ACS) for virtualization.",
+        aged: "Extremely well — still found on legacy chipset lanes and low-end peripherals.",
+        stillAround: "Yes (chipset/legacy I/O)",
+        mentalModel: "Same highway, twice the speed limit—plus the first real traffic-isolation tools (ACS) needed for virtual machines.",
+        whyInvented: "GPUs needed more bandwidth without changing motherboard slots, and early cloud virtualization needed safe peer-to-peer DMA isolation.",
+        coreTradeoff: "Still paid the heavy 20% 8b/10b tax, making 5 GT/s the last stop before encoding had to be overhauled.",
+        aiAngle: "ACS (Access Control Services) is critical in multi-tenant GPU servers—it controls whether peer-to-peer traffic can bypass the IOMMU.",
+        prompts: [
+          "Why is PCIe Access Control Services (ACS) a big deal for GPU passthrough in VMs?",
+          "How does PCIe dynamic link-speed negotiation save power without dropping devices?"
+        ]
+      },
+      {
+        id: "pcie3", name: "PCIe 3.0", year: 2010, era: "PCIe Generations",
+        type: "Point-to-Point Serial (NRZ, 128b/130b)", width: "8.0 GT/s · 985 MB/s per lane (x16 = 15.75 GB/s)", bwMBs: 15750,
+        pins: "Same physical connector & pinout; tighter PCB trace-loss budgets.",
+        arbitration: "Same switch/credit fabric; added AtomicOps (fetch-add, swap, CAS) across PCIe.",
+        discovery: "Standard BDF enumeration; added Equalization Control registers for link training.",
+        errorControl: "Switched to 128b/130b encoding (only ~1.5% overhead!) + scrambling + 3-tap TX/RX equalization.",
+        controlProtocol: "Dropped 8b/10b; introduced multi-phase dynamic Link Equalization to fight signal attenuation.",
+        solved: "Eliminated the 20% 8b/10b tax so effective bandwidth nearly doubled without jumping straight to 10 GT/s.",
+        changed: "Added 128b/130b scrambling, dynamic link equalization, and PCIe AtomicOps.",
+        aged: "Legendary workhorse — dominated PCs, NVMe SSDs, and servers for nearly a decade.",
+        stillAround: "Yes (widely used)",
+        mentalModel: "The efficiency leap: stopped wasting 1 in every 5 bits on 8b/10b and added smart equalizers so copper traces could carry 8 GT/s reliably.",
+        whyInvented: "Going to 10 GT/s with 8b/10b was too expensive electrically. Switching to 128b/130b doubled usable throughput at just 8 GT/s.",
+        coreTradeoff: "Much smarter SerDes training/equalization and tighter PCB design in exchange for nearly 98.5% line efficiency.",
+        aiAngle: "PCIe 3.0 x4 (NVMe) and x16 (GPUs) powered the first deep-learning boom. AtomicOps laid groundwork for lock-free accelerator coordination.",
+        prompts: [
+          "How did 128b/130b encoding nearly double PCIe throughput while only raising clock rate from 5 to 8 GT/s?",
+          "What problem does PCIe dynamic link equalization solve at high frequencies?"
+        ]
+      },
+      {
+        id: "pcie4", name: "PCIe 4.0", year: 2017, era: "PCIe Generations",
+        type: "Point-to-Point Serial (NRZ, 128b/130b)", width: "16.0 GT/s · 1.97 GB/s per lane (x16 = 31.5 GB/s)", bwMBs: 31500,
+        pins: "Same physical slot; requires low-loss PCB materials and retimers/redrivers for long traces.",
+        arbitration: "Same credit fabric; added Lane Margining at the Receiver and extended tags for deeper queues.",
+        discovery: "Standard BDF enumeration; added Receiver Lane Margining diagnostics.",
+        errorControl: "Kept 128b/130b + LCRC/replay; tightened BER targets & added Lane Margining to catch marginal signals.",
+        controlProtocol: "Doubled signaling rate to 16 GT/s NRZ with improved equalization and optional retimers.",
+        solved: "400GbE NICs, fast NVMe SSDs, and multi-GPU servers were choking on PCIe 3.0.",
+        changed: "Doubled throughput to 16 GT/s and introduced in-silicon Lane Margining diagnostics.",
+        aged: "Very well — current mainstream standard in desktops, laptops, and many cloud servers.",
+        stillAround: "Yes (mainstream)",
+        mentalModel: "The last 'normal' two-level (NRZ) generation before physics forced radical changes in motherboard materials and signaling.",
+        whyInvented: "Data-center networking (100/200GbE), NVMe storage, and early AI accelerators needed 2x throughput without redesigning the slot.",
+        coreTradeoff: "Significantly shorter trace reach without expensive low-loss PCB laminates or active retimer chips.",
+        aiAngle: "Lane Margining became essential for keeping huge GPU racks reliable—you can measure signal eye health in production before bit errors happen.",
+        prompts: [
+          "Why did PCIe 4.0 force server makers to adopt retimers and low-loss PCB materials?",
+          "What is Lane Margining at the Receiver and why does it matter at hyperscale?"
+        ]
+      },
+      {
+        id: "pcie5", name: "PCIe 5.0", year: 2019, era: "PCIe Generations",
+        type: "Point-to-Point Serial (NRZ, 128b/130b)", width: "32.0 GT/s · 3.94 GB/s per lane (x16 = 63 GB/s)", bwMBs: 63000,
+        pins: "Same CEM slot (plus new EDSFF/MCIO server cables) with strict signal-integrity & power budgets.",
+        arbitration: "Same fabric; serves as the physical foundation for CXL 1.1 / 2.0 (ARB/MUX layer).",
+        discovery: "Standard BDF + Alternate Protocol Negotiation (enabling CXL discovery over PCIe pins).",
+        errorControl: "Kept 128b/130b + LCRC/replay at 32 GT/s; pushes NRZ copper signaling to its absolute limit.",
+        controlProtocol: "32 GT/s NRZ with Alternate Protocol Negotiation so the same physical link can run CXL.",
+        solved: "AI training clusters, 400GbE/800GbE NICs, and CXL memory pooling demanded 63 GB/s per x16 slot.",
+        changed: "Doubled speed to 32 GT/s NRZ and enabled CXL tunneling over standard PCIe connectors.",
+        aged: "Current backbone of modern AI servers (H100/H200/B200 host interconnects).",
+        stillAround: "Yes (current data center)",
+        mentalModel: "The final boss of traditional binary (NRZ) copper signaling—and the physical rocket pad that launched CXL.",
+        whyInvented: "AI/ML clusters and 400/800GbE networks needed massive host-to-accelerator bandwidth immediately, plus a path to coherent memory (CXL).",
+        coreTradeoff: "Extreme heat, power, and PCB cost; trace lengths often drop to just inches without retimers or twinax cables.",
+        aiAngle: "Every flagship AI server today runs PCIe 5.0 between CPUs, GPUs, NVMe pools, and InfiniBand/Ethernet NICs.",
+        prompts: [
+          "Why is 32 GT/s considered the practical ceiling for NRZ signaling on standard PCB copper?",
+          "How does PCIe 5.0 Alternate Protocol Negotiation enable CXL?"
+        ]
+      },
+      {
+        id: "pcie6", name: "PCIe 6.0", year: 2022, era: "PCIe Generations",
+        type: "Point-to-Point Serial (PAM4, FLIT)", width: "64.0 GT/s · 7.88 GB/s per lane (x16 = 126 GB/s)", bwMBs: 126000,
+        pins: "Same physical slot geometry; uses PAM4 (4 voltage levels = 2 bits per symbol) to double rate.",
+        arbitration: "Fixed 256-byte FLIT (Flow Control Unit) mode eliminates variable packet framing overhead.",
+        discovery: "Standard BDF enumeration with new Flit Mode & PAM4 capability structures.",
+        errorControl: "Mandatory lightweight Forward Error Correction (FEC) + CRC + L0p dynamic width scaling.",
+        controlProtocol: "PAM4 signaling + fixed 256B FLITs + Gray coding + L0p (resize active lanes without link reset).",
+        solved: "Copper couldn't handle 64 GHz binary toggling, so PAM4 packs 2 bits into each voltage pulse.",
+        changed: "Biggest physical-layer rewrite since PCIe 1.0: PAM4, mandatory FEC, fixed FLITs, and L0p.",
+        aged: "Cutting edge — rolling out across next-gen AI and cloud silicon (2025–2026+).",
+        stillAround: "Yes (next-gen standard)",
+        mentalModel: "Switching from Morse code (on/off) to 4 distinct tones (PAM4)—twice the data in the same frequency, guarded by always-on FEC.",
+        whyInvented: "Doubling NRZ to 64 GT/s hits a brick wall of copper attenuation. PAM4 keeps the Nyquist frequency at 16 GHz while delivering 64 GT/s.",
+        coreTradeoff: "Smaller voltage eyes mean higher raw bit-error rates, requiring mandatory low-latency FEC and fixed 256B FLITs (still <2 ns penalty).",
+        aiAngle: "Direct answer to AI scale-out: 126 GB/s bidirectional per x16 slot, paired with CXL 3.x for disaggregated memory fabrics.",
+        prompts: [
+          "Why does switching from NRZ to PAM4 force PCIe 6.0 to adopt mandatory Forward Error Correction?",
+          "Why did PCIe 6.0 switch from variable-length packets to fixed 256-byte FLITs?"
         ]
       },
       {
@@ -919,11 +1045,11 @@
         { tag: "Control Protocol", title: "Global Clock / Strobe Handshakes", body: "Asynchronous MSYN/SSYN handshakes (UNIBUS) or synchronous framed cycles (PCI FRAME#/IRDY#/TRDY#) limited by signal skew across parallel wires." }
       ],
       serial: [
-        { tag: "Pins & Wiring", title: "Few High-Speed Differential Pairs", body: "Each lane uses just 4 signal pins (TX+/TX−, RX+/RX−). Scales bandwidth by doubling bit-rate or adding lanes (x1, x4, x8, x16) without 64-wire trace bundles." },
+        { tag: "Pins & Wiring", title: "Few High-Speed Differential Pairs", body: "Each lane uses just 4 signal pins (TX+/TX−, RX+/RX−). Scales bandwidth by doubling bit-rate (or PAM4) and adding lanes (x1, x4, x8, x16) without 64-wire trace bundles." },
         { tag: "Arbitration", title: "Point-to-Point & Credits", body: "Devices get private links to a switch or CPU root complex. Credit-based flow control and virtual channels eliminate shared-bus fighting." },
         { tag: "Device Discovery", title: "Tree & Fabric Enumeration", body: "Recursive Bus/Device/Function (BDF) discovery over Extended Configuration Space, USB-C CC negotiation, or CXL DVSEC capabilities." },
-        { tag: "Error Control", title: "CRC, Replay & FEC", body: "Every packet is protected by 32-bit CRC (plus Forward Error Correction on USB4/PCIe 6.0). Corrupted packets are automatically retransmitted in hardware." },
-        { tag: "Control Protocol", title: "Layered Packetized Flits", body: "Embedded clock recovery (CDR) replaces separate clock wires. Transaction, Data Link, and Physical layers carry TLP/DLLP or coherent flits bidirectionally." }
+        { tag: "Error Control", title: "CRC, Replay & FEC", body: "Every packet is protected by 32-bit CRC (plus mandatory FEC on PCIe 6.0 / USB4). Corrupted packets are automatically retransmitted in hardware." },
+        { tag: "Control Protocol", title: "Layered Packetized Flits", body: "Embedded clock recovery (CDR) replaces separate clock wires. Transaction, Data Link, and Physical layers carry TLP/DLLP or fixed 256B FLITs bidirectionally." }
       ]
     };
 
@@ -1142,7 +1268,7 @@
       const accent = styles.getPropertyValue("--accent").trim();
 
       const W = 920, H = 270, padL = 62, padR = 24, padT = 20, padB = 34;
-      const minY = 1960, maxY = 2022;
+      const minY = 1960, maxY = 2024;
       const minLog = Math.log10(0.5), maxLog = Math.log10(200000);
 
       const x = year => padL + ((year - minY) / (maxY - minY)) * (W - padL - padR);
