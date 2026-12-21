@@ -75,7 +75,7 @@
     .subtitle {
       margin: 0;
       color: var(--muted);
-      max-width: 680px;
+      max-width: 720px;
       font-size: 0.98rem;
     }
 
@@ -126,6 +126,11 @@
       border-radius: 999px;
       padding: 6px 14px;
       font-size: 0.82rem;
+    }
+
+    .hint-text {
+      font-size: 0.83rem;
+      color: var(--muted);
     }
 
     .panel {
@@ -207,6 +212,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      cursor: pointer;
       transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
 
@@ -216,11 +222,28 @@
       background: var(--card-hover);
     }
 
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
     .year {
       font-family: var(--mono);
       font-size: 0.78rem;
       color: var(--accent);
       font-weight: 700;
+    }
+
+    .open-cta {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+      border-radius: 999px;
+      padding: 2px 9px;
+      white-space: nowrap;
     }
 
     .card h3 {
@@ -246,46 +269,6 @@
       color: var(--text);
     }
     .detail-row span {
-      color: var(--muted);
-    }
-
-    details.arch-details {
-      margin-top: 2px;
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 0.83rem;
-    }
-    details.arch-details summary {
-      cursor: pointer;
-      font-weight: 600;
-      color: var(--accent);
-      list-style: none;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    details.arch-details summary::-webkit-details-marker { display: none; }
-    details.arch-details summary::after {
-      content: "+";
-      font-family: var(--mono);
-      font-size: 0.95rem;
-    }
-    details.arch-details[open] summary::after {
-      content: "−";
-    }
-    .arch-kv {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-      display: grid;
-      gap: 6px;
-    }
-    .arch-kv div strong {
-      color: var(--text);
-    }
-    .arch-kv div span {
       color: var(--muted);
     }
 
@@ -319,18 +302,126 @@
     .compare-bar.show { display: flex; }
 
     dialog {
-      max-width: 900px;
-      width: calc(100% - 32px);
+      max-width: 920px;
+      width: calc(100% - 28px);
+      max-height: 90vh;
+      overflow-y: auto;
       background: var(--bg-elev);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
+      border-radius: 18px;
+      padding: 24px;
       box-shadow: var(--shadow);
     }
     dialog::backdrop {
-      background: rgba(0, 0, 0, 0.55);
-      backdrop-filter: blur(2px);
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(3px);
+    }
+
+    .dialog-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .dialog-meta {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .tut-section {
+      margin-bottom: 18px;
+    }
+    .tut-section h3 {
+      margin: 0 0 6px;
+      font-size: 0.96rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-family: var(--mono);
+    }
+    .tut-section p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--text);
+    }
+
+    .tut-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .tut-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .tut-card .label {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .tut-card .value {
+      font-size: 0.87rem;
+      color: var(--text);
+    }
+
+    .tut-callout {
+      background: color-mix(in srgb, var(--accent) 10%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .tut-callout h4 {
+      margin: 0 0 6px;
+      font-size: 0.9rem;
+      color: var(--accent);
+    }
+    .tut-callout p {
+      margin: 0;
+      font-size: 0.9rem;
+    }
+
+    .prompt-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+    .prompt-list li {
+      font-size: 0.89rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .prompt-list li strong {
+      color: var(--text);
+    }
+
+    .dialog-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      margin-top: 10px;
+      gap: 10px;
     }
 
     .table-scroll {
@@ -375,7 +466,7 @@
       <div>
         <h1>The Evolution of Computer Buses</h1>
         <p class="subtitle">
-          From 1960s mainframe channels to modern coherent serial interconnects — including pins, arbitration, device discovery, error control, and control protocols.
+          From 1960s mainframe channels to modern coherent serial interconnects. Built for AI-native engineers who can ask AI for the <em>how</em>, and want deep clarity on the <em>why</em> and <em>what</em>.
         </p>
       </div>
       <div class="header-actions">
@@ -391,12 +482,13 @@
         <button class="pill" data-filter="CPU Interconnect">CPU Interconnect</button>
         <button class="pill" data-filter="Modern Serial">Modern Serial</button>
       </div>
+      <div class="hint-text">Click any bus card to open its full tutorial →</div>
     </div>
 
     <section class="panel">
       <div class="panel-header">
         <h2>Peak Bandwidth Over Time (Log Scale, MB/s)</h2>
-        <span style="font-size:0.82rem;color:var(--muted);">Hover any point for specs</span>
+        <span style="font-size:0.82rem;color:var(--muted);">Hover or click any point</span>
       </div>
       <svg id="bandwidthChart" class="chart" viewBox="0 0 920 270" role="img" aria-label="Logarithmic chart of computer bus bandwidth over time"></svg>
     </section>
@@ -425,6 +517,10 @@
     <button id="clearCompare">Clear</button>
   </div>
 
+  <dialog id="tutorialDialog">
+    <div id="tutorialContent"></div>
+  </dialog>
+
   <dialog id="compareDialog">
     <button class="close-btn" id="closeCompare">Close</button>
     <h2 style="margin:0;">Side-by-Side Comparison</h2>
@@ -444,7 +540,15 @@
         solved: "Decoupled the CPU from slow peripherals using dedicated I/O processors (channels).",
         changed: "Standardized peripheral attachment across an entire family of mainframes.",
         aged: "Exceptionally well — evolved into ESCON and FICON, still powering modern IBM Z mainframes.",
-        stillAround: "Yes (as FICON / IBM Z)"
+        stillAround: "Yes (as FICON / IBM Z)",
+        mentalModel: "Treat I/O like a separate tiny computer running a channel program in memory so the main CPU never waits on a spinning tape drive.",
+        whyInvented: "Mainframe CPUs were too expensive to stall waiting for mechanical I/O. Vendors also needed one stable plug that worked across small and giant 360 models.",
+        coreTradeoff: "Extra hardware cost and complex Tag-handshake wiring in exchange for true CPU/I/O concurrency and decade-spanning compatibility.",
+        aiAngle: "Modern DMA engines, NVMe queues, and smartNICs are direct descendants of the channel concept: offload data movement so expensive compute stays saturated.",
+        prompts: [
+          "Compare IBM 360 channel programs to modern NVMe submission/completion queues.",
+          "Why did IBM separate 'Bus' lines from 'Tag' lines instead of multiplexing them?"
+        ]
       },
       {
         id: "unibus", name: "DEC UNIBUS", year: 1969, era: "Mainframe & Mini",
@@ -457,7 +561,15 @@
         solved: "Eliminated separate CPU-memory and CPU-I/O buses by putting everything on one unified address space.",
         changed: "Pioneered memory-mapped I/O, a concept nearly every modern computer still uses.",
         aged: "Well for its era, eventually bottlenecked by a single shared bus.",
-        stillAround: "No (legacy PDP-11)"
+        stillAround: "No (legacy PDP-11)",
+        mentalModel: "A single flat highway where RAM and devices look identical: reading a disk controller register uses the exact same CPU instruction as reading memory.",
+        whyInvented: "Separate I/O instructions and buses bloated minicomputer hardware. A unified asynchronous bus let slow and fast devices share one simple design.",
+        coreTradeoff: "Simplicity and flexibility at the cost of putting fast memory and slow peripherals in contention on the same shared wires.",
+        aiAngle: "Memory-mapped I/O (MMIO) is still how CPUs talk to GPUs and accelerators today—BARs in PCIe are the modern evolution of UNIBUS CSR registers.",
+        prompts: [
+          "Why did computers eventually move back to separate memory and I/O buses after UNIBUS?",
+          "How does memory-mapped I/O simplify compiler and driver architecture?"
+        ]
       },
       {
         id: "gpib", name: "IEEE-488 (GPIB / HP-IB)", year: 1972, era: "Mainframe & Mini",
@@ -470,7 +582,15 @@
         solved: "Let engineers daisy-chain lab instruments (oscilloscopes, multimeters) to a controller cleanly.",
         changed: "Introduced standardized controller/talker/listener protocols across vendors.",
         aged: "Remarkably well in engineering labs and test benches.",
-        stillAround: "Yes (test equipment)"
+        stillAround: "Yes (test equipment)",
+        mentalModel: "A polite conference call where one talker waits until every single listener signals 'I am ready' and 'I got that byte' before moving on.",
+        whyInvented: "Every test-equipment vendor had its own incompatible cabling. HP-IB gave labs one plug-and-wire standard that outlived multiple computer generations.",
+        coreTradeoff: "Low peak speed (paced by the slowest attached instrument) in exchange for rock-solid reliability and effortless multi-drop wiring.",
+        aiAngle: "Great lesson in protocol longevity: simple, unambiguous state machines with strict flow control often outlast faster, more complex designs.",
+        prompts: [
+          "Explain the 3-wire DAV/NRFD/NDAC handshake as a distributed consensus problem.",
+          "Why is GPIB still found in silicon validation labs 50+ years later?"
+        ]
       },
       {
         id: "s100", name: "S-100 Bus (Altair 8800)", year: 1974, era: "Parallel Expansion",
@@ -483,7 +603,15 @@
         solved: "Gave early hobbyist microcomputers a modular backplane for RAM, serial cards, and disk controllers.",
         changed: "Sparked the first third-party PC expansion card ecosystem.",
         aged: "Poorly due to inconsistent pinouts and electrical noise; later standardized as IEEE-696.",
-        stillAround: "No (retro hobbyists)"
+        stillAround: "No (retro hobbyists)",
+        mentalModel: "A raw CPU socket stretched across a metal box: fast to invent, messy to scale, and completely dependent on one microprocessor's timing.",
+        whyInvented: "MITS needed a quick, cheap backplane to ship the Altair 8800. Putting 100-pin edge connectors on a passive motherboard let hobbyists build anything.",
+        coreTradeoff: "Instant openness and ecosystem velocity vs. chaotic pinout incompatibilities and terrible signal integrity.",
+        aiAngle: "A cautionary tale about abstraction leaks: binding an expansion bus directly to a single CPU's pins locks your ecosystem to that chip.",
+        prompts: [
+          "What specific design flaws forced the S-100 bus to be rewritten as IEEE-696?",
+          "Why is exposing raw CPU pins to an expansion slot a bad long-term architecture?"
+        ]
       },
       {
         id: "isa", name: "ISA (Industry Standard Architecture)", year: 1981, era: "Parallel Expansion",
@@ -496,7 +624,15 @@
         solved: "Provided a low-cost, open expansion slot for the IBM PC and clones.",
         changed: "Defined the PC clone market with widespread hardware compatibility.",
         aged: "Great longevity (~20 years), though manual IRQ/DMA jumpers became painful.",
-        stillAround: "Rare (legacy industrial PCs)"
+        stillAround: "Rare (legacy industrial PCs)",
+        mentalModel: "The 'everyone-speaks-8088' expansion slot: cheap enough to clone worldwide, rigid enough to become a 15-year bottleneck.",
+        whyInvented: "IBM wanted third-party developers to build add-in cards quickly for the IBM PC (5150). Publishing the spec turned ISA into the de facto global standard.",
+        coreTradeoff: "Massive ecosystem adoption and backward compatibility vs. manual jumper hell, fixed 8.33 MHz clock, and shared edge-triggered IRQs.",
+        aiAngle: "Standards win on distribution, not elegance. Understanding why ISA outlived technically superior MCA teaches you more about tech strategy than hardware alone.",
+        prompts: [
+          "Why did edge-triggered IRQs make sharing interrupts on ISA so unreliable?",
+          "How did backward compatibility both make ISA successful and eventually kill it?"
+        ]
       },
       {
         id: "nubus", name: "NuBus", year: 1984, era: "Parallel Expansion",
@@ -509,7 +645,15 @@
         solved: "Eliminated jumper switches with automatic card identification and fair bus arbitration.",
         changed: "Introduced early plug-and-play concepts and geographic slot addressing.",
         aged: "Moderately well; powered classic Macintosh II/Quadra systems until PCI replaced it.",
-        stillAround: "No"
+        stillAround: "No",
+        mentalModel: "The slot itself tells the card who it is—no jumpers, no central arbiter, and clean 32-bit multiplexed address/data lines.",
+        whyInvented: "MIT and TI (later adopted by Apple for Mac II) wanted a CPU-independent, truly plug-and-play workstation bus with fair arbitration.",
+        coreTradeoff: "Cleaner architecture and zero jumpers vs. higher connector cost and smaller market volume compared to x86 PCs.",
+        aiAngle: "Geographic addressing + self-describing ROMs became the exact mental model behind modern Plug-and-Play device discovery.",
+        prompts: [
+          "How does distributed open-collector arbitration prevent starvation without a central arbiter?",
+          "What ideas from NuBus directly survived into PCI?"
+        ]
       },
       {
         id: "mca", name: "MCA (Micro Channel Architecture)", year: 1987, era: "Parallel Expansion",
@@ -522,7 +666,15 @@
         solved: "Fixed ISA's slow speed, lack of bus mastering, and painful IRQ conflicts.",
         changed: "Added software configuration (POS) and better electromagnetic shielding.",
         aged: "Technically strong, commercially failed due to IBM's strict licensing fees.",
-        stillAround: "No"
+        stillAround: "No",
+        mentalModel: "A textbook engineering upgrade—quiet EMI, software config, real bus mastering—wrapped in a closed licensing mistake.",
+        whyInvented: "IBM wanted to leapfrog ISA technically and simultaneously reclaim control of the PC clone market with proprietary royalties.",
+        coreTradeoff: "Superior electrical and software engineering vs. breaking ISA backward compatibility and alienating the entire clone ecosystem.",
+        aiAngle: "The classic reminder that technical superiority rarely defeats an open, lower-friction ecosystem with massive installed base.",
+        prompts: [
+          "Why did interleaving ground pins every 4th pin dramatically reduce EMI?",
+          "Why did level-triggered interrupts solve ISA's interrupt-sharing failure?"
+        ]
       },
       {
         id: "eisa", name: "EISA (Extended ISA)", year: 1988, era: "Parallel Expansion",
@@ -535,7 +687,15 @@
         solved: "Delivered 32-bit speed and auto-configuration without paying IBM MCA royalties.",
         changed: "Used a clever double-height connector that stayed backward-compatible with ISA cards.",
         aged: "Well in servers for a few years, quickly superseded by PCI.",
-        stillAround: "No"
+        stillAround: "No",
+        mentalModel: "An industry coalition's clever engineering hack: keep old ISA cards working in the top half of the slot while adding 32-bit server power underneath.",
+        whyInvented: "The 'Gang of Nine' PC clone makers refused to pay IBM's MCA licensing fees and needed a royalty-free 32-bit server bus.",
+        coreTradeoff: "Preserved ISA compatibility and avoided royalties, but inherited ISA's slow 8.33 MHz clock ceiling.",
+        aiAngle: "Good example of consortium-driven defensive standards—useful bridge technology while waiting for a clean-sheet redesign (PCI).",
+        prompts: [
+          "How did EISA's double-depth connector physically prevent shorting legacy ISA cards?",
+          "Why couldn't EISA scale to keep up with 1990s graphics and CPU speeds?"
+        ]
       },
       {
         id: "vlb", name: "VLB (VESA Local Bus)", year: 1992, era: "Parallel Expansion",
@@ -548,7 +708,15 @@
         solved: "ISA was way too slow for Windows 3.1 video graphics and fast IDE drives.",
         changed: "Tapped directly into the 486 CPU's local bus for a massive bandwidth jump.",
         aged: "Poorly — tied tightly to the 486 architecture and electrically unstable with >2 cards.",
-        stillAround: "No"
+        stillAround: "No",
+        mentalModel: "Taping a garden hose straight onto the CPU's water main—blazingly fast for one generation, fragile the moment anything changes.",
+        whyInvented: "Windows 3.1 GUI rendering choked on 8 MB/s ISA. VLB was the fastest pragmatic shortcut to 160 MB/s video cards on 486 PCs.",
+        coreTradeoff: "Massive speed jump at low cost vs. awful electrical loading and zero portability beyond the Intel 486.",
+        aiAngle: "Shows the exact moment physics and architecture agree: coupling external devices straight to the CPU bus doesn't survive a single CPU generation.",
+        prompts: [
+          "Why did capacitive loading limit VLB motherboards to only 2 or 3 slots?",
+          "Why couldn't VLB cleanly transition from the 486 to the Pentium?"
+        ]
       },
       {
         id: "pci", name: "PCI (Peripheral Component Interconnect)", year: 1992, era: "Parallel Expansion",
@@ -561,7 +729,15 @@
         solved: "Replaced the fragmented ISA/EISA/VLB/NuBus mess with a CPU-independent local bus.",
         changed: "Made true Plug-and-Play standard across both PCs and Macs.",
         aged: "Superbly — dominated for over a decade and still appears in specialized motherboards.",
-        stillAround: "Rare (legacy/industrial)"
+        stillAround: "Rare (legacy/industrial)",
+        mentalModel: "The great unifier: a clean, CPU-agnostic local bus with a standardized software Configuration Space that let operating systems auto-discover hardware.",
+        whyInvented: "Intel saw the chaos of ISA, EISA, MCA, VLB, and NuBus. Putting a bridge chip between the CPU and PCI decoupled peripheral lifetimes from CPU lifetimes.",
+        coreTradeoff: "Extra bridge logic and multiplexed address/data pins in exchange for universal cross-platform Plug-and-Play and clean electrical design.",
+        aiAngle: "Even modern PCIe still speaks PCI's software model (Configuration Space, BARs, BDF enumeration). Learning PCI's mental model unlocks Linux/GPU driver debugging forever.",
+        prompts: [
+          "Why did PCI multiplex address and data onto the same AD0–AD31 pins?",
+          "What software abstractions from 1992 PCI are still completely unchanged in PCIe today?"
+        ]
       },
       {
         id: "agp", name: "AGP (Accelerated Graphics Port)", year: 1997, era: "Parallel Expansion",
@@ -574,7 +750,15 @@
         solved: "3D GPUs were saturating shared PCI bandwidth and competing with disk/network traffic.",
         changed: "Gave the graphics card a dedicated high-speed lane directly to system memory (GART).",
         aged: "Served its purpose for ~7 years until PCIe replaced both AGP and PCI.",
-        stillAround: "No"
+        stillAround: "No",
+        mentalModel: "A VIP express lane built solely for the GPU so 3D textures wouldn't get stuck in traffic behind sound cards and hard drives.",
+        whyInvented: "3D games arrived and saturated 133 MB/s shared PCI immediately. AGP let the GPU pipeline requests and stream textures from system RAM directly.",
+        coreTradeoff: "Great for one graphics card, useless for everything else—forcing motherboards to keep both PCI and AGP slots.",
+        aiAngle: "AGP's GART (Graphics Address Remapping Table) was an early form of scatter-gather virtual memory for accelerators—the ancestor of modern IOMMUs.",
+        prompts: [
+          "Why did AGP introduce Sideband Addressing instead of keeping PCI's multiplexed phases?",
+          "How does AGP's GART conceptually relate to modern IOMMU / GPU unified virtual memory?"
+        ]
       },
       {
         id: "pcix", name: "PCI-X", year: 1998, era: "Parallel Expansion",
@@ -587,7 +771,15 @@
         solved: "Servers needed far more bandwidth for RAID, Fibre Channel, and Gigabit Ethernet.",
         changed: "Pushed parallel PCI to extreme clock rates with split transactions.",
         aged: "Well in enterprise servers, eventually hit the physical wall of parallel clock skew.",
-        stillAround: "No"
+        stillAround: "No",
+        mentalModel: "Parallel PCI pushed past the redline: split transactions kept the bus busy, and ECC guarded data, right before clock skew killed shared parallel buses forever.",
+        whyInvented: "Enterprise servers with Gigabit Ethernet and RAID arrays couldn't wait for PCIe. They needed 4+ GB/s over existing PCI-shaped slots.",
+        coreTradeoff: "Kept software/slot continuity with PCI, but the faster it ran, the fewer slots could share the bus (often just 1 slot at peak speed).",
+        aiAngle: "Split transactions are everywhere in modern interconnects: never hold a shared resource idle while waiting on a slow responder.",
+        prompts: [
+          "How do split transactions dramatically improve utilization on a high-latency bus?",
+          "Why did PCI-X Mode 2 mark the end of the road for wide parallel expansion buses?"
+        ]
       },
       {
         id: "fsb", name: "FSB (Front-Side Bus)", year: 1993, era: "CPU Interconnect",
@@ -600,7 +792,15 @@
         solved: "Connected the CPU directly to the Northbridge chipset (memory controller & graphics).",
         changed: "Scaled via double/quad-pumping data rates for 15+ years.",
         aged: "Eventually choked multi-core CPUs because all cores fought over one shared bus.",
-        stillAround: "No"
+        stillAround: "No",
+        mentalModel: "A single town square where every CPU core had to shout its cache-coherence snoops and wait its turn just to reach RAM.",
+        whyInvented: "For years, putting the memory controller in a separate Northbridge chip kept CPUs flexible and smaller while sharing one 64-bit pipe.",
+        coreTradeoff: "Simple single-socket cost vs. severe scaling collapse the moment multi-core and multi-socket servers demanded memory bandwidth.",
+        aiAngle: "Every NUMA/memory-bandwidth bottleneck you hear about in LLM serving traces back to why the FSB died and integrated memory controllers took over.",
+        prompts: [
+          "Why does broadcast cache snooping over a shared FSB stop scaling as core counts grow?",
+          "What happened to system latency when memory controllers moved onto the CPU die?"
+        ]
       },
       {
         id: "ht", name: "HyperTransport (HT)", year: 2001, era: "CPU Interconnect",
@@ -613,7 +813,15 @@
         solved: "Replaced the bottlenecked shared FSB on AMD Athlon/Opteron processors.",
         changed: "Linked CPU sockets directly to each other and to I/O hubs at very low latency.",
         aged: "Very well; laid the groundwork for AMD Infinity Fabric.",
-        stillAround: "Evolved into Infinity Fabric"
+        stillAround: "Evolved into Infinity Fabric",
+        mentalModel: "Turning the CPU's single shared highway into a mesh of direct private expressways between sockets, memory, and I/O.",
+        whyInvented: "AMD needed Opteron multi-socket servers to scale linearly without hitting Intel's shared FSB wall.",
+        coreTradeoff: "Introduced NUMA (non-uniform memory access) awareness for software, in exchange for huge aggregate memory and inter-socket bandwidth.",
+        aiAngle: "Understanding NUMA and direct socket-to-socket fabrics is essential for debugging multi-GPU / multi-socket AI inference and training performance.",
+        prompts: [
+          "Why do separate virtual channels (Posted, Non-Posted, Response) prevent deadlocks?",
+          "How did HyperTransport make NUMA a first-class concern for operating systems?"
+        ]
       },
       {
         id: "pcie", name: "PCIe (PCI Express)", year: 2003, era: "Modern Serial",
@@ -626,7 +834,16 @@
         solved: "Eliminated parallel clock skew and shared-bus contention forever.",
         changed: "Switched to high-speed packetized serial lanes with embedded clocks, doubling speed every generation.",
         aged: "Extraordinarily well — backward-compatible across 20+ years (Gen 1 through Gen 5/6).",
-        stillAround: "Yes (universal standard)"
+        stillAround: "Yes (universal standard)",
+        mentalModel: "A miniature Ethernet network inside your computer that pretends to be a 1992 PCI bus so legacy OS software still understands it.",
+        whyInvented: "Parallel clock skew hit a physical wall around a few hundred MHz. Differential serial lanes with embedded clocks broke through to multi-GHz speeds.",
+        coreTradeoff: "Higher protocol complexity (SerDes, CDR, packet framing, replay buffers) in exchange for effortless per-generation speed doubling and far fewer pins.",
+        aiAngle: "PCIe is the circulatory system of AI servers: GPUs, NVMe SSDs, and 400G/800G NICs all fight over PCIe lane topologies, switches, and root-complex bandwidth.",
+        prompts: [
+          "Why does removing the separate clock wire actually let PCIe run orders of magnitude faster?",
+          "Why does PCIe keep the 3-layer stack (TLP, DLLP, Physical) instead of flattening it?",
+          "Why do multi-GPU training clusters still need NVLink on top of PCIe?"
+        ]
       },
       {
         id: "qpi", name: "Intel QPI / UPI", year: 2008, era: "CPU Interconnect",
@@ -639,7 +856,15 @@
         solved: "Replaced Intel's aging Front-Side Bus when integrated memory controllers arrived.",
         changed: "Provided cache-coherent links between multi-socket Xeon CPUs.",
         aged: "Still thriving as Ultra Path Interconnect (UPI) in modern servers.",
-        stillAround: "Yes (as Intel UPI)"
+        stillAround: "Yes (as Intel UPI)",
+        mentalModel: "PCIe-like serial reliability upgraded with full cache coherence so multiple CPU sockets act like one shared-memory computer.",
+        whyInvented: "When Intel moved memory controllers onto the CPU die (Nehalem), the FSB became obsolete. Sockets needed a fast coherent fabric to stay in sync.",
+        coreTradeoff: "Maintaining global cache coherence across sockets adds snoop traffic and latency, but preserves the simple shared-memory programming model.",
+        aiAngle: "Coherence across chips is the exact problem now being extended from CPUs to GPUs and memory expanders via CXL and NVLink.",
+        prompts: [
+          "What is the difference between a 'poison bit' error containment strategy and crashing the whole server?",
+          "Why is cache coherence harder over point-to-point links than over a shared bus?"
+        ]
       },
       {
         id: "tb", name: "Thunderbolt / USB4", year: 2011, era: "Modern Serial",
@@ -652,7 +877,15 @@
         solved: "Brought internal PCIe and DisplayPort bandwidth outside the chassis over one thin cable.",
         changed: "Unified external storage, eGPUs, displays, and power delivery (now up to 80–120 Gbps).",
         aged: "Extremely well — merged with USB4 over USB-C.",
-        stillAround: "Yes (mainstream)"
+        stillAround: "Yes (mainstream)",
+        mentalModel: "One universal USB-C cable acting as a virtual tunnel that carries PCIe, DisplayPort, USB data, and high-wattage power simultaneously.",
+        whyInvented: "Laptops got too thin for dedicated display, storage, and expansion ports. Tunneling protocols over one high-speed cable solved the port sprawl problem.",
+        coreTradeoff: "Active retimers, stricter cable quality, and DMA security concerns (IOMMU protection) in exchange for radical user simplicity.",
+        aiAngle: "Protocol tunneling is a huge modern systems theme: reuse one ultra-optimized physical layer to carry wildly different traffic types.",
+        prompts: [
+          "Why did Thunderbolt force operating systems to take IOMMU/DMA security seriously?",
+          "Why does USB4 use Forward Error Correction (RS-FEC) at 40–80+ Gbps instead of relying only on retry?"
+        ]
       },
       {
         id: "cxl", name: "CXL (Compute Express Link)", year: 2019, era: "Modern Serial",
@@ -665,7 +898,15 @@
         solved: "AI accelerators, GPUs, and memory expanders need cache-coherent sharing with CPUs.",
         changed: "Layered coherence and memory semantics directly on top of PCIe.",
         aged: "Rapidly growing as the backbone of modern data center and AI architectures.",
-        stillAround: "Yes (cutting edge)"
+        stillAround: "Yes (cutting edge)",
+        mentalModel: "Giving PCIe a memory brain: instead of slow DMA copies back and forth, CPUs and accelerators can directly read/write each other's memory coherently.",
+        whyInvented: "AI and data-center workloads hit the 'memory wall'—stranding unused RAM on some servers while GPUs/CPUs starve. CXL pools and shares memory coherently.",
+        coreTradeoff: "Higher latency than local soldered DRAM/HBM, in exchange for massive capacity expansion, pooling, and zero-copy coherence over standard PCIe hardware.",
+        aiAngle: "CXL is directly shaped by AI infrastructure: think KV-cache offloading, disaggregated memory pools, and heterogeneous CPU+accelerator racks.",
+        prompts: [
+          "Why wasn't standard PCIe enough for memory pooling and cache-coherent accelerators?",
+          "Explain the difference between CXL.io, CXL.cache, and CXL.mem in one concrete AI serving scenario."
+        ]
       }
     ];
 
@@ -731,37 +972,109 @@
       return mb + " MB/s";
     }
 
+    function openTutorial(busId) {
+      const idx = BUSES.findIndex(b => b.id === busId);
+      if (idx === -1) return;
+      const b = BUSES[idx];
+      const prev = BUSES[(idx - 1 + BUSES.length) % BUSES.length];
+      const next = BUSES[(idx + 1) % BUSES.length];
+
+      const dialog = document.getElementById("tutorialDialog");
+      document.getElementById("tutorialContent").innerHTML = `
+        <div class="dialog-top">
+          <div>
+            <div class="dialog-meta">${b.year} · ${b.era} · ${b.type} · ~${formatBW(b.bwMBs)}</div>
+            <h2 class="dialog-title">${b.name}</h2>
+          </div>
+          <button id="closeTutorial">Close</button>
+        </div>
+
+        <div class="tut-callout">
+          <h4>Mental Model (What It Actually Is)</h4>
+          <p>${b.mentalModel}</p>
+        </div>
+
+        <div class="tut-section">
+          <h3>Why It Was Invented</h3>
+          <p>${b.whyInvented}</p>
+        </div>
+
+        <div class="tut-section">
+          <h3>The Core Tradeoff</h3>
+          <p>${b.coreTradeoff}</p>
+        </div>
+
+        <div class="tut-section">
+          <h3>Why It Still Matters for AI-Native Engineers</h3>
+          <p>${b.aiAngle}</p>
+        </div>
+
+        <div class="tut-grid">
+          <div class="tut-card"><div class="label">Pins & Connector</div><div class="value">${b.pins}</div></div>
+          <div class="tut-card"><div class="label">Arbitration</div><div class="value">${b.arbitration}</div></div>
+          <div class="tut-card"><div class="label">Device Discovery</div><div class="value">${b.discovery}</div></div>
+          <div class="tut-card"><div class="label">Error Control</div><div class="value">${b.errorControl}</div></div>
+          <div class="tut-card"><div class="label">Control Protocol</div><div class="value">${b.controlProtocol}</div></div>
+          <div class="tut-card"><div class="label">Longevity & Status</div><div class="value">${b.aged} <strong>Still around:</strong> ${b.stillAround}</div></div>
+        </div>
+
+        <div class="tut-section">
+          <h3>Good Questions to Ask Your AI</h3>
+          <ul class="prompt-list">
+            ${b.prompts.map(p => `<li><strong>“${p}”</strong></li>`).join("")}
+          </ul>
+        </div>
+
+        <div class="dialog-nav">
+          <button id="prevBus">← ${prev.name}</button>
+          <button id="nextBus">${next.name} →</button>
+        </div>
+      `;
+
+      document.getElementById("closeTutorial").addEventListener("click", () => dialog.close());
+      document.getElementById("prevBus").addEventListener("click", () => openTutorial(prev.id));
+      document.getElementById("nextBus").addEventListener("click", () => openTutorial(next.id));
+
+      if (!dialog.open) dialog.showModal();
+    }
+
     function renderCards() {
       const grid = document.getElementById("busGrid");
       const items = BUSES.filter(b => currentFilter === "all" || b.era === currentFilter);
       grid.innerHTML = items.map(b => `
-        <article class="card">
-          <div>
-            <div class="year">${b.year} · ${b.era}</div>
-            <h3>${b.name}</h3>
+        <article class="card" data-bus-id="${b.id}" tabindex="0" role="button" aria-label="Open tutorial for ${b.name}">
+          <div class="card-header-row">
+            <div>
+              <div class="year">${b.year} · ${b.era}</div>
+              <h3>${b.name}</h3>
+            </div>
+            <span class="open-cta">Open Tutorial →</span>
           </div>
           <div class="specs">${b.type} · ${b.width} · ~${formatBW(b.bwMBs)}</div>
-          <p class="detail-row"><strong>Problem solved:</strong> <span>${b.solved}</span></p>
+          <p class="detail-row"><strong>Why:</strong> <span>${b.solved}</span></p>
           <p class="detail-row"><strong>What changed:</strong> <span>${b.changed}</span></p>
-          <p class="detail-row"><strong>How it aged:</strong> <span>${b.aged}</span></p>
-          <details class="arch-details">
-            <summary>Pins, Arbitration, Discovery &amp; Protocols</summary>
-            <div class="arch-kv">
-              <div><strong>Pins:</strong> <span>${b.pins}</span></div>
-              <div><strong>Arbitration:</strong> <span>${b.arbitration}</span></div>
-              <div><strong>Device Discovery:</strong> <span>${b.discovery}</span></div>
-              <div><strong>Error Control:</strong> <span>${b.errorControl}</span></div>
-              <div><strong>Control Protocol:</strong> <span>${b.controlProtocol}</span></div>
-            </div>
-          </details>
           <div class="card-footer">
             <span><strong>Still around?</strong> ${b.stillAround}</span>
-            <label style="cursor:pointer;display:flex;align-items:center;gap:5px;">
+            <label class="compare-label" style="cursor:pointer;display:flex;align-items:center;gap:5px;">
               <input type="checkbox" data-id="${b.id}" ${selected.has(b.id) ? "checked" : ""} /> Compare
             </label>
           </div>
         </article>
       `).join("");
+
+      grid.querySelectorAll(".card").forEach(card => {
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".compare-label") || e.target.matches('input[type="checkbox"]')) return;
+          openTutorial(card.getAttribute("data-bus-id"));
+        });
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            if (e.target.matches('input[type="checkbox"]')) return;
+            e.preventDefault();
+            openTutorial(card.getAttribute("data-bus-id"));
+          }
+        });
+      });
 
       grid.querySelectorAll('input[type="checkbox"]').forEach(cb => {
         cb.addEventListener("change", (e) => {
@@ -789,13 +1102,15 @@
       const list = BUSES.filter(b => selected.has(b.id));
       const cols = [
         "Year", "Era", "Architecture", "Width", "Peak Bandwidth",
+        "Mental Model", "Why It Was Invented", "Core Tradeoff",
         "Pins & Connector", "Arbitration", "Device Discovery", "Error Control", "Control Protocol",
-        "Problem Solved", "How It Aged", "Still Around"
+        "How It Aged", "Still Around"
       ];
       const rows = [
         b => b.year, b => b.era, b => b.type, b => b.width, b => "~" + formatBW(b.bwMBs),
+        b => b.mentalModel, b => b.whyInvented, b => b.coreTradeoff,
         b => b.pins, b => b.arbitration, b => b.discovery, b => b.errorControl, b => b.controlProtocol,
-        b => b.solved, b => b.aged, b => b.stillAround
+        b => b.aged, b => b.stillAround
       ];
       let html = `<table class="compare-table"><thead><tr><th>Attribute</th>${list.map(b => `<th>${b.name}</th>`).join("")}</tr></thead><tbody>`;
       cols.forEach((c, idx) => {
@@ -854,14 +1169,17 @@
 
       sorted.forEach(b => {
         const cx = x(b.year), cy = y(b.bwMBs);
-        out += `<g>
-          <circle cx="${cx}" cy="${cy}" r="5.5" fill="${accent}" stroke="#00000033" stroke-width="1">
-            <title>${b.name} (${b.year}) — ~${formatBW(b.bwMBs)}</title>
+        out += `<g style="cursor:pointer;" data-bus-id="${b.id}">
+          <circle cx="${cx}" cy="${cy}" r="6" fill="${accent}" stroke="#00000033" stroke-width="1">
+            <title>${b.name} (${b.year}) — ~${formatBW(b.bwMBs)} (click for tutorial)</title>
           </circle>
         </g>`;
       });
 
       svg.innerHTML = out;
+      svg.querySelectorAll("g[data-bus-id]").forEach(g => {
+        g.addEventListener("click", () => openTutorial(g.getAttribute("data-bus-id")));
+      });
     }
 
     renderCards();
