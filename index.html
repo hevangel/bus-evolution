@@ -15,6 +15,9 @@
       --muted: #9aa7c7;
       --accent: #38bdf8;
       --accent-2: #a78bfa;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
       --grid: rgba(56, 189, 248, 0.08);
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -31,6 +34,9 @@
       --muted: #475569;
       --accent: #0284c7;
       --accent-2: #6d28d9;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
       --grid: rgba(2, 132, 199, 0.07);
       --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
     }
@@ -156,10 +162,34 @@
       font-size: 1.15rem;
     }
 
-    svg.chart {
+    svg.chart, svg.diagram {
       width: 100%;
       height: auto;
       display: block;
+    }
+
+    .diagram-stage {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+
+    .diagram-caption {
+      margin: 10px 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .diagram-caption strong {
+      color: var(--text);
+    }
+
+    .subtabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
     }
 
     .arch-grid {
@@ -518,6 +548,24 @@
       <div id="archContent" class="arch-grid"></div>
     </section>
 
+    <section class="panel" id="diagramPanel">
+      <div class="panel-header">
+        <h2>Interactive Concept Diagrams</h2>
+        <div class="filter-group" id="diagramTabs">
+          <button class="pill active" data-concept="pins">Pins &amp; Wiring</button>
+          <button class="pill" data-concept="arbitration">Arbitration</button>
+          <button class="pill" data-concept="discovery">Device Discovery</button>
+          <button class="pill" data-concept="error">Error Control</button>
+          <button class="pill" data-concept="protocol">Control Protocol</button>
+        </div>
+      </div>
+      <div class="subtabs" id="diagramSubtabs"></div>
+      <div class="diagram-stage">
+        <svg id="conceptSvg" class="diagram" viewBox="0 0 880 260" role="img" aria-label="Interactive bus concept diagram"></svg>
+        <p id="diagramCaption" class="diagram-caption"></p>
+      </div>
+    </section>
+
     <section class="cards" id="busGrid"></section>
 
     <footer>
@@ -542,7 +590,6 @@
   </dialog>
 
   <script>
-    // Cross-protocol comparison library for deep architectural trade-offs
     const CROSS_COMPARE = {
       pins: {
         parallel_cable: "vs. Edge Connectors (ISA/PCI) & Differential Serial (PCIe): IBM 360's dual shielded coax cables (Bus & Tag) could run tens of meters across a raised-floor data center, trading bulk and cable cost for distance and noise immunity. PC backplane slots (ISA, PCI) cut cabling cost by putting short copper traces on one PCB, while PCIe shrinks pin counts per lane to 4 differential pins (TX+/−, RX+/−) so it can scale speed by doubling bit-rate rather than adding wires.",
@@ -1222,13 +1269,8 @@
       localStorage.setItem("bus-theme", theme);
       themeToggle.textContent = theme === "light" ? "Dark Mode" : "Light Mode";
       renderChart();
+      renderDiagram();
     }
-    const savedTheme = localStorage.getItem("bus-theme") ||
-      (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-    setTheme(savedTheme);
-    themeToggle.addEventListener("click", () => {
-      setTheme(htmlEl.getAttribute("data-theme") === "light" ? "dark" : "light");
-    });
 
     function renderArch(mode) {
       const wrap = document.getElementById("archContent");
@@ -1251,6 +1293,340 @@
       renderArch("serial");
     });
     renderArch("parallel");
+
+    // Interactive Concept Diagrams
+    const DIAGRAMS = {
+      pins: {
+        variants: [
+          { id: "parallel", label: "Parallel Bundle (Skew)" },
+          { id: "serial", label: "Differential Serial Lane" }
+        ],
+        render(variant, c) {
+          if (variant === "parallel") {
+            return {
+              caption: "<strong>Why Parallel hits a wall:</strong> 32–64 wires must arrive within picoseconds of each other. Slight trace length differences cause <em>clock skew</em>, so the receiver samples the wrong bit.",
+              svg: `
+                <rect x="20" y="30" width="120" height="200" rx="10" fill="${c.elev}" stroke="${c.border}" stroke-width="2"/>
+                <text x="80" y="135" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">TX / CPU</text>
+                <rect x="740" y="30" width="120" height="200" rx="10" fill="${c.elev}" stroke="${c.border}" stroke-width="2"/>
+                <text x="800" y="135" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">RX / Card</text>
+                ${[0,1,2,3,4,5,6,7].map(i => {
+                  const y = 52 + i * 22;
+                  const skew = (i % 3 === 1) ? 45 : (i % 2 === 0 ? 10 : -15);
+                  return `
+                    <line x1="140" y1="${y}" x2="740" y2="${y}" stroke="${i===7?c.warn:c.accent}" stroke-width="2.5" opacity="0.8"/>
+                    <rect x="${420 + skew}" y="${y - 6}" width="38" height="12" rx="3" fill="${i===7?c.warn:c.accent}"/>
+                    <text x="150" y="${y - 5}" fill="${c.muted}" font-size="10" font-family="monospace">${i===7?'CLK':'D'+i}</text>
+                  `;
+                }).join("")}
+                <line x1="455" y1="30" x2="455" y2="230" stroke="${c.err}" stroke-width="2" stroke-dasharray="5,5"/>
+                <text x="455" y="20" text-anchor="middle" fill="${c.err}" font-size="12" font-weight="700">Sampling edge: skew causes bit errors!</text>
+              `
+            };
+          }
+          return {
+            caption: "<strong>Why Serial wins:</strong> One lane needs just 4 pins (<code>TX+/−</code>, <code>RX+/−</code>). Differential signaling cancels noise, and the embedded clock (CDR) removes wire-to-wire skew completely.",
+            svg: `
+              <rect x="20" y="40" width="140" height="180" rx="10" fill="${c.elev}" stroke="${c.border}" stroke-width="2"/>
+              <text x="90" y="125" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">Root / Switch</text>
+              <text x="90" y="145" text-anchor="middle" fill="${c.muted}" font-size="11" font-family="monospace">SerDes + CDR</text>
+              <rect x="720" y="40" width="140" height="180" rx="10" fill="${c.elev}" stroke="${c.border}" stroke-width="2"/>
+              <text x="790" y="125" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">GPU / NVMe</text>
+              <text x="790" y="145" text-anchor="middle" fill="${c.muted}" font-size="11" font-family="monospace">SerDes + CDR</text>
+              <path d="M160,85 Q300,60 440,85 T720,85" fill="none" stroke="${c.accent}" stroke-width="3"/>
+              <path d="M160,105 Q300,130 440,105 T720,105" fill="none" stroke="${c.accent2}" stroke-width="3"/>
+              <text x="440" y="64" text-anchor="middle" fill="${c.accent}" font-size="12" font-family="monospace">TX+ / TX− (differential pair, embedded clock)</text>
+              <path d="M720,165 Q580,140 440,165 T160,165" fill="none" stroke="${c.ok}" stroke-width="3"/>
+              <path d="M720,185 Q580,210 440,185 T160,185" fill="none" stroke="${c.warn}" stroke-width="3"/>
+              <text x="440" y="218" text-anchor="middle" fill="${c.ok}" font-size="12" font-family="monospace">RX+ / RX− (full-duplex bidirectional, 4 pins/lane)</text>
+              <circle cx="440" cy="95" r="22" fill="${c.elev}" stroke="${c.accent}" stroke-width="1.5"/>
+              <text x="440" y="99" text-anchor="middle" fill="${c.text}" font-size="10" font-family="monospace">PAM4</text>
+            `
+          };
+        }
+      },
+      arbitration: {
+        variants: [
+          { id: "daisy", label: "Daisy Chain (UNIBUS/360)" },
+          { id: "central", label: "Central REQ#/GNT# (PCI)" },
+          { id: "switch", label: "Credit Switch (PCIe/CXL)" }
+        ],
+        render(variant, c) {
+          if (variant === "daisy") {
+            return {
+              caption: "<strong>Daisy-Chain Priority:</strong> Grant flows left-to-right. Cheapest wiring, but Device A can starve Device C, and pulling a card breaks the chain.",
+              svg: `
+                <rect x="30" y="90" width="130" height="80" rx="10" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+                <text x="95" y="135" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">CPU / Channel</text>
+                ${[240, 440, 640].map((x,i) => `
+                  <rect x="${x}" y="90" width="120" height="80" rx="10" fill="${c.elev}" stroke="${i===2?c.warn:c.border}" stroke-width="2"/>
+                  <text x="${x+60}" y="128" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">Device ${['A','B','C'][i]}</text>
+                  <text x="${x+60}" y="148" text-anchor="middle" fill="${i===2?c.warn:c.muted}" font-size="11">${i===0?'High prio':i===1?'Med prio':'Starvation!'}</text>
+                `).join("")}
+                <line x1="160" y1="115" x2="240" y2="115" stroke="${c.ok}" stroke-width="3"/>
+                <line x1="360" y1="115" x2="440" y2="115" stroke="${c.ok}" stroke-width="3"/>
+                <line x1="560" y1="115" x2="640" y2="115" stroke="${c.warn}" stroke-width="3" stroke-dasharray="5,4"/>
+                <text x="440" y="72" text-anchor="middle" fill="${c.ok}" font-size="12" font-family="monospace">BG / Select Out (passes card to card)</text>
+              `
+            };
+          }
+          if (variant === "central") {
+            return {
+              caption: "<strong>Central Arbiter (PCI):</strong> Each slot gets a private <code>REQ#</code>/<code>GNT#</code> pair. Fair round-robin, hidden overlap during transfers—but limited by pin count on one arbiter chip.",
+              svg: `
+                <rect x="350" y="24" width="180" height="66" rx="10" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+                <text x="440" y="54" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">Central Arbiter</text>
+                <text x="440" y="72" text-anchor="middle" fill="${c.muted}" font-size="11" font-family="monospace">Round-Robin / Fair</text>
+                ${[130, 380, 630].map((x,i) => `
+                  <rect x="${x}" y="160" width="120" height="68" rx="10" fill="${c.elev}" stroke="${c.border}" stroke-width="2"/>
+                  <text x="${x+60}" y="198" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">Slot ${i+1}</text>
+                  <line x1="${x+45}" y1="160" x2="${400+i*40}" y2="90" stroke="${c.accent}" stroke-width="2"/>
+                  <line x1="${x+75}" y1="160" x2="${415+i*40}" y2="90" stroke="${c.ok}" stroke-width="2" stroke-dasharray="4,3"/>
+                `).join("")}
+                <text x="200" y="130" fill="${c.accent}" font-size="11" font-family="monospace">REQ#</text>
+                <text x="650" y="130" fill="${c.ok}" font-size="11" font-family="monospace">GNT#</text>
+              `
+            };
+          }
+          return {
+            caption: "<strong>Credit-Based Switch Fabric (PCIe/CXL):</strong> No shared bus! Every device has a private link into a switch and only sends packets when it holds receiver buffer credits.",
+            svg: `
+              <rect x="330" y="88" width="220" height="84" rx="12" fill="${c.elev}" stroke="${c.accent}" stroke-width="2.5"/>
+              <text x="440" y="124" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">PCIe / CXL Switch</text>
+              <text x="440" y="144" text-anchor="middle" fill="${c.muted}" font-size="11" font-family="monospace">Virtual Channels + Credits</text>
+              <rect x="50" y="96" width="130" height="68" rx="10" fill="${c.elev}" stroke="${c.ok}" stroke-width="2"/>
+              <text x="115" y="134" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">CPU Root</text>
+              <line x1="180" y1="130" x2="330" y2="130" stroke="${c.ok}" stroke-width="3"/>
+              ${[36, 102, 168].map((y,i) => `
+                <rect x="700" y="${y}" width="130" height="52" rx="10" fill="${c.elev}" stroke="${c.accent2}" stroke-width="2"/>
+                <text x="765" y="${y+30}" text-anchor="middle" fill="${c.text}" font-size="12" font-weight="700">${['GPU 0','GPU 1','NVMe SSD'][i]}</text>
+                <line x1="550" y1="${110+i*20}" x2="700" y2="${y+26}" stroke="${c.accent}" stroke-width="2.5"/>
+              `).join("")}
+              <text x="255" y="118" text-anchor="middle" fill="${c.muted}" font-size="10" font-family="monospace">TLP + Credits</text>
+            `
+          };
+        }
+      },
+      discovery: {
+        variants: [
+          { id: "manual", label: "Jumpers / DIP (ISA)" },
+          { id: "bdf", label: "BDF Tree (PCI/PCIe)" },
+          { id: "dvsec", label: "CXL DVSEC / Tunnel" }
+        ],
+        render(variant, c) {
+          if (variant === "manual") {
+            return {
+              caption: "<strong>Manual Jumpers (ISA/S-100):</strong> Zero boot firmware needed, but humans had to track every IRQ, DMA, and I/O port on paper to avoid conflicts.",
+              svg: `
+                <rect x="140" y="60" width="240" height="140" rx="12" fill="${c.elev}" stroke="${c.warn}" stroke-width="2"/>
+                <text x="260" y="95" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">Sound Card (ISA)</text>
+                <text x="260" y="128" text-anchor="middle" fill="${c.warn}" font-size="12" font-family="monospace">DIP: IRQ 5 · DMA 1 · 0x220</text>
+                <rect x="500" y="60" width="240" height="140" rx="12" fill="${c.elev}" stroke="${c.err}" stroke-width="2"/>
+                <text x="620" y="95" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">Network Card (ISA)</text>
+                <text x="620" y="128" text-anchor="middle" fill="${c.err}" font-size="12" font-family="monospace">DIP: IRQ 5 · 0x300 (CLASH!)</text>
+                <line x1="380" y1="130" x2="500" y2="130" stroke="${c.err}" stroke-width="3" stroke-dasharray="6,4"/>
+                <text x="440" y="118" text-anchor="middle" fill="${c.err}" font-size="11" font-weight="700">CONFLICT</text>
+              `
+            };
+          }
+          if (variant === "bdf") {
+            return {
+              caption: "<strong>Recursive BDF Tree Enumeration (PCI/PCIe):</strong> OS walks every Bus → Device → Function, reads 256B/4KB Config Space, and assigns conflict-free BAR addresses automatically.",
+              svg: `
+                <rect x="355" y="20" width="170" height="48" rx="10" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+                <text x="440" y="49" text-anchor="middle" fill="${c.text}" font-size="12" font-weight="700">Root Complex (Bus 0)</text>
+                <line x1="440" y1="68" x2="220" y2="112" stroke="${c.accent}" stroke-width="2"/>
+                <line x1="440" y1="68" x2="660" y2="112" stroke="${c.accent}" stroke-width="2"/>
+                <rect x="130" y="112" width="180" height="50" rx="10" fill="${c.elev}" stroke="${c.ok}" stroke-width="2"/>
+                <text x="220" y="141" text-anchor="middle" fill="${c.text}" font-size="12" font-family="monospace">00:01.0 GPU Bridge</text>
+                <rect x="570" y="112" width="180" height="50" rx="10" fill="${c.elev}" stroke="${c.ok}" stroke-width="2"/>
+                <text x="660" y="141" text-anchor="middle" fill="${c.text}" font-size="12" font-family="monospace">00:02.0 NVMe Port</text>
+                <line x1="220" y1="162" x2="220" y2="192" stroke="${c.accent2}" stroke-width="2"/>
+                <rect x="110" y="192" width="220" height="46" rx="10" fill="${c.elev}" stroke="${c.accent2}" stroke-width="2"/>
+                <text x="220" y="219" text-anchor="middle" fill="${c.text}" font-size="11" font-family="monospace">01:00.0 (4KB Ext Config Space)</text>
+              `
+            };
+          }
+          return {
+            caption: "<strong>DVSEC &amp; Protocol Tunneling (CXL / USB4):</strong> Reuses standard PCIe discovery to boot, then reads DVSEC headers to unlock coherent memory (<code>CXL.mem</code>) or tunnel DP/USB over one cable.",
+            svg: `
+              <rect x="60" y="70" width="220" height="120" rx="12" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+              <text x="170" y="112" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">1. Standard PCIe Boot</text>
+              <text x="170" y="136" text-anchor="middle" fill="${c.muted}" font-size="11" font-family="monospace">CXL.io / BDF Config</text>
+              <line x1="280" y1="130" x2="340" y2="130" stroke="${c.accent}" stroke-width="3"/>
+              <rect x="340" y="70" width="210" height="120" rx="12" fill="${c.elev}" stroke="${c.accent2}" stroke-width="2"/>
+              <text x="445" y="112" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">2. Read DVSEC Cap</text>
+              <text x="445" y="136" text-anchor="middle" fill="${c.muted}" font-size="11" font-family="monospace">Alt Protocol Negot.</text>
+              <line x1="550" y1="130" x2="610" y2="130" stroke="${c.ok}" stroke-width="3"/>
+              <rect x="610" y="55" width="210" height="150" rx="12" fill="${c.elev}" stroke="${c.ok}" stroke-width="2"/>
+              <text x="715" y="96" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">3. Flex Bus Active</text>
+              <text x="715" y="122" text-anchor="middle" fill="${c.ok}" font-size="11" font-family="monospace">CXL.io (PCIe)</text>
+              <text x="715" y="144" text-anchor="middle" fill="${c.ok}" font-size="11" font-family="monospace">CXL.cache (coherent)</text>
+              <text x="715" y="166" text-anchor="middle" fill="${c.ok}" font-size="11" font-family="monospace">CXL.mem (pooled RAM)</text>
+            `
+          };
+        }
+      },
+      error: {
+        variants: [
+          { id: "parity", label: "Parity Only (IBM 360/PCI)" },
+          { id: "replay", label: "CRC + Replay (PCIe 1–5)" },
+          { id: "fec", label: "PAM4 + FEC (PCIe 6.0)" }
+        ],
+        render(variant, c) {
+          if (variant === "parity") {
+            return {
+              caption: "<strong>Parity (Detect Only):</strong> Adds 1 bit per byte/transaction. Cheap, catches single-bit flips, but cannot auto-fix them—usually halts or raises <code>PERR#</code>/<code>NMI</code>.",
+              svg: `
+                <rect x="100" y="88" width="220" height="68" rx="10" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+                <text x="210" y="126" text-anchor="middle" fill="${c.text}" font-size="13" font-family="monospace">[ 8-bit Data ] + P</text>
+                <line x1="320" y1="122" x2="420" y2="122" stroke="${c.err}" stroke-width="3"/>
+                <text x="370" y="108" text-anchor="middle" fill="${c.err}" font-size="11" font-weight="700">1-bit flip</text>
+                <rect x="420" y="88" width="220" height="68" rx="10" fill="${c.elev}" stroke="${c.err}" stroke-width="2"/>
+                <text x="530" y="118" text-anchor="middle" fill="${c.err}" font-size="13" font-weight="700">Parity Mismatch!</text>
+                <text x="530" y="138" text-anchor="middle" fill="${c.muted}" font-size="11">Raise PERR# / SERR# / NMI</text>
+                <text x="740" y="126" text-anchor="middle" fill="${c.err}" font-size="12" font-weight="700">No auto-retry</text>
+              `
+            };
+          }
+          if (variant === "replay") {
+            return {
+              caption: "<strong>32-bit CRC + ACK/NAK Replay (PCIe 1–5):</strong> Corrupted packets are silently dropped and retransmitted by hardware in nanoseconds—invisible to the OS.",
+              svg: `
+                <rect x="70" y="55" width="180" height="66" rx="10" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+                <text x="160" y="92" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">TX Replay Buffer</text>
+                <rect x="630" y="55" width="180" height="66" rx="10" fill="${c.elev}" stroke="${c.ok}" stroke-width="2"/>
+                <text x="720" y="92" text-anchor="middle" fill="${c.text}" font-size="13" font-weight="700">RX CRC Check</text>
+                <line x1="250" y1="88" x2="630" y2="88" stroke="${c.accent}" stroke-width="3"/>
+                <text x="440" y="76" text-anchor="middle" fill="${c.accent}" font-size="11" font-family="monospace">TLP + Seq# + 32-bit LCRC</text>
+                <line x1="630" y1="168" x2="250" y2="168" stroke="${c.warn}" stroke-width="3" stroke-dasharray="6,4"/>
+                <text x="440" y="158" text-anchor="middle" fill="${c.warn}" font-size="11" font-family="monospace">NAK → Hardware automatically replays packet</text>
+              `
+            };
+          }
+          return {
+            caption: "<strong>Mandatory FEC (PCIe 6.0 / USB4):</strong> PAM4 packs 2 bits per pulse with smaller voltage margins, so always-on Forward Error Correction repairs bit flips on the fly without waiting for replay.",
+            svg: `
+              <rect x="40" y="80" width="180" height="90" rx="10" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+              <text x="130" y="118" text-anchor="middle" fill="${c.text}" font-size="12" font-weight="700">256B Fixed FLIT</text>
+              <text x="130" y="140" text-anchor="middle" fill="${c.muted}" font-size="10" font-family="monospace">Payload + CRC + FEC</text>
+              <line x1="220" y1="125" x2="310" y2="125" stroke="${c.accent2}" stroke-width="3"/>
+              <rect x="310" y="80" width="230" height="90" rx="10" fill="${c.elev}" stroke="${c.warn}" stroke-width="2"/>
+              <text x="425" y="116" text-anchor="middle" fill="${c.warn}" font-size="12" font-weight="700">PAM4 Noisy Copper Link</text>
+              <text x="425" y="138" text-anchor="middle" fill="${c.muted}" font-size="11">4 voltage levels = higher BER</text>
+              <line x1="540" y1="125" x2="620" y2="125" stroke="${c.ok}" stroke-width="3"/>
+              <rect x="620" y="80" width="220" height="90" rx="10" fill="${c.elev}" stroke="${c.ok}" stroke-width="2"/>
+              <text x="730" y="116" text-anchor="middle" fill="${c.ok}" font-size="12" font-weight="700">FEC Repairs In-Flight</text>
+              <text x="730" y="138" text-anchor="middle" fill="${c.muted}" font-size="11">&lt;2 ns latency, CRC fallback</text>
+            `
+          };
+        }
+      },
+      protocol: {
+        variants: [
+          { id: "async", label: "Async Handshake (UNIBUS/360)" },
+          { id: "sync", label: "Sync Framed (PCI)" },
+          { id: "layered", label: "Layered Stack (PCIe)" }
+        ],
+        render(variant, c) {
+          if (variant === "async") {
+            return {
+              caption: "<strong>Interlocked Async Handshake:</strong> Any speed device works without a shared clock, but every transfer waits for a full round-trip <code>MSYN → SSYN</code> toggle.",
+              svg: `
+                <text x="40" y="75" fill="${c.accent}" font-size="12" font-family="monospace">MSYN (Master)</text>
+                <polyline points="170,85 240,85 240,55 560,55 560,85 800,85" fill="none" stroke="${c.accent}" stroke-width="3"/>
+                <text x="40" y="160" fill="${c.ok}" font-size="12" font-family="monospace">SSYN (Slave)</text>
+                <polyline points="170,170 360,170 360,140 660,140 660,170 800,170" fill="none" stroke="${c.ok}" stroke-width="3"/>
+                <text x="440" y="218" text-anchor="middle" fill="${c.muted}" font-size="12">Master holds data until Slave asserts SSYN — zero clock needed, slow round-trip</text>
+              `
+            };
+          }
+          if (variant === "sync") {
+            return {
+              caption: "<strong>Synchronous Framed Bus (PCI):</strong> Shared clock eliminates round-trip pauses, sampling <code>FRAME#</code>, <code>IRDY#</code>, and <code>TRDY#</code> on every clock edge.",
+              svg: `
+                <text x="40" y="58" fill="${c.muted}" font-size="12" font-family="monospace">CLK</text>
+                <polyline points="140,65 180,65 180,40 220,40 220,65 260,65 260,40 300,40 300,65 340,65 340,40 380,40 380,65 420,65 420,40 460,40 460,65 500,65 500,40 540,40 540,65 580,65 580,40 620,40 620,65 660,65 660,40 700,40 700,65 740,65 740,40 780,40" fill="none" stroke="${c.muted}" stroke-width="2"/>
+                <text x="40" y="120" fill="${c.accent}" font-size="12" font-family="monospace">FRAME#</text>
+                <polyline points="140,100 220,100 220,128 620,128 620,100 780,100" fill="none" stroke="${c.accent}" stroke-width="3"/>
+                <text x="40" y="180" fill="${c.ok}" font-size="12" font-family="monospace">IRDY#/TRDY#</text>
+                <polyline points="140,160 300,160 300,188 700,188 700,160 780,160" fill="none" stroke="${c.ok}" stroke-width="3"/>
+                <text x="440" y="226" text-anchor="middle" fill="${c.muted}" font-size="12">One data beat per clock edge while both IRDY# &amp; TRDY# are asserted</text>
+              `
+            };
+          }
+          return {
+            caption: "<strong>Layered Packet Stack (PCIe / CXL):</strong> Commands, addresses, and flow control ride inside software-friendly packets so the Physical layer can evolve from Gen 1 to Gen 6 without changing OS drivers.",
+            svg: `
+              <rect x="140" y="28" width="600" height="58" rx="10" fill="${c.elev}" stroke="${c.accent}" stroke-width="2"/>
+              <text x="440" y="54" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">Transaction Layer (TLP)</text>
+              <text x="440" y="72" text-anchor="middle" fill="${c.muted}" font-size="11">Memory Read/Write, Config, AtomicOps, CXL.cache/mem</text>
+              <rect x="140" y="102" width="600" height="58" rx="10" fill="${c.elev}" stroke="${c.accent2}" stroke-width="2"/>
+              <text x="440" y="128" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">Data Link Layer (DLLP)</text>
+              <text x="440" y="146" text-anchor="middle" fill="${c.muted}" font-size="11">32-bit LCRC, ACK/NAK Replay Buffer, Flow-Control Credits</text>
+              <rect x="140" y="176" width="600" height="58" rx="10" fill="${c.elev}" stroke="${c.ok}" stroke-width="2"/>
+              <text x="440" y="202" text-anchor="middle" fill="${c.text}" font-size="14" font-weight="700">Physical Layer (PHY)</text>
+              <text x="440" y="220" text-anchor="middle" fill="${c.muted}" font-size="11">8b/10b → 128b/130b → PAM4 + FEC, SerDes, CDR Clock Recovery</text>
+            `
+          };
+        }
+      }
+    };
+
+    let activeConcept = "pins";
+    let activeVariant = "parallel";
+
+    function renderDiagramSubtabs() {
+      const sub = document.getElementById("diagramSubtabs");
+      const variants = DIAGRAMS[activeConcept].variants;
+      if (!variants.some(v => v.id === activeVariant)) activeVariant = variants[0].id;
+      sub.innerHTML = variants.map(v =>
+        `<button class="pill ${v.id === activeVariant ? 'active' : ''}" data-variant="${v.id}">${v.label}</button>`
+      ).join("");
+      sub.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeVariant = btn.getAttribute("data-variant");
+          renderDiagramSubtabs();
+          renderDiagram();
+        });
+      });
+    }
+
+    function renderDiagram() {
+      const styles = getComputedStyle(document.documentElement);
+      const colors = {
+        elev: styles.getPropertyValue("--bg-elev").trim(),
+        border: styles.getPropertyValue("--border").trim(),
+        text: styles.getPropertyValue("--text").trim(),
+        muted: styles.getPropertyValue("--muted").trim(),
+        accent: styles.getPropertyValue("--accent").trim(),
+        accent2: styles.getPropertyValue("--accent-2").trim(),
+        ok: styles.getPropertyValue("--ok").trim(),
+        warn: styles.getPropertyValue("--warn").trim(),
+        err: styles.getPropertyValue("--err").trim()
+      };
+      const out = DIAGRAMS[activeConcept].render(activeVariant, colors);
+      document.getElementById("conceptSvg").innerHTML = out.svg;
+      document.getElementById("diagramCaption").innerHTML = out.caption;
+    }
+
+    document.getElementById("diagramTabs").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#diagramTabs button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeConcept = btn.getAttribute("data-concept");
+        activeVariant = DIAGRAMS[activeConcept].variants[0].id;
+        renderDiagramSubtabs();
+        renderDiagram();
+      });
+    });
+
+    const savedTheme = localStorage.getItem("bus-theme") ||
+      (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    setTheme(savedTheme);
+    themeToggle.addEventListener("click", () => {
+      setTheme(htmlEl.getAttribute("data-theme") === "light" ? "dark" : "light");
+    });
 
     let currentFilter = "all";
     const selected = new Set();
@@ -1497,6 +1873,8 @@
       });
     }
 
+    renderDiagramSubtabs();
+    renderDiagram();
     renderCards();
     renderChart();
   </script>
