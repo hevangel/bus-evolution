@@ -1,0 +1,74 @@
+{
+  "id": "jesd204",
+  "name": "JESD204 (data converters)",
+  "short": "JESD204",
+  "family": "board",
+  "lineage": "jesd204",
+  "core": false,
+  "year": 2006,
+  "status": "current",
+  "statusNote": "The standard link between ADCs, DACs and FPGAs/ASICs in radio, radar and instrumentation",
+  "type": "Unidirectional serial lanes between data converters and logic devices",
+  "width": "1 to 8 (and more) differential lanes per link, one direction",
+  "pins": "One AC- or DC-coupled CML differential pair per lane, one-way from converter to logic device (or the reverse for DACs), plus SYNC~ on A/B and SYSREF and a device clock from a common clock chip. Lane counts beyond the original 8 are common in 204B/C systems.",
+  "domains": ["board", "chip"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 3125, "peakOneWay": 116000, "note": "One lane's line rate, the widest generation of each revision: 8b/10b at 3.125 Gb/s for JESD204 and A, 12.5 Gb/s for B, 64b/66b at 32.5 Gb/s for C, and 116 Gb/s PAM4 (58 Gb/s NRZ) for D — TI quotes the same revision as 112 Gb/s, the payload rate left once line coding and FEC overhead are taken off. Years are JEDEC publication years: 2006, 2011 (B), 2017 (C) and December 2023 (D); revision A (2008) added multi-lane support without raising the lane rate, so it is not a rung" },
+  "versions": [
+    { "year": 2006, "label": "JESD204 · 3.125 Gb/s lanes", "oneWay": 3125 },
+    { "year": 2011, "label": "JESD204B · 12.5 Gb/s lanes", "oneWay": 12500 },
+    { "year": 2017, "label": "JESD204C · 32.5 Gb/s lanes", "oneWay": 32500 },
+    { "year": 2023, "label": "JESD204D · 116 Gb/s PAM4 lanes", "oneWay": 116000 }
+  ],
+  "mentalModel": "A DMA for converters: the ADC or DAC stops pretending to be a slow parallel part and streams its samples over a few SerDes lanes, with the frame clock and SYSREF telling both ends exactly where every sample sits in time.",
+  "whyInvented": "Wideband ADCs and DACs outgrew parallel CMOS buses: a 16-bit 500 MS/s converter would need a dozen or more LVDS pairs. JEDEC's 2006 standard replaced them with a few serial lanes and a defined way to keep every sample's phase known across the whole system.",
+  "coreTradeoff": "Pin count and cable length improve enormously, but every sample now depends on a working SerDes link, a correctly shared SYSREF, and register parameters (M, L, S, F, K, N, N') that both ends must agree on exactly.",
+  "aiAngle": "Every wideband radio, radar and test instrument built in the last decade pipes its converter data over JESD204. If you bring up an RF sampling transceiver or an AI-RF board, the bring-up order is clock, SYSREF, link parameters, and only then data — the standard decides that order for you.",
+  "solved": "Replaced wide parallel converter buses with a few serial lanes and a defined multi-lane, multi-chip synchronisation scheme.",
+  "changed": "Made converter latency a deterministic number of frame clocks via subclasses and SYSREF, not an accident of the link.",
+  "aged": "Very well: A/B links still run, C dominates new designs, and D extended the same architecture to 116 Gb/s PAM4.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "One CML differential pair per lane, AC or DC coupled, 312.5 Mb/s to 12.5 Gb/s NRZ with 8b/10b in A/B. C keeps NRZ but re-codes to 64b/66b up to 32.5 Gb/s; D moves to PAM4 so one symbol carries two bits, doubling the rate per baud." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "The receiver synchronises on repeated /K28.5/ commas (code group sync), then ILAS sends four or more multiframes bracketed by /R/ and /A/ (with /Q/ in the second frame) carrying the link parameters. C replaces K-codes with a 2-bit sync header (always 01 or 10) on every 66-bit block and an extended multiblock frame." },
+    "topology": { "approach": "Point-to-point", "summary": "Each lane is a one-way pair between one converter device and one logic device; systems scale by adding lanes and devices, not by sharing the medium. Multi-lane skew is absorbed in the receiver buffer against the LMFC." },
+    "access": { "approach": "None (point-to-point)", "summary": "Nobody contends: the converter transmits continuously, and SYNC~ (or, in C, the sync-header state) is the only negotiation of when the link starts." },
+    "discovery": { "approach": "Link training", "summary": "Nothing auto-negotiates speed. The parameters M (converters), L (lanes), S (samples per frame per converter), F (octets per frame), K (frames per multiframe), N (converter resolution) and N' (padded bits per sample) are written into registers on both sides; ILAS then broadcasts them in two configuration tables so the receiver can verify the match and reject a bad link." },
+    "flow": { "approach": "None", "summary": "A converter emits a fixed-rate stream with no credits, ACKs or retransmits; buffers are sized against the LMFC so a healthy link never overruns. Errors are counted, not corrected, in A/B." },
+    "error": { "approach": "CRC (detect only)", "summary": "A/B carry no checksum — the on-link check is 8b/10b code validity, counted as errors by the PHY. C added a CRC over each 32-bit word (CRC3, or CRC12 on extended blocks) with optional Fire-code FEC; D adds Reed-Solomon FEC because PAM4's tighter eye needs repair, not just detection." },
+    "timing": { "approach": "Time-synchronized", "summary": "Subclass 1 makes latency deterministic: a SYSREF pulse latches every chip's LMFC phase to the common device clock, so converters and receiver start in step and latency becomes a fixed, measurable number of frame clocks. Subclass 2 did the same against the SYNC~ edge; C carries the mechanism over." },
+    "tunneling": { "approach": "None", "summary": "The link carries only converter samples and short control words; configuration goes over a separate SPI bus, and there is no provision for foreign traffic." },
+    "software": { "approach": "Media framework", "summary": "On the logic side a JESD204 IP core deserialises lanes and hands frames to DMA buffers; Linux exposes converter drivers through the IIO framework, and vendor tools generate the register sequence for M, L, S, F, K, N and N' from the chosen sample rate." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "Converter to logic device, one direction",
+    "left": { "label": "ADC / DAC", "sub": "converter device" },
+    "right": { "label": "FPGA / ASIC", "sub": "logic device" },
+    "wires": [
+      { "label": "Device clock + SYSREF", "dir": "both", "note": "from a shared clock chip" },
+      { "label": "Lane 0..L-1 (8b/10b or 64b/66b)", "dir": "right" },
+      { "label": "SYNC~ (A/B) or sync headers (C)", "dir": "left" }
+    ]
+  },
+  "tryIt": {
+    "intro": "JESD204 lives inside radio and instrument boards, so from an ordinary PC the thing to do is read the revision table and run the lane-rate arithmetic yourself.",
+    "steps": [
+      { "os": "any", "title": "See the three generations side by side", "do": "Open TI's JESD204B Overview PDF (ti.com/lit/an/slap161/slap161.pdf) and find the 'JESD204B Standard at a Glance' table.", "expect": "It lists the revisions — 2006, 2008, 2011 — with maximum lane rates `3.125 Gbps`, `3.125 Gbps`, `12.5 Gbps`, and columns showing that multi-lane support arrived with A and deterministic latency with B." },
+      { "os": "any", "title": "Run the lane-rate formula", "do": "Pick an imaginary quad 16-bit ADC — M=4, S=1, N'=16, L=8, frame clock 250 MHz — and compute lane rate = M × S × N' × (10/8) × frame clock ÷ L.", "expect": "4 × 1 × 16 ÷ 8 = 8 bits per lane per cycle; × 250 MHz = 2 Gb/s; × 1.25 = 2.5 Gb/s per lane. The same sample budget on a JESD204C link, with 66/64 instead of 10/8, needs 2.0625 Gb/s per lane." }
+    ]
+  },
+  "prompts": [
+    "Work out SYSREF timing for a two-converter system: what goes wrong when SYSREF arrives at different times at the two chips?",
+    "Why did JESD204C abandon 8b/10b for 64b/66b, and what did the sync header have to guarantee that K-codes did?",
+    "Compare JESD204B subclass 1 with Ethernet TSN scheduling: both promise timing — what does each actually guarantee?"
+  ],
+  "related": ["mipi", "rffe", "cameralink", "pcie5"],
+  "references": [
+    { "label": "TI JESD204B Overview (SLAP161, PDF)", "url": "https://www.ti.com/lit/an/slap161/slap161.pdf" },
+    { "label": "ChipInterfaces: What is JESD204C?", "url": "https://chipinterfaces.com/what-is-jesd204c-a-quick-glance-at-the-standard" },
+    { "label": "TI: Fundamentals of JESD204D (SBAA676, PDF)", "url": "https://www.ti.com/lit/pdf/sbaa676" }
+  ]
+}

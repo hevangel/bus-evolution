@@ -1,0 +1,79 @@
+{
+  "id": "profinet",
+  "name": "PROFIBUS & PROFINET",
+  "short": "PROFINET",
+  "family": "field",
+  "lineage": "profinet",
+  "core": false,
+  "year": 1989,
+  "status": "current",
+  "statusNote": "PROFIBUS in millions of installed plants; PROFINET the most installed industrial Ethernet",
+  "type": "Token-and-poll RS-485 fieldbus (PROFIBUS), then switched real-time Ethernet (PROFINET)",
+  "width": "1 twisted pair (RS-485); 1 pair per direction for Fast Ethernet",
+  "pins": "PROFIBUS: 9-pin D-Sub on devices, 5, 6, 3 and 8 carry the RS-485 pair (A/B) with termination on pins 4 and 9; addresses 0-125. PROFINET: standard RJ45 or M12 D-coded industrial Ethernet jacks; the bus-powered PA variant instead runs 31.25 kb/s Manchester on the process pair.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.5, "peakOneWay": 100, "note": "One link in one direction. 1989: the first PROFIBUS specification (DIN 19245, the FMS era) supported bit rates up to 500 kb/s on RS-485. 1993: PROFIBUS DP raised the ceiling to 12 Mb/s. 2003: PROFINET IO/RT runs on 100 Mb/s Fast Ethernet. That is still the rate of device links. 1 and 10 Gb/s links carry the same PROFINET frames between controllers, switches and engineering stations, and PI's design guidelines name them as applicable, but a field device at the end of a cable talks at 100 Mb/s. Year = specification publication." },
+  "versions": [
+    { "year": 1989, "label": "PROFIBUS DIN 19245 · 500 kb/s", "oneWay": 0.5, "duplex": "half" },
+    { "year": 1993, "label": "PROFIBUS DP · 12 Mb/s", "oneWay": 12, "duplex": "half" },
+    { "year": 2003, "label": "PROFINET RT · 100 Mb/s", "oneWay": 100, "duplex": "full" }
+  ],
+  "mentalModel": "One factory network in two eras: PROFIBUS put a token and a poll on an RS-485 pair; PROFINET kept the same device model but moved it onto switched Ethernet with reserved time slots for the tightest loops.",
+  "whyInvented": "In the late 1980s German machine builders wanted one digital bus to replace the parallel wiring looms running to every sensor and valve. A government-funded project with 21 companies under the ZVEI electrical industry association produced PROFIBUS, standardised as DIN 19245 in 1989; when Ethernet got cheap, PI rebuilt the same device model as PROFINET (first IO specification 2003).",
+  "coreTradeoff": "Deterministic cyclic I/O with one open device model across vendors, in exchange for tools and silicon tuned to one organisation — and, on the PROFIBUS side, a bus whose speed is set once for the whole segment.",
+  "aiAngle": "PROFINET is the most installed industrial Ethernet in factories, and its IRT and TSN profiles are reference designs for hard real-time on Ethernet. AI-driven motion and vision cells still terminate in PROFINET controllers, with GSDML files describing every device to the engineering tool.",
+  "solved": "Replaced per-vendor wiring looms with one digital bus, then moved the same model onto Ethernet without losing the motion-control cycle.",
+  "changed": "Reserved slots inside ordinary Ethernet cycles: PROFINET IRT synchronises every switch (via IEEE 1588, within 1 µs) so real-time frames and TCP/IP can share one cable without disturbing each other.",
+  "aged": "Very well: 1989's device model survives, and the 2025 V2.5 update still keeps old devices compatible.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "PROFIBUS: half-duplex RS-485 on one twisted pair, 9.6 kb/s to 12 Mb/s, 32 stations per segment; the bus-powered PA variant runs 31.25 kb/s Manchester so the pair can carry power into hazardous areas. PROFINET: 100BASE-TX full duplex on copper or fibre." },
+    "framing": { "approach": "Preamble & length", "summary": "PROFIBUS bytes are 11-bit UART characters (start, 8 data, even parity, stop). FDL telegrams use delimiter bytes: fixed-length SD1 (0x10) or variable SD2 (0x68) with the length byte repeated twice as a check, ending in 0x16. PROFINET frames are ordinary Ethernet; RT frames carry Ethertype 0x8892 and a FrameID." },
+    "topology": { "approach": "Multidrop", "summary": "PROFIBUS is a linear bus tapped by all stations, addresses 0-125, terminated at both ends, with repeaters and fibre links extending it. PROFINET is switched Ethernet in line, star or ring form; a Media Redundancy Protocol ring re-routes within a bounded switchover time, and the seamless variants (MRPD, or PRP/HSR per IEC 62439-3) duplicate frames in both directions so receivers drop copies instead of waiting." },
+    "access": { "approach": "Token passing", "summary": "PROFIBUS masters pass a token in strict order; whichever master holds it may poll its slaves for a bounded token rotation time, each poll exchanging up to 244 bytes in and 244 out per DP slave. PROFINET has no shared medium: an IO-controller simply polls each IO-device's cyclic frames within the configured transmission clock." },
+    "discovery": { "approach": "Firmware tables", "summary": "Devices describe themselves to the engineering tool, not to the bus: GSD files (PROFIBUS) and GSDML XML (PROFINET) list every module, parameter and diagnostic. DCP then assigns station names and IP addresses, and LLDP reports the physical neighbours." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "A DP slave exchanges one cyclic telegram per poll and watches a watchdog: if updates stop, outputs drop to a safe state. PROFINET IRT goes further and reserves the red phase of every cycle for real-time frames, leaving a green phase for ordinary TCP/IP." },
+    "error": { "approach": "Checksum", "summary": "PROFIBUS ends each telegram with an FCS block check over address, control and data, backed by per-byte parity. PROFINET inherits Ethernet's CRC-32 frame check; PROFIsafe layers sequence numbers and timeouts on top so safety data does not trust the wire." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "DP refreshes every slave within the configured poll cycle; PROFINET RT updates in 1-10 ms, and IRT reserves slots in cycles down to 250 µs (31.25 µs with dynamic frame packing), synchronised by IEEE 1588 with deviations held under 1 µs." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "PROFIBUS telegrams carry DSAP/SSAP service access points that say which service (cyclic data, acyclic DP-V1 parameter reads) they serve. PROFINET's 0x8892 frames carry a FrameID and a VLAN tag with priority 6 so switches forward real-time frames first." },
+    "software": { "approach": "Memory-mapped registers", "summary": "The controller's program reads inputs and writes outputs as a cyclic process image, exactly as if the devices were local I/O; acyclic record reads reach parameters. The engineering tool generates the whole view from the GSDML description." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "PROFIBUS FDL SD2 telegram",
+    "rows": [
+      { "name": "Variable-length telegram", "fields": [
+        { "label": "SD2 0x68", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "Length L, L", "size": "2 B", "w": 1, "role": "control" },
+        { "label": "SD2 0x68", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "DA (dest 0-125)", "size": "1 B", "w": 1, "role": "addr" },
+        { "label": "SA (source)", "size": "1 B", "w": 1, "role": "addr" },
+        { "label": "FC (frame control)", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "DU data ≤246 B", "size": "0-246 B", "w": 4, "role": "data" },
+        { "label": "FCS", "size": "1 B", "w": 1, "role": "error" },
+        { "label": "ED 0x16", "size": "1 B", "w": 1, "role": "control" }
+      ] }
+    ],
+    "notes": ["Real frames carry DSAP and SSAP service access points after FC; cyclic DP data and acyclic DP-V1 services ride the same envelope."]
+  },
+  "tryIt": {
+    "intro": "PROFINET frames only exist on plant networks, but the Ethernet it runs on is right there in every PC, and Wireshark decodes the protocol if you ever meet a real one.",
+    "steps": [
+      { "os": "windows", "title": "See what Ethernet speeds a PC negotiates", "cmd": "Get-NetAdapter | Format-Table Name, InterfaceDescription, Status, LinkSpeed", "expect": "On this machine: `Ethernet  Intel(R) Ethernet Controller (3) I225-V  Up  2.5 Gbps`. PROFINET RT devices run at 100 Mbps full duplex, so a real PROFINET port would show 100 Mbps — the 2.5 Gbps link here uses four pairs, which no PROFINET device does." },
+      { "os": "any", "title": "Filter a capture for PROFINET RT frames", "do": "Capture on any network in Wireshark and set the display filter eth.type == 0x8892.", "expect": "On a home or office LAN you will see nothing — 0x8892 frames exist only on automation networks. Wireshark decodes PROFINET fully, so on a plant network the rows show RT telegrams, DCP name resolution and VLAN-priority 6 tags." }
+    ]
+  },
+  "prompts": [
+    "How does a PROFIBUS token rotation time bound the worst-case reaction of a slave, and what replaced it in PROFINET IRT?",
+    "Why does PROFINET IRT need every switch synchronised to under 1 µs, and what does dynamic frame packing buy once they are?",
+    "Compare a GSD/GSDML file with an IO-Link IODD: what does each one let the engineering tool skip?"
+  ],
+  "related": ["ethercat", "ethernet", "tsn", "rs485"],
+  "references": [
+    { "label": "PROFINET — Wikipedia (history, RT/IRT, MRP, GSDML)", "url": "https://en.wikipedia.org/wiki/PROFINET" },
+    { "label": "PI: PROFINET V2.5 announcement (24 Nov 2025)", "url": "https://www.profibus.com/newsroom/press-news/profinet-v25-a-significant-step-toward-the-future" }
+  ]
+}

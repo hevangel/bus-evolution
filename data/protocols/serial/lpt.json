@@ -1,0 +1,76 @@
+{
+  "id": "lpt",
+  "name": "Parallel port (LPT)",
+  "short": "LPT",
+  "family": "serial",
+  "lineage": "lpt",
+  "core": false,
+  "year": 1981,
+  "status": "obsolete",
+  "statusNote": "Windows still ships parport.sys, but no new machine has the connector",
+  "type": "Byte-wide parallel interface with a handshaked strobe, from unidirectional printer port to IEEE 1284's negotiated bidirectional modes",
+  "width": "8 data bits plus control and status lines",
+  "pins": "DB-25 on the PC, 36-pin Centronics (Amphenol micro-ribbon) on the printer: D0-D7, STROBE#, ACK#, BUSY, plus PE, SELECT, AUTOFEED#, INIT# and ERROR#. The PC side lives in I/O space at base 0x3BC, 0x378 or 0x278, typically on IRQ 7 or IRQ 5.",
+  "domains": ["peripheral"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1.2, "peakOneWay": 20, "note": "One port. The 1981 figure is the IBM PC's software-strobed rate, about 150 kB/s per contemporary references: the CPU toggles STROBE# itself and polls BUSY. EPP reaches 2 MB/s with a hardware handshake; ECP's 2.5 MB/s is the natural limit of 8-bit ISA DMA (IEEE 1284 quotes both). Ladder years are when the designs were published: the IBM PC printer adapter (1981), EPP (1992), the Microsoft/HP ECP specification (1992)." },
+  "versions": [
+    { "year": 1981, "label": "IBM PC LPT · software strobe · 150 kB/s", "oneWay": 1.2 },
+    { "year": 1992, "label": "EPP · hardware handshake · 2 MB/s", "oneWay": 16 },
+    { "year": 1992, "label": "ECP · FIFO + ISA DMA · 2.5 MB/s", "oneWay": 20 }
+  ],
+  "mentalModel": "Eight wires, one byte at a time, and a strobe: the whole protocol is 'put a byte on D0-D7, pulse STROBE#, wait for BUSY and ACK#' — everything else, from ZIP drives to EPROM programmers, was a matter of who owned the strobe.",
+  "whyInvented": "Centronics needed a cheap printer cable for its 1970 Model 101 and had 20,000 surplus Amphenol 36-pin connectors; the pinout became the industry de facto standard, and IBM's 1981 PC adopted it with a DB-25 on the machine side.",
+  "coreTradeoff": "A byte-wide link needs no serializer and no framing, which made it trivially cheap and endlessly repurposed — but every bit is a separate driven line on a short unshielded cable, and the original port spent CPU time on every byte until EPP and ECP moved the handshake into hardware.",
+  "aiAngle": "The LPT port is the historical proof that a port is just registers: scanners, dongles and JTAG cables all worked by writing 0x378 and reading 0x379. The same memory-mapped-register thinking now drives accelerators through PCIe BARs.",
+  "solved": "Gave every PC one universal byte-wide port for printers and, later, whatever else fit eight bits and a strobe.",
+  "changed": "IEEE 1284 turned a de facto printer cable into a negotiated bidirectional standard where host and device pick a mode and the device can describe itself with an ID string.",
+  "aged": "Very well for decades: one 1981 pinout ran printers, ZIP drives, scanners, dongles and programmers until USB arrived, then not at all.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "TTL single-ended on a short unshielded cable: eight data lines, STROBE# going out, ACK# and BUSY coming back, plus PE, SELECT, ERROR#, INIT# and AUTOFEED#. Inputs float through pull-ups, which is why pass-through dongles could snoop the data lines." },
+    "framing": { "approach": "Control-line handshake", "summary": "There is no frame: each transfer is one byte qualified by STROBE# and closed by BUSY/ACK#. Compatibility mode is strictly host-to-printer; nibble and byte modes reuse the status lines for the reverse direction, four or eight bits at a time." },
+    "topology": { "approach": "Point-to-point", "summary": "One host port, one device; daisy chaining arrived only with IEEE 1284's up-to-eight chain, and parallel-port LAN or SCSI adapters each demanded their own port address." },
+    "access": { "approach": "Master–slave", "summary": "The host is the only master: it strobes every byte and, in IEEE 1284 modes, runs the negotiation that tells the device when it may drive the lines." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Until 1284 the host knew nothing: DOS shipped three fixed base addresses (0x3BC, 0x378, 0x278) and the printer was whatever was attached. The 1284 device ID string (MFG:, MDL:, CMD: fields) was the first time the port could answer 'who are you'." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "The printer raises BUSY while it prints and answers each byte with ACK#; the host polls BUSY (or takes IRQ 7) before offering the next byte. EPP and ECP replace the polling loop with hardware interlocks and FIFOs." },
+    "error": { "approach": "None", "summary": "No check bits ever crossed the wire: a lost byte was a garbled page and the only recovery was reprinting. Paper-out and offline are status bits, not errors." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "No clock: STROBE# to ACK# is a fully interlocked handshake that runs as fast as both ends manage, from a mechanical printer at 160 characters per second to an ECP DMA stream at 2.5 MB/s." },
+    "tunneling": { "approach": "None", "summary": "One port, one byte stream, no tags. Everything the port later carried — ZIP data, scanner pixels, dongle challenges, Xilinx bitstreams — was negotiated inside the byte stream itself." },
+    "software": { "approach": "Port I/O", "summary": "The port is a handful of registers in I/O space: data at 0x378, status at 0x379, control at 0x37A (and EPP/ECP registers above them). DOS printed with OUT instructions; Linux's parport and parport_pc drivers do the same today." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One strobe, one byte: the LPT handshake",
+    "left": { "label": "PC (LPT1)", "sub": "base 0x378, IRQ 7" },
+    "right": { "label": "Printer or device", "sub": "36-pin Centronics" },
+    "wires": [
+      { "label": "D0-D7", "dir": "both", "note": "host drives in compatibility mode; device drives after 1284 negotiation" },
+      { "label": "STROBE#", "dir": "right", "note": "host pulses per byte in compatibility mode" },
+      { "label": "ACK#", "dir": "left" },
+      { "label": "BUSY", "dir": "left" },
+      { "label": "PE · SELECT · ERROR · INIT# · AUTOFEED#", "dir": "both", "note": "status out, control in" }
+    ]
+  },
+  "tryIt": {
+    "intro": "The port is gone from hardware, but Windows still models it, printers still exist, and Linux still carries the driver stack.",
+    "steps": [
+      { "os": "windows", "title": "Ask WMI for parallel ports", "cmd": "Get-CimInstance Win32_ParallelPort", "expect": "Empty on this machine: no LPT hardware. A PC with one returns a row per port, named `LPT1`, `LPT2`, `LPT3`." },
+      { "os": "windows", "title": "See where printing went", "cmd": "Get-Printer", "expect": "Rows like `Microsoft Print to PDF`, `NPIF36736 (HP Color LaserJet MFP M283fdw)`, `OneNote (Desktop)`: printing survives as print queues over USB and the network, with no parallel wire — and DOS still reserves the `PRN` device name." },
+      { "os": "linux", "title": "Check the Linux driver stack", "cmd": "ls /proc/sys/dev/parport", "expect": "On a Linux machine with a parallel port and the `parport_pc` driver, this lists `parport0`; on this WSL image, as on any machine without the port, the directory does not exist." },
+      { "os": "any", "title": "Read the five 1284 modes", "do": "Open Wikipedia's IEEE 1284 article and read the modes section.", "expect": "Compatibility, Nibble, Byte, EPP and ECP, with EPP quoted at up to 2 MB/s and ECP at 2.5 MB/s, `the natural limit of 8-bit ISA DMA`." }
+    ]
+  },
+  "prompts": [
+    "Why could a printer protocol from 1970 carry ZIP drives, scanners and JTAG programmers, and what does that say about ports that expose raw registers?",
+    "Compare software strobing on an 8088 with EPP's hardware handshake: what exactly moved out of the CPU, and how much did throughput gain?",
+    "How does the IEEE 1284 negotiation and device ID string anticipate USB enumeration — and what could 1284 never express that USB descriptors can?"
+  ],
+  "related": ["ps2", "uart", "isa8", "usb"],
+  "references": [
+    { "label": "Parallel port — Wikipedia", "url": "https://en.wikipedia.org/wiki/Parallel_port" },
+    { "label": "IEEE 1284 — Wikipedia", "url": "https://en.wikipedia.org/wiki/IEEE_1284" }
+  ]
+}

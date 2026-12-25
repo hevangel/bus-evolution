@@ -1,0 +1,84 @@
+{
+  "id": "sas",
+  "name": "Serial Attached SCSI",
+  "short": "SAS",
+  "family": "storage",
+  "lineage": "scsi",
+  "core": false,
+  "year": 2004,
+  "status": "current",
+  "statusNote": "Server storage; 24G drives negotiate down to every older speed",
+  "type": "Serial switched fabric of point-to-point PHYs carrying SCSI commands",
+  "width": "1 differential pair per direction per PHY; wide ports combine 2-4 PHYs",
+  "pins": "SFF-8087 internal, SFF-8643 mini-SAS HD, SFF-8470 external. Each lane is two differential pairs; drives expose one or two PHYs (dual-port redundancy). Copper cables reach 10 m; SAS connectors accept SATA drives with the STP tunnel.",
+  "domains": ["storage", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 3000, "peakOneWay": 22500, "note": "One PHY, line rate. 3/6/12 Gb/s use 8b/10b (1200 MB/s at 12G); SAS-4's 22.5 Gb/s with 128b/150b coding gives 2,400 MB/s usable. A wide port multiplies by its PHY count." },
+  "versions": [
+    { "year": 2004, "label": "SAS-1 · 3 Gb/s", "oneWay": 3000 },
+    { "year": 2010, "label": "SAS-2 · 6 Gb/s", "oneWay": 6000 },
+    { "year": 2014, "label": "SAS-3 · 12 Gb/s", "oneWay": 12000 },
+    { "year": 2019, "label": "SAS-4 · 22.5 Gb/s (\"24G\")", "oneWay": 22500 }
+  ],
+  "mentalModel": "SCSI's command set on SATA-style wires: point-to-point PHYs that expanders route into a fabric, so a server reaches tens of thousands of drives the way parallel SCSI reached sixteen.",
+  "whyInvented": "Parallel SCSI's LVD bus was finished at 320 MB/s and 12 meters, and SATA lacked SCSI's command discipline and dual-port resilience. SAS kept the SCSI command set, gave each drive two PHYs, and let expanders build large enclosures.",
+  "coreTradeoff": "Fabric scale and dual-path resilience, in exchange for expander routing tables, a discovery walk that resembles a network protocol, and no cheap desktop ecosystem.",
+  "aiAngle": "Warm training-data tiers still live on SAS JBODs. 24G drives negotiate down to 12G and 6G per PHY, and the STP tunnel is why one SAS enclosure happily mixes SATA and SAS disks behind one HBA.",
+  "solved": "Replaced the terminated parallel SCSI bus with a switched fabric that scales past 16 devices and carries SATA drives alongside SCSI ones.",
+  "changed": "Made storage addressing a fabric problem: 64-bit SAS addresses, expander routing tables, and three protocols - SSP, STP, SMP - sharing one PHY.",
+  "aged": "Steadily: 3, 6, 12 and 22.5 Gb/s share the cable and the connectors, and SAS-4's Reed-Solomon FEC keeps long copper honest at the top rate.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Each PHY is a differential pair per direction at 3, 6, 12 or 22.5 Gbaud. 3/6/12G use 8b/10b; SAS-4 uses 128b/150b blocks with a 20-bit Reed-Solomon code for 2,400 MB/s usable. Many drives expose two PHYs for two independent paths." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Frames open and close with primitives (SOF, EOF, CLOSE) as in SATA. An OPEN address frame names the destination SAS address and protocol (SSP, STP or SMP) and establishes the connection before any data frame flows." },
+    "topology": { "approach": "Switched fabric", "summary": "PHYs are point-to-point, but expanders route frames between them like a crossbar, forming a tree. SAS-2 removed the old edge/fanout expander distinction; the address space reaches 65,535 devices." },
+    "access": { "approach": "Switched fabric", "summary": "No shared medium to arbitrate: each connection is a dedicated path opened between two SAS addresses, and an expander can carry many simultaneous connections on different PHYs." },
+    "discovery": { "approach": "Network protocols", "summary": "SMP, the Serial Management Protocol, walks the fabric: DISCOVER requests ask each expander for its routing table and PHY neighbours, returning SAS addresses, device types and negotiated link rates." },
+    "flow": { "approach": "Credits", "summary": "The OPEN frame negotiates how many frames the receiver may accept; the receiver returns a credit for each one it consumes, so a sender can never overrun a slow port's buffers." },
+    "error": { "approach": "CRC + retransmit", "summary": "SSP frames carry a CRC-32. A frame that fails is NAKed and the command is retried by the transport layer before any status is reported upward." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock is recovered from data transitions, first at 8b/10b density and later from SAS-4's coded blocks. There is no shared timing and no isochronous service." },
+    "tunneling": { "approach": "Tunneling", "summary": "STP, the SATA Tunneling Protocol, wraps complete SATA FISes inside SAS frames so a SATA drive hangs off an expander at SATA speeds inside a SAS fabric." },
+    "software": { "approach": "Command queue (storage)", "summary": "Drivers queue SCSI CDBs with tags into the HBA's host queues much as NVMe later formalized; hundreds of commands can be outstanding to one drive, and the HBA opens and closes connections per frame." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "title": "Wide ports, expanders and the STP tunnel",
+    "root": {
+      "label": "Host HBA",
+      "sub": "wide port, 4 PHYs",
+      "children": [
+        {
+          "label": "Expander",
+          "sub": "routes frames, up to 255 addresses",
+          "children": [
+            { "label": "SAS drive", "sub": "SSP, dual port" },
+            { "label": "SAS drive", "sub": "SSP" },
+            { "label": "SATA drive", "sub": "STP tunnel" }
+          ]
+        },
+        { "label": "SATA drive (direct)", "sub": "STP" }
+      ]
+    }
+  },
+  "tryIt": {
+    "intro": "SAS lives in servers. If you have one, Linux exposes the whole fabric in sysfs; otherwise the specifications themselves are the best show.",
+    "steps": [
+      { "os": "linux", "title": "List the SCSI transport topology (install lsscsi)", "cmd": "sudo apt install -y lsscsi && lsscsi -t", "expect": "Transport lines like `[1:0:0:0] disk ... sas: ... phy 0` naming target ports and PHYs." },
+      { "os": "linux", "title": "Read the SAS fabric from sysfs", "cmd": "grep -H . /sys/class/sas_phy/*/sas_addr", "expect": "One 64-bit SAS address per PHY - the WWN-style name every SAS device carries." },
+      { "os": "windows", "title": "Find SAS host adapters", "cmd": "Get-CimInstance Win32_SCSIController | Where-Object Name -match \"SAS|LSI|Broadcom|Avago|HPE\" | Select-Object Name, DriverVersion", "expect": "Rows for a Broadcom/LSI or Avago (QLogic) SAS HBA, if the machine has one." },
+      { "os": "any", "title": "Read the standard", "do": "Download the SAS-4 working draft from t10.org and find the PHY rates table and the OPEN address frame.", "expect": "The 22.5 Gbit/s PHY with 128b/150b coding, and SSP/STP/SMP as the three protocols sharing every PHY." }
+    ]
+  },
+  "prompts": [
+    "Follow one read command from OPEN through an expander to CLOSE.",
+    "Why can a SAS controller drive a SATA disk but never the reverse?",
+    "Compare SAS connection credits with PCIe link-layer flow-control credits."
+  ],
+  "related": ["scsi", "sata", "fchannel"],
+  "references": [
+    { "label": "T10 Technical Committee (SAS standards)", "url": "https://www.t10.org/" },
+    { "label": "Serial Attached SCSI - Wikipedia", "url": "https://en.wikipedia.org/wiki/Serial_Attached_SCSI" }
+  ]
+}

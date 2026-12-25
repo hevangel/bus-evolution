@@ -1,0 +1,76 @@
+{
+  "id": "displayport",
+  "name": "DisplayPort",
+  "short": "DisplayPort",
+  "family": "display",
+  "lineage": "displayport",
+  "core": false,
+  "year": 2006,
+  "status": "current",
+  "statusNote": "PC monitors, laptop panels and every USB-C docking station",
+  "type": "Packetized serial main link plus a slow AUX control channel",
+  "width": "1, 2 or 4 lanes; monitors and docks use 4",
+  "pins": "20 pins: 12 for four shielded main-link twisted pairs, 3 for AUX (15-17), hot plug detect on 18, 3.3 V DP_PWR on 20 (passive cables must leave it unconnected). USB-C Alt Mode borrows the SuperSpeed pairs instead.",
+  "domains": ["peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 10800, "peakOneWay": 80000, "note": "Line rate of the 4-lane main link. Payload after coding: 8.64 and 17.28 Gb/s with 8b/10b (HBR, HBR2), 25.92 Gb/s at HBR3, and 77.37 Gb/s at UHBR20 with 128b/132b. DP 1.4 (2016) added DSC compression without new rates." },
+  "versions": [
+    { "year": 2006, "label": "1.0 · HBR · 2.7 Gb/s per lane · 8b/10b", "oneWay": 10800 },
+    { "year": 2010, "label": "1.2 · HBR2 · 5.4 Gb/s per lane · MST", "oneWay": 21600 },
+    { "year": 2014, "label": "1.3 · HBR3 · 8.1 Gb/s per lane", "oneWay": 32400 },
+    { "year": 2019, "label": "2.0 · UHBR20 · 20 Gb/s per lane · 128b/132b", "oneWay": 80000 }
+  ],
+  "mentalModel": "Display as packets: the video is sliced into micro-packets flowing down up to four self-clocked lanes like a tiny Ethernet, while a slow AUX pair does the talking, the training and the EDID fetching.",
+  "whyInvented": "HDMI's TMDS was licensed, VGA was a dead end, and PC makers wanted one connector that could drive multiple monitors, dock a laptop and scale. VESA answered in 2006 with a packetized, extendable main link and a royalty-free license.",
+  "coreTradeoff": "A scalable, licensable, multi-monitor-by-design link, in exchange for a protocol where nothing works until AUX link training succeeds - and where MST hubs split one link's bandwidth.",
+  "aiAngle": "Every laptop docking station is DisplayPort Alt Mode inside USB-C, and USB4 tunnels the same DP protocol; if an external monitor drops to 30 Hz, what you are debugging is link training and lane counts.",
+  "solved": "Replaced licensed TMDS and the analog VGA tail with a packetized link built for docks, multiple streams and future rates.",
+  "changed": "Made the display link a trained packet network: lanes, rate, voltage swing and pre-emphasis are negotiated over AUX before any pixel moves.",
+  "aged": "Well: the 8b/10b generations (1.0-1.4) interoperate, and 2.0's 128b/132b UHBR rates reuse the same frame structure for 80 Gb/s.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "One to four AC-coupled differential pairs: 1.62 to 8.1 Gb/s per lane with 8b/10b (DP 1.0-1.4), then UHBR 10/13.5/20 Gb/s per lane with 128b/132b (DP 2.0). The receiver recovers the clock from data; stuffing symbols keep the rate fixed." },
+    "framing": { "approach": "Fixed-length words", "summary": "Payload streams as 64-byte transfer units, each headed by control symbols saying how much is video and how much filler; audio and metadata ride Secondary Data Packets in the same rhythm. AUX messages are simple request/reply frames." },
+    "topology": { "approach": "Point-to-point", "summary": "One source per main link. MST hubs (DP 1.2) split one trained link among several sinks by allocating payload bandwidth, so a whole tree hangs off one connector." },
+    "access": { "approach": "None (point-to-point)", "summary": "The source schedules everything; sinks speak only on AUX, and only when replying." },
+    "discovery": { "approach": "Link training", "summary": "The source reads DPCD registers over AUX, then trains: pick lane count and rate, cycle voltage swing and pre-emphasis settings until the receiver reports good eyes, lock the clock - and only then start streaming. EDID comes over the same AUX as an I2C-over-AUX transaction." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "The main link streams at the trained rate with no handshakes; MST divides capacity in advance into payload-bandnumber (PBN) time slots per stream. AUX transactions are plain request/reply with a 100 microsecond reply window." },
+    "error": { "approach": "None", "summary": "DP 1.x sent video without link-level checks - a marginal eye showed up as sparkle pixels until training fixed it. Audio and metadata packets did carry CRCs, and DP 2.0's UHBR modes add forward error correction on the main link." },
+    "timing": { "approach": "Embedded clock", "summary": "No clock lane, unlike HDMI: receivers recover timing from lane transitions and lock using training patterns. An M/N ratio in the stream conveys the exact audio clock to the sink." },
+    "tunneling": { "approach": "Time-division", "summary": "MST allocates main-link time slots per stream through payload database updates, so several displays share one link. Alt Mode (2014) hands DP lanes to a USB-C cable; USB4 tunnels DP packets wholesale (see the tb entry)." },
+    "software": { "approach": "Media framework", "summary": "KMS/DRM and the Windows display stack own training, MST topology and bandwidth allocation; EDID and DPCD access are the debug surfaces (`drm_info`) when monitors misbehave." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "Main link streams one way; AUX does the talking",
+    "left": { "label": "Source", "sub": "GPU" },
+    "right": { "label": "Sink", "sub": "monitor" },
+    "wires": [
+      { "label": "Main link, lanes 0-3", "dir": "right", "note": "unidirectional micro-packets, AC-coupled, clock recovered" },
+      { "label": "AUX pair", "dir": "both", "note": "1 Mb/s Manchester: DPCD, EDID, link training, CEC" },
+      { "label": "HPD", "dir": "left", "note": "hot plug plus IRQ notifications" },
+      { "label": "DP_PWR 3.3 V", "dir": "right", "note": "pin 20, up to 500 mA" }
+    ]
+  },
+  "tryIt": {
+    "intro": "DisplayPort is visible from any PC with a monitor: the connector type is in WMI, and Linux exposes both the connector list and the trained link's EDID.",
+    "steps": [
+      { "os": "windows", "title": "Ask Windows how the monitor is connected", "cmd": "Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorConnectionParams | Select-Object InstanceName, VideoOutputTechnology", "expect": "`VideoOutputTechnology 10` for an external DisplayPort monitor; 2147483648 marks the internal panel, which runs on an embedded DP link." },
+      { "os": "linux", "title": "Find the DP and eDP connectors", "cmd": "ls /sys/class/drm/", "expect": "Entries like `card0-DP-1` and `card0-eDP-1` - external DisplayPort and the embedded panel link. If you only see `version`, this machine has no display hardware the kernel drives, as on a server or in a virtual machine." },
+      { "os": "linux", "title": "Inspect the link's state (install drm_info)", "cmd": "sudo apt install -y drm_info && drm_info", "expect": "Per-connector properties - `status connected`, mode lists, and the DPCD-driven link state for DP-1." },
+      { "os": "any", "title": "See Alt Mode do two jobs at once", "do": "Plug a monitor into a USB-C dock and watch the devices appear: a USB hub and a display adapter arrive through one cable.", "expect": "Device Manager (or `lsusb` plus the DRM list) shows both - the SuperSpeed pairs switched over to carry DP lanes." }
+    ]
+  },
+  "prompts": [
+    "Step through DP link training: DPCD reads, voltage swing, pre-emphasis, clock recovery lock.",
+    "How does MST divide one link among several monitors, and what fails first?",
+    "Compare DP micro-packets with Ethernet frames and with HDMI TMDS islands."
+  ],
+  "related": ["hdmi", "usb", "tb", "lvds", "fpdlink"],
+  "references": [
+    { "label": "DisplayPort - Wikipedia", "url": "https://en.wikipedia.org/wiki/DisplayPort" },
+    { "label": "VESA (DisplayPort standards)", "url": "https://www.vesa.org/" }
+  ]
+}

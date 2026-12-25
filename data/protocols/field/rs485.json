@@ -1,0 +1,87 @@
+{
+  "id": "rs485",
+  "name": "RS-485 (EIA/TIA-485) and Modbus",
+  "short": "RS-485/Modbus",
+  "family": "field",
+  "core": false,
+  "year": 1983,
+  "status": "current",
+  "statusNote": "Factory floors, HVAC, energy meters and solar plants; DMX512 and PROFIBUS ride the same electrical layer",
+  "type": "Differential multidrop electrical layer with a polled protocol (Modbus) on top",
+  "width": "1 differential pair (A/B) for half duplex; 2 pairs for full duplex; 8-bit characters",
+  "pins": "No connector or pinout is defined at all. Signals are A and B (a differential pair) plus an optional ground reference, terminated with 120 Ω at both ends. Transceivers add driver-enable and receiver-enable pins so one port can switch between talking and listening.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 10, "peakOneWay": 10, "note": "One shared bus. Rate trades against length per the rate-times-length rule of thumb: the full 10 Mb/s only on short runs, down to about 100 kb/s at 1200 m." },
+  "versions": [
+    { "year": 1983, "label": "EIA-485 · 32 unit loads", "oneWay": 10 },
+    { "year": 1998, "label": "TIA/EIA-485-A revision (March 1998)", "oneWay": 10 }
+  ],
+  "mentalModel": "A party line with no rules: the standard only fixes how a 1 and a 0 sound on a twisted pair. Whoever defines turn-taking and framing owns the conversation - and for millions of meters of cable, that tenant is Modbus.",
+  "whyInvented": "Factories needed to wire dozens of controllers along hundreds of meters of cable that runs past motor noise. RS-232 was one-to-one and short-range, so EIA published the differential multidrop electrical standard EIA-485 in April 1983. Modicon had defined its PLC polling protocol, Modbus, back in 1979, and it found its natural home on the new layer.",
+  "coreTradeoff": "Robust differential signaling over kilometer-scale cable with dozens of nodes for pennies a port, paid for by defining nothing: no framing, no addresses, no flow control - and half duplex, so someone must manage who transmits.",
+  "aiAngle": "Solar farms, battery racks, BMS gateways and industrial sensors still speak Modbus RTU over RS-485. A cheap USB adapter plus `pymodbus.console` turns any PC into a master, so an AI-assisted script can read real registers within minutes.",
+  "solved": "Gave industry a noise-immune, multidrop electrical layer for long, cheap cabling where RS-232 failed.",
+  "changed": "Split the job in two: the standard fixed only the electrical layer, leaving framing and access control to protocols riding on top.",
+  "aged": "Extremely well: the electrical layer has needed no revision since 1998, and Modbus over it remains arguably the most deployed fieldbus in the world.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "A and B carry mirrored voltages within a common-mode window of -7 V to +12 V; receivers decide on a 200 mV difference. NRZ at 10 Mb/s on short cable to 100 kb/s at 1200 m, with 120 Ω terminations at both ends and a linear bus topology - stubs and stars cause reflections." },
+    "framing": { "approach": "Start & stop bits", "summary": "Modbus RTU rides UART-style bytes (start bit, 8 data bits, stop), and the frame boundary is **3.5 character-times of silence**. ASCII mode sends the same fields as two hex characters per byte between `:` and CR/LF, tolerating 1-second gaps." },
+    "topology": { "approach": "Multidrop", "summary": "One linear bus tapped by 32 unit loads; 1/8-unit-load transceivers raise that to about 256 nodes and repeaters beyond. Each device on a Modbus segment carries a station address from 1 to 247 (0 is broadcast)." },
+    "access": { "approach": "Master–slave", "summary": "The standard itself is silent; the tenant defines it. Modbus: one master polls slaves by address and a slave transmits only in answer. PROFIBUS DP does the same over the same wires; DMX512 uses them for a unidirectional lighting refresh loop." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "RS-485 defines no discovery. Modbus slave addresses come from DIP switches or config registers, and baud rate and parity must match by hand - mismatch is silent, not reported." },
+    "flow": { "approach": "None", "summary": "RTU relies on the master pacing one request at a time and on a 1.5-character silence inside frames; a slave that misses its response timeout is simply presumed absent. No acknowledgment-based flow control exists." },
+    "error": { "approach": "CRC (detect only)", "summary": "RTU appends a **16-bit CRC** (polynomial 0x8005, transmitted low byte first) that slaves check silently; ASCII mode uses an 8-bit LRC. No retransmit is specified - the master decides whether to retry." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "Each request/response pair takes as long as it takes; the master waits out a response timeout before declaring the slave dead. There is no common clock - UART timing is derived per character from the agreed baud rate." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The station address and function code route each transaction; function codes 1-6 and 15-16 map coils and registers. A gateway maps Modbus TCP (TCP port 502) transactions onto serial segments, tunneling the same function codes over Ethernet." },
+    "software": { "approach": "Application library", "summary": "Everything reaches the bus through libraries: libmodbus, pymodbus (`pymodbus.console`) or vendor DLLs. On Linux a USB-RS485 adapter appears as `/dev/ttyUSB0`; on Windows as a COM port." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "Modbus RTU over RS-485: request and exception response",
+    "rows": [
+      {
+        "name": "RTU request (master to slave)",
+        "fields": [
+          { "label": "Address", "size": "1 byte", "w": 1, "role": "addr" },
+          { "label": "Function code", "size": "1 byte", "w": 1, "role": "control" },
+          { "label": "Data", "size": "0-252 bytes", "w": 8, "role": "data" },
+          { "label": "CRC-16", "size": "2 bytes, low first", "w": 2, "role": "error" }
+        ]
+      },
+      {
+        "name": "Exception response (slave refuses)",
+        "fields": [
+          { "label": "Address", "size": "1 byte", "w": 1, "role": "addr" },
+          { "label": "Function | 0x80", "size": "1 byte", "w": 1, "role": "control" },
+          { "label": "Exception code", "size": "1 byte", "w": 1, "role": "control" },
+          { "label": "CRC-16", "size": "2 bytes, low first", "w": 2, "role": "error" }
+        ]
+      }
+    ],
+    "notes": ["Frames are delimited by 3.5 character-times of silence on both ends. Function code 3 reads holding registers; the exception response sets bit 7 of the function code."]
+  },
+  "tryIt": {
+    "intro": "A cheap USB-RS485 dongle and pymodbus give you a live Modbus master on any PC.",
+    "steps": [
+      { "os": "windows", "title": "Find the adapter's COM port", "cmd": "Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description", "expect": "With a USB-RS485 adapter plugged in, a row such as `COM4` / `USB-SERIAL CH340`." },
+      { "os": "linux", "title": "Find the adapter's device node", "cmd": "ls /dev/ttyUSB* /dev/ttyACM*", "expect": "The adapter enumerates as e.g. `/dev/ttyUSB0` when plugged in." },
+      { "os": "linux", "title": "Install the Modbus REPL", "cmd": "pip install \"pymodbus[repl]\"", "expect": "The install completes and provides the `pymodbus.console` command." },
+      { "os": "linux", "title": "Read registers from a slave", "do": "Wire two adapters A-to-A and B-to-B with a 120 Ω termination, run `pymodbus.console serial --port /dev/ttyUSB0`, and issue `read_holding_registers` against a slave - an energy meter, a PLC, or a second PC running pymodbus's simulator.", "expect": "The console prints decoded register values; a refused request returns an exception code instead." }
+    ]
+  },
+  "prompts": [
+    "Why did Modbus outlive every competing fieldbus - and what does its age cost you?",
+    "Design the turnaround timing for a half-duplex RS-485 link whose adapter has no hardware direction control.",
+    "Compare Modbus RTU's CRC-16 with CAN's 15-bit CRC: what error budget does each assume?"
+  ],
+  "related": ["can", "uart", "ethercat", "ethernet", "profinet", "mbus"],
+  "references": [
+    { "label": "Modbus Organization: specifications", "url": "https://www.modbus.org/specs.php" },
+    { "label": "RS-485 - Wikipedia", "url": "https://en.wikipedia.org/wiki/RS-485" },
+    { "label": "pymodbus documentation (REPL console)", "url": "https://pymodbus.readthedocs.io/" }
+  ]
+}

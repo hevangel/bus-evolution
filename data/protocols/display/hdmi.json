@@ -1,0 +1,80 @@
+{
+  "id": "hdmi",
+  "name": "HDMI",
+  "short": "HDMI",
+  "family": "display",
+  "lineage": "hdmi",
+  "core": false,
+  "year": 2002,
+  "status": "current",
+  "statusNote": "The default TV and monitor link, now at 48 and 96 Gb/s",
+  "type": "TMDS serial lanes plus side channels (DDC, CEC, ARC)",
+  "width": "3 TMDS data pairs + 1 clock pair (to 2.0); 4 FRL data pairs (2.1 on)",
+  "pins": "Type A, 19 pins: TMDS data 2/1/0 on pins 1-9, clock on 10-12 (becomes data lane 3 in FRL), CEC on 13, SCL/SDA (DDC) on 15/16, +5 V on 18, hot plug detect on 19. Mini (Type C) and micro (Type D) carry the same 19 signals.",
+  "domains": ["peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 4950, "peakOneWay": 96000, "note": "Line rate into one display. TMDS runs at 80% efficiency; FRL's 16b/18b coding is 88.8% efficient before its Reed-Solomon FEC. HDMI 1.4 (2009) added ARC and 4K without raising the rate." },
+  "versions": [
+    { "year": 2002, "label": "1.0 · 3 TMDS lanes x 1.65 Gb/s · 4.95 Gb/s", "oneWay": 4950 },
+    { "year": 2006, "label": "1.3 · 3 x 3.4 Gb/s · 10.2 Gb/s", "oneWay": 10200 },
+    { "year": 2013, "label": "2.0 · 3 x 6 Gb/s · 18 Gb/s", "oneWay": 18000 },
+    { "year": 2017, "label": "2.1 · FRL 4 x 12 Gb/s · 48 Gb/s", "oneWay": 48000 },
+    { "year": 2025, "label": "2.2 · FRL 4 x 24 Gb/s · 96 Gb/s", "oneWay": 96000 }
+  ],
+  "mentalModel": "DVI's TMDS with the content industry bolted on: three 10-bit-coded data lanes and a clock lane carry the video, while audio, EDID, copy protection and remote control ride along in the blanking intervals and on side-channel pins.",
+  "whyInvented": "DVI carried pixels but not protected video-plus-audio in one cable. In 2002 Hitachi, Panasonic, Philips, Silicon Image, Sony, Thomson and Toshiba specified HDMI - DVI electricals, backward compatible at the plug - with CEC, HDCP and audio packed into the TMDS stream.",
+  "coreTradeoff": "One cable for video, audio and control with copy protection built in, in exchange for a licensing regime and modes that silently negotiate down when one end is cheap.",
+  "aiAngle": "HDMI 2.1's FRL is a working example of FEC on a consumer link, and its packet-in-blanking scheme shows how to multiplex several payloads onto one stream. Debugging capture setups means reading InfoFrames and TMDS islands.",
+  "solved": "Replaced the tangle of DVI, S/PDIF, component and control cables with one protected wire.",
+  "changed": "Put audio, InfoFrames and copy protection inside TMDS blanking intervals, and later swapped TMDS for packetized FRL lanes with embedded clock.",
+  "aged": "Very well: a 2002 plug still drives a 2025 TV at a lower rate, and the same connector spanned 4.95 to 96 Gb/s.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "TMDS: three data pairs plus a clock pair, each 8-bit byte expanded to a 10-bit symbol chosen to favor transitions. 1.0 ran 1.65 Gb/s per lane and 2.0 reached 6; HDMI 2.1's FRL recodes to 16b/18b on four lanes at up to 12 Gb/s with Reed-Solomon FEC." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "The TMDS stream alternates control periods (2-bit codes with guard bands), data islands (audio and auxiliary packets) and video periods. FRL replaces the rhythm with fixed-rate 18-bit symbols headed by embedded clock patterns." },
+    "topology": { "approach": "Point-to-point", "summary": "One source, one sink; splitters and switches impersonate a source per output. Audio Return Channel is the one backward path, sending S/PDIF-class audio (eARC carries more) from sink to source over pin 14/19." },
+    "access": { "approach": "None (point-to-point)", "summary": "The source owns the link; the sink answers only on DDC and ARC. Nothing arbitrates because nothing contends." },
+    "discovery": { "approach": "Descriptors", "summary": "Hot plug detect wakes the source, which reads EDID over the DDC I2C pair to learn resolutions and audio formats, then checks DDC address 0x74 for HDCP capability and authenticates before sending protected content." },
+    "flow": { "approach": "None", "summary": "The sink consumes whatever the source sends at the mode's pixel rate; if it cannot keep up, the source must pick a lower mode. eARC negotiates only the return audio path." },
+    "error": { "approach": "None", "summary": "TMDS carried no link-level checking - sparkle pixels were the symptom. FRL adds Reed-Solomon FEC, and its link training steps the per-lane rate down (3, 6, 8, 10, 12 Gb/s) if the eye looks marginal." },
+    "timing": { "approach": "Common clock", "summary": "A dedicated TMDS clock lane runs at one tenth of the data rate; audio clocks ride in InfoFrames instead of on wires. FRL drops the clock lane and embeds clock patterns in the data stream." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Packet type headers inside the data islands distinguish audio sample packets, InfoFrames, remote-control traffic on CEC and (1.4) a 100 Mb/s Ethernet channel - all sharing the wire with video." },
+    "software": { "approach": "Media framework", "summary": "Kernel display drivers (KMS/DRM on Linux, DWM on Windows) parse EDID, train FRL and manage HDCP; applications just draw into scanout buffers. CEC and ARC surface as separate device nodes." }
+  },
+  "diagram": {
+    "kind": "pins",
+    "title": "HDMI Type A: TMDS plus three side channels",
+    "note": "In HDMI 2.1 FRL mode the clock pair (10-12) becomes a fourth data lane and the lanes DC-couple at 3-12 Gb/s each.",
+    "pins": [
+      { "n": "1-9", "name": "TMDS data 2+, 2-, 1+, 1-, 0+, 0- (with shields)", "role": "data" },
+      { "n": "10-12", "name": "TMDS clock +/- (FRL: data lane 3)", "role": "clock" },
+      { "n": "13", "name": "CEC remote control bus", "role": "control" },
+      { "n": "14", "name": "ARC/HEC (unused before 1.4)", "role": "control" },
+      { "n": "15", "name": "SCL - DDC I2C clock", "role": "clock" },
+      { "n": "16", "name": "SDA - DDC I2C data", "role": "data" },
+      { "n": "17", "name": "ground (DDC/CEC/ARC)", "role": "ground" },
+      { "n": "18", "name": "+5 V, up to 50 mA", "role": "power" },
+      { "n": "19", "name": "Hot plug detect", "role": "control" }
+    ]
+  },
+  "tryIt": {
+    "intro": "HDMI hides in plain sight: the connection type is in WMI tables, and the monitor's EDID - where modes, audio and CEC support live - is readable on Linux.",
+    "steps": [
+      { "os": "windows", "title": "Ask Windows how the monitor is connected", "cmd": "Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorConnectionParams | Select-Object InstanceName, VideoOutputTechnology", "expect": "`VideoOutputTechnology 5` for HDMI; 0 = VGA, 4 = DVI, 10 = DisplayPort." },
+      { "os": "linux", "title": "Find the HDMI connectors", "cmd": "ls /sys/class/drm/", "expect": "Entries like `card0-HDMI-A-1` - one directory per connector; adjust the name below if yours is HDMI-A-2." },
+      { "os": "linux", "title": "Decode the monitor's EDID (install edid-decode)", "cmd": "sudo apt install -y edid-decode && edid-decode /sys/class/drm/card0-HDMI-A-1/edid", "expect": "Detailed timing descriptors plus CEA-861 extension blocks listing audio formats, speaker layout and CEC support - everything DDC carried." }
+    ]
+  },
+  "prompts": [
+    "Where exactly do HDMI audio samples fit in the TMDS blanking interval?",
+    "Why does FRL embed the clock instead of sending it on its own lane, and what changes at the receiver?",
+    "Compare HDCP's DDC authentication with DisplayPort's link training on AUX."
+  ],
+  "related": ["displayport", "vga", "usb"],
+  "references": [
+    { "label": "HDMI - Wikipedia", "url": "https://en.wikipedia.org/wiki/HDMI" },
+    { "label": "HDMI Licensing Administrator", "url": "https://www.hdmi.org/" }
+  ]
+}

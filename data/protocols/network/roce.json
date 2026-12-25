@@ -1,0 +1,83 @@
+{
+  "id": "roce",
+  "name": "RDMA over Converged Ethernet (RoCE)",
+  "short": "RoCE",
+  "family": "network",
+  "lineage": "roce",
+  "core": false,
+  "year": 2010,
+  "status": "current",
+  "statusNote": "The RDMA transport of most Ethernet AI and storage fabrics; RoCEv2 is the default and v1 is dead",
+  "type": "InfiniBand's RDMA transport carried in Ethernet frames (Ethertype 0x8915, or UDP port 4791 when routed)",
+  "width": "One Ethernet link; RDMA messages segmented into packets up to the MTU (BTH plus RDMA headers, payloads to 4096 B)",
+  "pins": "No connector of its own: ordinary Ethernet ports (RJ45 at 1-10G, SFP/QSFP/OSFP cages above) on RDMA-capable NICs. RoCEv1 needs both ends in one Layer 2 domain; RoCEv2 adds IP routing.",
+  "domains": ["lan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 10000, "peakOneWay": 800000, "note": "Port rate of the fastest RDMA-capable Ethernet NIC available in each year, one direction, full duplex: 10 Gb/s when RoCEv1 launched, 40 with Mellanox ConnectX-3 (2013), 100 with ConnectX-4 (2016), 200 with ConnectX-6 (2018), 400 with ConnectX-7 (2021) and ConnectX-8's 800 Gb/s port (2024). Years are product availability." },
+  "versions": [
+    { "year": 2010, "label": "RoCEv1 · 10 Gb/s ports", "oneWay": 10000 },
+    { "year": 2013, "label": "ConnectX-3 · 40 Gb/s ports", "oneWay": 40000 },
+    { "year": 2016, "label": "ConnectX-4 · 100 Gb/s ports", "oneWay": 100000 },
+    { "year": 2018, "label": "ConnectX-6 · 200 Gb/s ports", "oneWay": 200000 },
+    { "year": 2021, "label": "ConnectX-7 · 400 Gb/s ports", "oneWay": 400000 },
+    { "year": 2024, "label": "ConnectX-8 · 800 Gb/s ports", "oneWay": 800000 }
+  ],
+  "mentalModel": "InfiniBand's verbs wearing an Ethernet jacket: the same queue pairs, work requests and completions, but the jacket is an Ethernet frame — v1 with no IP header at all, v2 inside UDP on port 4791 so routers can carry it.",
+  "whyInvented": "InfiniBand's fabric was fast but proprietary end to end. Data centers already ran Ethernet, so in 2010 the InfiniBand Trade Association defined how to carry the InfiniBand transport as an Ethernet payload; v2 added IP and UDP in 2014 so RDMA could cross subnets on commodity switches.",
+  "coreTradeoff": "Kernel-bypass latency and zero-copy RDMA on ordinary Ethernet optics, paid for in a hard dependency on lossless configuration: without priority flow control and tuned ECN, one congested queue silently poisons every queue behind it.",
+  "aiAngle": "This is the wire of AI training on Ethernet clusters: NCCL's all-reduce and GPUDirect RDMA ride RoCEv2 on 400/800G ports, and most NVMe-oF storage fabrics speak it too. Both assume the lossless priority classes and the congestion tuning to keep them honest.",
+  "solved": "Brought InfiniBand's microsecond, zero-copy transport to networks built from standard Ethernet switches and cables.",
+  "changed": "Put the InfiniBand transport payload into Ethernet frames — first at Layer 2 (Ethertype 0x8915), then inside UDP/4791 with IP routing and ECN-based congestion control (DCQCN).",
+  "aged": "Very well: RoCEv2 became the volume RDMA fabric of Ethernet data centers; v1 survives nowhere, and the lossless-configuration burden remains the price of entry.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "RoCE owns no PHY: it rides Ethernet's, from 10GBASE-R NRZ lanes with 64b/66b coding to PAM4 with Reed-Solomon FEC at 50 Gb/s per lane and above. The transport is unaware; only the NIC's speed changes under it." },
+    "framing": { "approach": "Fixed-length words", "summary": "A message is segmented into packets no longer than the MTU. The base transport header (BTH) carries opcode, destination QP and packet sequence number; RDMA extended headers name the remote memory (RETH for read/write). v1 frames carry Ethertype 0x8915; v2 adds IP and UDP 4791 headers." },
+    "topology": { "approach": "Switched fabric", "summary": "Standard Ethernet switches forward v2 by IP; GIDs map to IP addresses so verbs still address queue pairs, not hosts. v1 could only reach within one Layer 2 broadcast domain, which is exactly why v2 replaced it." },
+    "access": { "approach": "None (point-to-point)", "summary": "Each link serves one neighbour pair; the only arbitration is inside switch crossbars and NICs. Priority flow control turns selected classes into lossless virtual channels and DCQCN paces the senders, but the medium itself never arbitrates." },
+    "discovery": { "approach": "Network protocols", "summary": "Connection setup runs over IP: the RDMA connection manager exchanges QP numbers and GIDs over a TCP side channel, and the driver resolves a peer's GID from its IP address. No subnet manager as on InfiniBand — the existing Ethernet/IP plumbing does discovery." },
+    "flow": { "approach": "PAUSE frames", "summary": "802.1Qbb priority flow control pauses only the RoCE class when a switch buffer nears full, making the class lossless; the reliable transport's packet-sequence acknowledgements throttle end to end. PFC is the safety net — DCQCN (ECN marking, congestion notification packets, per-QP rate cuts) is supposed to act first." },
+    "error": { "approach": "CRC + retransmit", "summary": "Invariant and variant CRCs (ICRC/VCRC) cover every packet, and the reliable-connection transport retransmits from saved copies when a sequence number goes missing. Ethernet's FCS underneath still drops bad frames — which is exactly what the lossless class must never do." },
+    "timing": { "approach": "No guarantees", "summary": "Nothing promises a deadline, but the design delivers microseconds: hardware transport, PFC-protected queues, cut-through switching. Traffic classes are priority shares, not reservations; latency-target transports came later as research." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Thousands of queue pairs multiplex over one NIC, each identified by the BTH's destination QPN; DSCP and Ethernet priority bits map flows onto the PFC and ECN classes. GIDs address the fabric the way InfiniBand LIDs do, resolved through IP." },
+    "software": { "approach": "Kernel bypass (RDMA)", "summary": "User code registers memory regions, builds queue pairs and completion queues, and posts work requests straight to the NIC through the verbs API — RDMA READ, WRITE and atomics move data with no syscall, no kernel buffer and no copy on the data path." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "The same verbs payload, in two Ethernet jackets",
+    "stacks": [
+      { "name": "RoCEv2 (2014)", "layers": [
+        { "label": "Verbs payload: BTH + RDMA headers + data + ICRC", "sub": "identical to native InfiniBand" },
+        { "label": "UDP, port 4791", "sub": "DSCP carries the congestion domain" },
+        { "label": "IP", "sub": "routable across subnets" },
+        { "label": "Ethernet, lossless priority class", "sub": "PFC + ECN (DCQCN)" }
+      ] },
+      { "name": "RoCEv1 (2010)", "layers": [
+        { "label": "Same verbs payload", "sub": "BTH + RDMA headers + ICRC" },
+        { "label": "Ethertype 0x8915", "sub": "no IP header" },
+        { "label": "Ethernet, one L2 domain", "sub": "not routable" }
+      ] }
+    ],
+    "note": "iWARP (RFC 5040/5044) is the TCP-based alternative: RDMAP over DDP over MPA over TCP — routable on any Ethernet with no PFC dependency, at the cost of a heavier software stack."
+  },
+  "tryIt": {
+    "intro": "RDMA leaves traces even on machines without an RDMA NIC: Windows advertises per-interface RDMA capability to SMB, and a machine like this one shows what the column looks like when the answer is no.",
+    "steps": [
+      { "os": "windows", "title": "List SMB interfaces and their RDMA capability", "cmd": "Get-SmbClientNetworkInterface", "expect": "Columns `Interface Index`, `RSS Capable`, `RDMA Capable`, `Speed`, `Friendly Name`. On this machine every row reads `RDMA Capable False` (all 50 of them at the time of writing) — including the 2.5 Gb/s Intel I225-V Ethernet port — because there is no RDMA NIC. On a host with RoCE enabled (Mellanox/NVIDIA NIC), the row shows True and SMB can use SMB Direct." },
+      { "os": "windows", "title": "The server side needs elevation", "cmd": "Get-SmbServerNetworkInterface", "expect": "From a normal PowerShell this returns `Get-SmbServerNetworkInterface: Access is denied.` — which is what this machine printed. From an elevated prompt it lists the same interfaces with their RDMA Capable flags for SMB Direct on the server side." },
+      { "os": "any", "title": "No RoCE sample capture exists — know what one would show", "do": "Check the SampleCaptures page of the Wireshark wiki: there is no RoCE capture listed. To see the real thing you need two RDMA peers; then capture on either end and filter `udp.port == 4791`.", "expect": "RoCEv2 looks like ordinary IP/UDP frames on port 4791 whose payload Wireshark decodes as InfiniBand (BTH, RDMA headers, ICRC) — routing headers outside, verbs inside. The wiki's absence of a capture is the tap problem, not the protocol's." }
+    ]
+  },
+  "prompts": [
+    "What does PFC actually pause, and why can misconfigured PFC deadlock a fabric where InfiniBand's credits cannot?",
+    "Trace one RDMA WRITE from ibv_post_send to remote memory: which headers change between native InfiniBand and RoCEv2?",
+    "Why did large RoCE deployments need DCQCN on top of PFC, and what does an ECN-marked packet cause at the sender?"
+  ],
+  "related": ["infiniband", "ethernet", "nvmeof", "tcp"],
+  "references": [
+    { "label": "RDMA over Converged Ethernet — Wikipedia", "url": "https://en.wikipedia.org/wiki/RDMA_over_Converged_Ethernet" },
+    { "label": "IBTA announcement of RoCEv2 (September 2014)", "url": "https://infinibandta.org/infiniband-trade-association-releases-updated-specification-for-remote-direct-memory-access-over-converged-ethernet-roce" }
+  ]
+}

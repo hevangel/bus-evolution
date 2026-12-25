@@ -1,0 +1,75 @@
+{
+  "id": "axi",
+  "name": "AMBA AXI",
+  "short": "AXI",
+  "family": "board",
+  "core": true,
+  "year": 2004,
+  "status": "current",
+  "statusNote": "The default on-chip fabric in ASICs and nearly every FPGA design",
+  "type": "Point-to-point channel interface: five independent, handshaked channels",
+  "width": "Implementation-defined: 8 to 1024 data bits per channel, typically 32-256",
+  "pins": "No connector - it is a logic interface. Each of the five channels (AW, W, B, AR, R) has its own VALID/READY pair plus payload signals: AxADDR, AxLEN, AxSIZE, AxID, AxQOS; WDATA/RDATA with WLAST/RLAST; BRESP/RRESP codes. The companion APB bus serves slow peripherals.",
+  "domains": ["chip"],
+  "signaling": "parallel",
+  "media": ["silicon"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 128000, "peakOneWay": 128000, "note": "Implementation-defined. Representative: a 128-bit-wide channel at 1 GHz, one beat per clock = 16 GB/s per direction." },
+  "versions": [
+    { "year": 2004, "label": "AXI3 (AMBA 3) · the five-channel handshake debuts", "oneWay": 128000 },
+    { "year": 2010, "label": "AXI4 (AMBA 4) · AXI4-Lite and AXI4-Stream split off", "oneWay": 128000 },
+    { "year": 2017, "label": "AXI5 (AMBA 5) · more IDs, QoS, user fields", "oneWay": 128000 }
+  ],
+  "mentalModel": "Five conveyor belts between any two blocks - write address, write data, write response, read address, read data - each moving at its own pace, with a two-wire VALID/READY handshake on every single beat.",
+  "whyInvented": "AMBA 1 (1996) and its successor AMBA 2 (1999) shared one AHB bus, so one slow slave throttled the whole system and bursts could not be split. ARM needed an interface where address, data and responses pipeline independently and IP from different vendors just plugs in.",
+  "coreTradeoff": "IP reuse and simple FIFO-style integration, paid for in wire count and in discipline: VALID must not wait for READY, READY may wait for VALID, and getting that backwards deadlocks silicon that simulations happened to pass.",
+  "aiAngle": "AI accelerator silicon is stitched together with AXI and CHI: DMA engines fetch weights, NoC routers forward requests, and AXI4-Stream carries tensor data between blocks. Reading an accelerator block diagram means reading AXI.",
+  "solved": "Made on-chip interconnection a plug-together interface standard instead of per-project glue, and decoupled masters from slow slaves.",
+  "changed": "Split a bus into independent channels with per-beat VALID/READY handshakes, so outstanding transactions and out-of-order completion became native.",
+  "aged": "Very well: AXI4 (2010) is still the lingua franca, with AXI4-Lite for registers and AXI4-Stream for data, and CHI layered above it for coherence.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "Plain synchronous CMOS wires inside one die: wide address, data and control bundles, no differential pairs, no encoding. Timing closure across the SoC is the electrical story." },
+    "framing": { "approach": "Control-line handshake", "summary": "A burst opens with an address channel beat (AxADDR + AxLEN beats) and continues with W/R data beats until WLAST/RLAST. Every beat on every channel needs its own VALID/READY pair; nothing moves without both." },
+    "topology": { "approach": "Point-to-point", "summary": "AXI is defined between exactly two endpoints. Interconnects - crossbars, NoCs, ARM's NIC - are built by instantiating many AXI interfaces and routing between them." },
+    "access": { "approach": "None (point-to-point)", "summary": "Each channel belongs to its pair; arbitration lives inside the interconnect, which multiplexes many masters onto many slaves. The interface itself never contends." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Address maps are known at integration time and restated in firmware tables (device tree, ACPI): block X owns 0x4000_0000-0x4000_0FFF. A DECERR response tells you a miss, but nothing enumerates." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "READY is flow control: a slave deasserts READY when its FIFO is full and the master stalls, per channel, per beat. Outstanding-transaction limits are agreed between designer and interconnect." },
+    "error": { "approach": "None", "summary": "On-chip wires are trusted: no parity or CRC. What exists is semantic error reporting - BRESP/RRESP return OKAY, EXOKAY, SLVERR or DECERR, meaning the slave or interconnect refused the transaction." },
+    "timing": { "approach": "Common clock", "summary": "One ACLK per interface clocks every channel; crossing clock domains requires explicit CDC FIFOs. QoS is a static 4-bit priority hint, not a latency guarantee." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "AxID tags let many transactions be outstanding at once and let slaves answer out of order; AXI3 allowed interleaved write data by ID (dropped in AXI4), and AxUSER fields (AXI5) carry sideband data through the fabric." },
+    "software": { "approach": "Memory-mapped registers", "summary": "AXI is the fabric that makes MMIO work: a CPU's load/store lands on an AXI read. DMA engines are driven by writing their AXI-adjacent registers, and AXI4-Stream feeds the same engines without addresses at all." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "Five channels, five independent flows",
+    "left": { "label": "AXI master", "sub": "CPU, DMA engine" },
+    "right": { "label": "AXI slave", "sub": "memory or peripheral" },
+    "wires": [
+      { "label": "AW: write address + AxLEN", "dir": "right", "note": "every beat: VALID/READY" },
+      { "label": "W: write data beats", "dir": "right" },
+      { "label": "B: write response", "dir": "left" },
+      { "label": "AR: read address", "dir": "right" },
+      { "label": "R: read data + response", "dir": "left" }
+    ]
+  },
+  "tryIt": {
+    "intro": "AXI lives inside chips, but the spec is free, and any Raspberry Pi gives you a real AXI fabric whose memory map you can touch.",
+    "steps": [
+      { "os": "any", "title": "Read the handshake rules from the source", "do": "Download the AMBA AXI and ACE protocol specification from developer.arm.com (free) and read the VALID/READY handshake section: a VALID signal must not wait for READY, and a master must keep VALID held until the beat completes.", "expect": "Two waveform figures in section A3.2 show exactly that rule: VALID rises first, READY follows whenever the slave likes, and the beat transfers on the clock edge where both are high." },
+      { "os": "linux", "title": "Touch a real AXI slave on a Raspberry Pi", "cmd": "sudo devmem2 0xFE200034", "expect": "`Read at address 0xFE200034 ... value 0x...` - a physical read through the BCM2711's AXI fabric into the GPIO level register. Install the devmem2 package if missing." },
+      { "os": "linux", "title": "See the fabric as a memory map", "cmd": "sudo cat /proc/iomem | head -40", "expect": "Blocks like `fe201000-fe201fff : serial@fe201000` - each range is a peripheral hanging off the on-chip interconnect, reachable over AXI. Without root the addresses print as zeros." }
+    ]
+  },
+  "prompts": [
+    "Walk through how an AXI read with AxLEN=8 differs from a PCI transaction of the same size: beats, outstanding, ordering.",
+    "Why did AXI4 forbid write-data interleaving that AXI3 allowed, and what complexity did it remove?",
+    "When should a designer use AXI4-Stream instead of a memory-mapped AXI interface?"
+  ],
+  "related": ["chi", "pci", "ddr", "ucie", "soundwire"],
+  "references": [
+    { "label": "ARM AMBA specifications", "url": "https://www.arm.com/architecture/system-architectures/amba" },
+    { "label": "AMBA AXI and ACE protocol specification (IHI0022)", "url": "https://developer.arm.com/documentation/ihi0022/latest/" },
+    { "label": "Advanced Microcontroller Bus Architecture — Wikipedia", "url": "https://en.wikipedia.org/wiki/Advanced_Microcontroller_Bus_Architecture" }
+  ]
+}

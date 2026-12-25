@@ -1,0 +1,74 @@
+{
+  "id": "sata",
+  "name": "Serial ATA",
+  "short": "SATA",
+  "family": "storage",
+  "lineage": "ata",
+  "core": false,
+  "year": 2003,
+  "status": "current",
+  "statusNote": "Every motherboard still ships SATA ports; NVMe is taking the fast slots",
+  "type": "Serial point-to-point link, 8b/10b coded, carrying ATA commands as FISes",
+  "width": "2 differential pairs (one per direction)",
+  "pins": "7-pin data connector: A+, A- (host transmit), B+, B- (device transmit) and three grounds. A separate 15-pin connector carries 3.3/5/12 V power. 1 m cable limit, 2 m for eSATA.",
+  "domains": ["storage", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1500, "peakOneWay": 6000, "note": "One point-to-point link, line rate. After 8b/10b the payload is 150, 300 or 600 MB/s per direction; the protocol alternates directions rather than using both pairs at once." },
+  "versions": [
+    { "year": 2003, "label": "Revision 1.0a · 1.5 Gb/s · 150 MB/s", "oneWay": 1500 },
+    { "year": 2004, "label": "Revision 2.0 · 3 Gb/s · 300 MB/s", "oneWay": 3000 },
+    { "year": 2009, "label": "Revision 3.0 · 6 Gb/s · 600 MB/s", "oneWay": 6000 }
+  ],
+  "mentalModel": "The ATA register protocol, serialized: host and drive shoot register FISes and data frames at each other over two differential pairs, with task-file semantics hiding underneath a modern PHY.",
+  "whyInvented": "Parallel ATA's 45 cm ribbon was strangling cases and airflow. Around 2000 Intel, Seagate, Maxtor, Dell, IBM and others agreed on a serial layer fast enough for disks yet still able to behave like the task file that BIOSes and drivers already knew.",
+  "coreTradeoff": "Longer cables, hot-plug and no master/slave jumpers, in exchange for a link layer that had to invent out-of-band signalling, frame primitives and CRC where the parallel cable used strobes and parity.",
+  "aiAngle": "SATA is the interface of your bulk training-data disks. AHCI's 32 command slots and NCQ tags are the small-scale ancestor of NVMe's queues, and knowing the FIS exchange explains every smartmontools line you will read.",
+  "solved": "Kept ATA software compatibility while replacing the 16-bit ribbon with a 1 m serial link that hot-plugs and needs no jumpers.",
+  "changed": "Put commands inside framed FISes, negotiated link speed with out-of-band bursts, and allowed one host port to serve 15 devices through a port multiplier.",
+  "aged": "Well for a while: 1.5, 3 and 6 Gb/s share the same cable, and the 3.x revisions tried bridges to PCIe (mSATA, SATA Express) that NVMe made irrelevant.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "One differential pair each way at 1.5, 3 or 6 Gbaud, 8b/10b coded so the receiver recovers the clock from transitions. Before any data flows, out-of-band bursts at 106.5 MHz mid-band (COMRESET, COMINIT, COMWAKE) carry reset, presence and speed negotiation." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "K-character primitives - SYNC, SOF, EOF, HOLD, R_OK, R_ERR - delimit every frame and cannot be confused with 8b/10b data. The payload is a FIS: a type byte (0x27 register host-to-device, 0x46 data, 0xA1 set device bits, ...) plus its fields." },
+    "topology": { "approach": "Point-to-point", "summary": "One cable, one device, no termination, no jumpers. Port multipliers can fan one host port out to 15 devices, and eSATA stretches the cable to 2 m for external drives." },
+    "access": { "approach": "None (point-to-point)", "summary": "Only two ends exist, so nobody contends. NCQ lets the drive reorder up to 32 queued commands internally, but the wire itself never becomes a shared medium." },
+    "discovery": { "approach": "Auto-negotiation", "summary": "COMWAKE bursts are echoed at 1.5, then 3, then 6 Gb/s until both ends settle on a rate; the host then sends a register FIS carrying IDENTIFY DEVICE and reads the drive's capabilities. AHCI (2004) standardizes the host-side registers above the link." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "The receiver answers each FIS with R_OK or R_ERR primitives, and either end can insert HOLD primitives to pause the stream when its buffers fill - a slow device throttles a fast host instead of dropping data." },
+    "error": { "approach": "CRC (detect only)", "summary": "Every FIS carries a CRC and the PHY flags 8b/10b code violations. On R_ERR the command FIS is retried, and NCQ commands are retransmitted automatically before software ever sees the failure." },
+    "timing": { "approach": "Embedded clock", "summary": "No clock wire: the PHY recovers timing from data transitions. There is no latency or bandwidth guarantee; command latency is drive mechanics, not the link." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "FPDMA commands carry a 5-bit NCQ tag so up to 32 commands can be in flight; the tag comes back in the Set Device Bits FIS naming which command completed." },
+    "software": { "approach": "Command queue (storage)", "summary": "AHCI maps each port to 32 command slots described by linked command tables in memory; software sets a PORT_CMD_ISSUE bit like a doorbell and the controller builds the FISes. Legacy mode emulates the old task-file ports for the BIOS." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "Two pairs, two directions, out-of-band over the same wires",
+    "left": { "label": "Host", "sub": "AHCI controller" },
+    "right": { "label": "Device", "sub": "SSD or HDD" },
+    "wires": [
+      { "label": "A+/A- host transmit", "dir": "right", "note": "commands and writes" },
+      { "label": "B+/B- device transmit", "dir": "left", "note": "data and status" },
+      { "label": "Out-of-band bursts", "dir": "both", "note": "COMRESET / COMINIT / COMWAKE before 8b/10b begins" },
+      { "label": "Grounds + 15-pin power", "dir": "both", "note": "separate power connector, 1 m cable" }
+    ]
+  },
+  "tryIt": {
+    "intro": "SATA is easy to see from any PC - the link speed, the NCQ support and the drive's own IDENTIFY data are all one command away.",
+    "steps": [
+      { "os": "windows", "title": "Show which disks are on SATA", "cmd": "Get-PhysicalDisk | Select-Object FriendlyName, BusType, MediaType", "expect": "`BusType SATA` for spinning disks and 2.5-inch SSDs; NVMe drives show `NVMe`." },
+      { "os": "linux", "title": "List disks by transport", "cmd": "lsblk -d -o NAME,MODEL,SIZE,TRAN", "expect": "`tran sata` next to each SATA disk and `tran nvme` for M.2 drives." },
+      { "os": "linux", "title": "Read the negotiated link speed (install smartmontools)", "cmd": "sudo apt install -y smartmontools && sudo smartctl -i /dev/sda", "expect": "`SATA Version is: SATA 3.3, 6.0 Gb/s (current: 6.0 Gb/s)` - the negotiated rate drops if the cable or drive is older." }
+    ]
+  },
+  "prompts": [
+    "Trace one read: register FIS, DMA activate, data FIS, R_OK - who drives each step?",
+    "Why does the half-duplex protocol not waste SATA's two independent differential pairs?",
+    "How does an NCQ tag travel from FPDMA command to Set Device Bits completion?"
+  ],
+  "related": ["ata", "sas", "nvme"],
+  "references": [
+    { "label": "Serial ATA - Wikipedia", "url": "https://en.wikipedia.org/wiki/Serial_ATA" },
+    { "label": "Intel AHCI specification, revision 1.2", "url": "https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/serial-ata-ahci-spec-rev1_2.pdf" }
+  ]
+}

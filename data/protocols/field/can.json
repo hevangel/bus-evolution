@@ -1,0 +1,97 @@
+{
+  "id": "can",
+  "name": "CAN (Controller Area Network) · classic, FD and XL",
+  "short": "CAN",
+  "family": "field",
+  "lineage": "can",
+  "core": true,
+  "year": 1986,
+  "status": "current",
+  "statusNote": "Every modern car carries dozens of CAN buses; CAN XL extends the same frame format",
+  "type": "Serial, differential, multi-master broadcast bus with bitwise arbitration",
+  "width": "2 wires (CAN_H, CAN_L); 11-bit or 29-bit identifiers",
+  "pins": "Two signal pins, CAN_H and CAN_L, plus ground, terminated with 120 Ω at both ends. Each node is a transceiver plus a protocol controller. Identifiers are 11-bit (CAN 2.0A) or 29-bit (CAN 2.0B); classic frames carry 0-8 data bytes.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1, "peakOneWay": 10, "note": "Whole bus, shared. Classic CAN tops out at 1 Mb/s; FD and XL keep arbitration at classic rates and speed up only the data phase, typically 5 Mb/s for FD and 10 Mb/s (20 capable) for XL." },
+  "versions": [
+    { "year": 1986, "label": "Classic CAN · Bosch spec (SAE 1986), ISO 11898:1993 · 1 Mb/s · 8 bytes", "oneWay": 1 },
+    { "year": 2012, "label": "CAN FD · Bosch 2012, ISO 11898-1:2015 · 64 bytes · data phase up to 5 Mb/s", "oneWay": 5 },
+    { "year": 2024, "label": "CAN XL · CiA 610-1, ISO 11898-1:2024 · 2048 bytes · data phase up to 10 Mb/s", "oneWay": 10 }
+  ],
+  "mentalModel": "A broadcast bus where every node writes simultaneously and the lowest identifier simply out-shouts the others: a recessive bit can never overwrite a dominant one, so contention resolves bit by bit without destroying any frame.",
+  "whyInvented": "Mercedes-Benz asked Bosch for one serial link to replace the growing loom of point-to-point wiring between electronic control units. Development started at Bosch in 1983, and the protocol was presented at the SAE congress in Detroit in 1986; Intel and Philips shipped the first controller chips in 1987.",
+  "coreTradeoff": "Priority-ordered access and strong error confinement on two cheap wires, paid for in shared bandwidth (the lowest-ID talker can starve everyone else), the classic 8-byte payload cap, and a 1 Mb/s ceiling that needed CAN FD and CAN XL to lift.",
+  "aiAngle": "Robot arms, servo drives, battery racks and the whole vehicle world speak CAN, and Linux's `vcan0` virtual interface makes it a five-minute experiment. The frame concepts - identifier, DLC, data phase - are the vocabulary of every automotive log you will ever ask an AI to parse.",
+  "solved": "Replaced the tangle of point-to-point wiring between vehicle ECUs with one resilient multi-master bus.",
+  "changed": "Introduced lossless bitwise arbitration on a wired-AND medium: contention is settled by message priority, not by collision damage.",
+  "aged": "Remarkably well: the 1986 frame format still works unchanged, and the same identifier field grew to 64-byte payloads (CAN FD, ISO 11898-1:2015) and 2048-byte payloads (CAN XL, ISO 11898-1:2024).",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "CAN_H and CAN_L form a differential pair around a passive mid-level: the dominant state drives the wires apart while recessive leaves the terminated bus at rest. NRZ coding with **bit stuffing after five equal bits** keeps edges coming so receivers can resynchronize." },
+    "framing": { "approach": "Flags & escaping", "summary": "There is no delimiter byte to protect, but stuffing plays the same role: after five identical bits an opposite bit is inserted, so six equal bits anywhere in a stuffed field is an error. The frame opens with the dominant SOF out of idle and proceeds through fixed fields: identifier, control, data, CRC, ACK, EOF." },
+    "topology": { "approach": "Multidrop", "summary": "Every ECU taps the same terminated twisted pair, up to the practical limit set by transceiver capacitance. Addressing is by content: the 11-bit or 29-bit identifier is a priority and a routing tag, not a node address." },
+    "access": { "approach": "Wired-AND priority", "summary": "Any node may start when the bus is idle. While sending the identifier, each node reads back the bus: a recessive 1 while another node drives a dominant 0 means it has lost arbitration, and it switches to receive without corrupting anything. **The lowest identifier always wins.**" },
+    "discovery": { "approach": "None (hardwired)", "summary": "There is no enumeration. Identifiers, bit timing and node roles are fixed at design time; higher layers add their own structure - CANopen node IDs and object dictionaries, J1939 parameter groups - configured when the vehicle or machine is built." },
+    "flow": { "approach": "None", "summary": "No per-frame flow control exists. A receiver that cannot keep up discards frames and raises an overrun flag; ISO-TP segmentation and application protocols pace the traffic instead." },
+    "error": { "approach": "CRC + retransmit", "summary": "A **15-bit CRC** covers the stuffed frame; every node that checked it pulls the ACK slot dominant, and any detected error triggers an error frame plus an automatic retransmission. Transmit and receive error counters demote a noisy node to error-passive and finally bus-off, quarantining it." },
+    "timing": { "approach": "No guarantees", "summary": "A frame's latency depends on how many higher-priority identifiers contend; only the top priority gets a bounded delay. CAN FD and XL add speed, not guarantees - time-triggered CAN (TTCAN) existed but rarely shipped." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Identifiers double as routing tags, and each node filters IDs in hardware. Higher layers stack onto the payload: ISO-TP (ISO 15765-2) segments long messages across classic 8-byte frames, J1939 dedicates ID bits to parameter groups, CANopen maps its object dictionary onto node ID plus function code." },
+    "software": { "approach": "Kernel network stack", "summary": "A CAN controller is a few registers plus RX/TX mailboxes. Linux's SocketCAN presents each controller as a network interface, so `candump` and `cansend` are ordinary socket programs; on a microcontroller you use vendor HAL registers instead." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "Classic CAN vs CAN FD data frames",
+    "rows": [
+      {
+        "name": "Classic CAN data frame (11-bit identifier)",
+        "fields": [
+          { "label": "SOF", "size": "1 bit", "w": 1, "role": "control" },
+          { "label": "Identifier", "size": "11 bits", "w": 11, "role": "id" },
+          { "label": "RTR", "size": "1 bit", "w": 1, "role": "control" },
+          { "label": "IDE·r0·DLC", "size": "6 bits", "w": 6, "role": "control" },
+          { "label": "Data", "size": "0-8 B", "w": 32, "role": "data" },
+          { "label": "CRC", "size": "15 bits + delim", "w": 16, "role": "error" },
+          { "label": "ACK", "size": "slot + delim", "w": 2, "role": "control" },
+          { "label": "EOF + IFS", "size": "10 bits", "w": 10, "role": "timing" }
+        ]
+      },
+      {
+        "name": "CAN FD data frame (ISO 11898-1:2015)",
+        "fields": [
+          { "label": "SOF", "size": "1 bit", "w": 1, "role": "control" },
+          { "label": "Identifier", "size": "11 bits", "w": 11, "role": "id" },
+          { "label": "FDF + flags", "size": "3 bits", "w": 3, "role": "control" },
+          { "label": "DLC", "size": "4 bits", "w": 4, "role": "control" },
+          { "label": "Data", "size": "0-64 B", "w": 48, "role": "data" },
+          { "label": "CRC", "size": "17/21 bits + delim", "w": 18, "role": "error" },
+          { "label": "ACK", "size": "slot + delim", "w": 2, "role": "control" },
+          { "label": "EOF + IFS", "size": "10 bits", "w": 10, "role": "timing" }
+        ]
+      }
+    ],
+    "notes": ["CAN FD switches to a faster bit rate after the arbitration phase (the BRS bit, folded into the FDF + flags group here) and lengthens the CRC to 17 or 21 bits for payloads above 16 bytes.", "CAN XL (ISO 11898-1:2024) keeps the same opening: 11-bit priority identifier, then an 11-bit DLC, up to 2048 data bytes and a 32-bit frame CRC."]
+  },
+  "tryIt": {
+    "intro": "Linux ships a virtual CAN interface, so you can watch real frames with no hardware at all. Install `can-utils` first.",
+    "steps": [
+      { "os": "linux", "title": "Install the CAN tools", "cmd": "sudo apt install can-utils", "expect": "The package installs `candump`, `cansend`, `cangen` and friends." },
+      { "os": "linux", "title": "Create a virtual CAN bus", "cmd": "sudo ip link add dev vcan0 type vcan && sudo ip link set vcan0 up", "expect": "`vcan0` now appears in `ip link` like any other network interface." },
+      { "os": "linux", "title": "Watch frames cross the bus", "cmd": "candump vcan0", "expect": "Open a second terminal and run `cansend vcan0 123#DEADBEEF`; the first shows `vcan0  123   [4]  DE AD BE EF` - identifier, byte count, payload." },
+      { "os": "windows", "title": "See what a CAN adapter looks like", "cmd": "Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description", "expect": "With a USB CAN or ELM327 OBD-II adapter plugged in, a row such as `COM3` / `USB Serial Port`; without one, the list is empty." }
+    ]
+  },
+  "prompts": [
+    "Why does bitwise arbitration degrade gracefully when CSMA/CD Ethernet could not - and what does each pay for it?",
+    "Walk through two CAN nodes with IDs 0x100 and 0x0F0 transmitting simultaneously, bit by bit.",
+    "What does CAN XL trade away to fit 2048 bytes onto a bus designed for 8?"
+  ],
+  "related": ["lin", "flexray", "ethercat", "rs485", "automotive-ethernet", "profinet"],
+  "references": [
+    { "label": "CiA: CAN knowledge pages (CAN, CAN FD, CAN XL)", "url": "https://www.can-cia.org/can-knowledge/" },
+    { "label": "Bosch: CAN protocol IP modules", "url": "https://www.bosch-semiconductors.com/products/ip-modules/can-protocols/" },
+    { "label": "CAN bus - Wikipedia", "url": "https://en.wikipedia.org/wiki/CAN_bus" }
+  ]
+}

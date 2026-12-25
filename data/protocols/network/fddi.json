@@ -1,0 +1,70 @@
+{
+  "id": "fddi",
+  "name": "FDDI (Fiber Distributed Data Interface)",
+  "short": "FDDI",
+  "family": "network",
+  "core": false,
+  "year": 1987,
+  "status": "obsolete",
+  "statusNote": "Backbone of choice from about 1990 to the late 1990s; displaced by Gigabit Ethernet",
+  "type": "100 Mb/s token-passing LAN on a dual counter-rotating fiber ring with a bounded token rotation time",
+  "width": "One serial token ring per direction; frames to 4500 bytes, IP MTU 4352 bytes",
+  "pins": "MIC (media interface connector) plugs carrying fiber pairs — or RJ45 for CDDI copper. Stations attach to both rings (dual attachment) or to a concentrator (single attachment); 1300 nm LEDs on 62.5/125 µm fiber.",
+  "domains": ["lan"],
+  "signaling": "optical",
+  "media": ["fiber", "copper"],
+  "topology": "ring",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 100, "peakOneWay": 100, "note": "One shared token ring, one 100 Mb/s rate for its whole life; the ring is half duplex by construction (one frame at a time). Dual-attach stations use the second ring as warm standby, not extra bandwidth." },
+  "versions": [
+    { "year": 1987, "label": "ANSI X3.139 (MAC), X3T9.5 committee · 100 Mb/s", "oneWay": 100, "duplex": "half" }
+  ],
+  "mentalModel": "Token Ring that grew up and moved to fiber: two counter-rotating rings so a backhoe cut wraps into a single working loop, and a timed token that guarantees every station's turn within a negotiated rotation time.",
+  "whyInvented": "By the early 1980s, mainframe backbones needed more than Ethernet's 10 Mb/s and coax's reach, and plant rooms were full of electrical noise. ANSI's X3T9.5 committee designed a 100 Mb/s optical ring that could span a campus — 2 km between stations, 100 km of ring, 500 stations.",
+  "coreTradeoff": "Deterministic 100 Mb/s with fault-tolerant dual rings over kilometers of fiber, paid for in price: FDDI interfaces cost more than whole PCs, which is what let cheap 100BASE-TX switches kill it.",
+  "aiAngle": "FDDI's timed-token and synchronous-bandwidth ideas are the ancestors of today's QoS thinking — TSN reserves capacity the same way — and its dual-ring wrap survives conceptually in ring topologies for data-center resilience. Its '4B/5B plus NRZI' coding is also where 100BASE-TX came from.",
+  "solved": "Gave campuses a 100 Mb/s backbone ten times faster than Ethernet that could survive a cut cable.",
+  "changed": "Introduced the timed-token discipline: every station measures the token's rotation against a negotiated target time and may send guaranteed synchronous traffic plus whatever asynchronous time remains.",
+  "aged": "Briefly: ten years as the enterprise backbone (about 1990–2000), then extinction; its PHY and framing ideas outlived it inside 100BASE-TX.",
+  "problems": {
+    "physical": { "approach": "Optical", "summary": "Light pulses from 1300 nm LEDs: 4B/5B block coding (to keep transitions coming) transmitted NRZI, at 125 Mbaud for 100 Mb/s of data. The later CDDI/TP-PMD variant put the same frames on twisted pair with MLT-3 signaling — the PHY that became 100BASE-TX." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Like Token Ring, delimiters are 4B/5B code violations: J and K symbols start a frame or token and K closes it. The frame carries FC, addresses, data and an FCS; a preamble of idle symbols keeps receivers synchronized between tokens." },
+    "topology": { "approach": "Ring", "summary": "Two counter-rotating rings pass through every dual-attached station. A failure at one point wraps both rings into one loop; optical bypass switches can splice around a powered-off station instead. Single-attached stations hang off concentrators, which star-wires the ring logically." },
+    "access": { "approach": "Token passing", "summary": "Timed-token access: each station claims a target token rotation time (TTRT) during ring initialization and keeps the lowest bid. When the token returns early, the station may send synchronous frames plus async frames for the surplus; if it is late, async traffic waits." },
+    "discovery": { "approach": "Network protocols", "summary": "Station Management (SMT) runs the claim process that elects TTRTs, identifies upstream and downstream neighbors, and detects dual homing or wrap conditions — no jumpers; the ring configures itself over protocol frames." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Synchronous bandwidth is allocated in advance as a share of each token rotation, so an audio or video stream cannot be crowded out; asynchronous data gets only the time left over. There is no per-frame acknowledgement — the sender strips its own frames on return." },
+    "error": { "approach": "CRC (detect only)", "summary": "A CRC-32 FCS detects corrupted frames, which are dropped; a claim process re-forms the ring after physical faults. Optical fiber made bit errors rare, so detection plus the dual-ring wrap was considered enough." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The timed token bounds worst-case access latency to roughly one rotation time. FDDI-II went further, dividing the ring into 125 µs isochronous cycles for circuit-switched video, but it shipped too late to matter." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "48-bit addresses and 802.2 LLC headers let IP, IPX and AppleTalk share one ring; source-route bridging and translating bridges connected the Token Ring side. RFC 1390 fixed IP's MTU on FDDI at 4352 bytes — bigger than Ethernet's, a practical advantage at the time." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Like Token Ring and Ethernet NICs of the era: control registers plus on-card DMA engines that copy frames between ring buffers and host memory, with the driver owning descriptor lists and interrupts." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "ring": true,
+    "nodes": [
+      { "label": "Router", "sub": "dual attach · to WAN" },
+      { "label": "Backbone switch", "sub": "dual attach" },
+      { "label": "Concentrator", "sub": "dual attach · fans out single-attach stations" },
+      { "label": "Server", "sub": "dual attach (or dual homed to two concentrators)" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No living hardware, but the IP-over-FDDI standard survives on rfc-editor.org, and the dual-ring behavior is worth working through by hand.",
+    "steps": [
+      { "os": "windows", "title": "Fetch the IP-over-FDDI standard", "cmd": "Invoke-WebRequest -Uri 'https://www.rfc-editor.org/rfc/rfc1390.txt' -OutFile \"$env:TEMP\\rfc1390.txt\"", "expect": "RFC 1390 (1993) saved to your temp folder — the document that defined how IP rode FDDI frames." },
+      { "os": "windows", "title": "Find the MTU that made FDDI attractive", "cmd": "Select-String -Path \"$env:TEMP\\rfc1390.txt\" -Pattern 4352", "expect": "The rule that FDDI's IP MTU `shall be 4352 octets` — 4096 bytes of data plus headers, nearly 3x Ethernet's 1500." },
+      { "os": "linux", "title": "Same read on Linux", "cmd": "curl -s https://www.rfc-editor.org/rfc/rfc1390.txt | grep -m1 4352", "expect": "`the MTU of FDDI networks shall be 4352 octets` — one grep, no install." },
+      { "os": "any", "title": "Practice the dual-ring wrap", "do": "Draw four dual-attached stations as two concentric rings. Mark a cut between two stations, then trace which two stations detect loss of signal and splice primary to secondary, turning two rings into one long loop.", "expect": "The network stays up as a single ring at the same 100 Mb/s; the wrap point nearest each side of the fault is where SMT reconfigures." }
+    ]
+  },
+  "prompts": [
+    "How does the timed-token claim process guarantee a station's synchronous bandwidth?",
+    "What survives of FDDI in 100BASE-TX's physical layer and in modern QoS design?",
+    "Why did a fault-tolerant 100 Mb/s backbone lose to switches running plain Ethernet?"
+  ],
+  "related": ["tokenring", "ethernet", "t1sonet"],
+  "references": [
+    { "label": "Fiber Distributed Data Interface — Wikipedia", "url": "https://en.wikipedia.org/wiki/Fiber_Distributed_Data_Interface" },
+    { "label": "RFC 1390: Transmission of IP and ARP over FDDI Networks", "url": "https://www.rfc-editor.org/rfc/rfc1390" }
+  ]
+}

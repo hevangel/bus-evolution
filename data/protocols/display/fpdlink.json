@@ -1,0 +1,76 @@
+{
+  "id": "fpdlink",
+  "name": "FPD-Link & GMSL (serializer links)",
+  "short": "FPD-Link",
+  "family": "display",
+  "lineage": "fpdlink",
+  "core": false,
+  "year": 1996,
+  "status": "current",
+  "statusNote": "In nearly every car's cameras and displays; the laptop-panel market that invented it moved to eDP",
+  "type": "Point-to-point video SerDes links over LVDS pairs and single coax",
+  "width": "1 serial stream: 3-4 LVDS data pairs plus clock (gen 1), then one coax or shielded twisted pair (later generations)",
+  "pins": "Original FPD-Link: 3 or 4 data pairs plus a forwarded clock pair on a ribbon or flex cable. FPD-Link II/III and GMSL: one 50 ohm coax (FAKRA connectors in cars) or 100 ohm STP pair, usually with DC power superimposed on the same cable (PoC). Chips add a second channel for 4K (TI DS90UB981: up to 21.6 Gb/s over dual channels).",
+  "mentalModel": "Take a whole parallel video bus — RGB bits, syncs, clock, then I2C, GPIO and audio — and fold it into one differential pair that runs between exactly one serializer and one deserializer. The car did to video what the modem did to voice: one cheap pair instead of a ribbon.",
+  "whyInvented": "A laptop hinge could not fit a 21-bit video ribbon, and a car could not afford the weight, the length-matching and the EMI of parallel video. National Semiconductor folded the bus in 1996; Maxim rebuilt it around a single coax for cars in 2008.",
+  "coreTradeoff": "One pair replaces a ribbon and carries power and control for free, but the whole budget — pixels, control, audio — now shares one link with no arbitration, and there is no parallel path for a stream that arrives corrupted.",
+  "aiAngle": "ADAS camera and display bring-up today means GMSL or FPD-Link: Jetson dev kits ship GMSL camera boards, and TI's ALP tool tunes its serializers over the tunnelled I2C. Knowing what rides the coax explains most 'camera not detected' bugs.",
+  "solved": "Replaced parallel RGB ribbons — first in laptop hinges, then throughout cars — with one thin pair or coax carrying video, clock, control and power.",
+  "changed": "Tunnelled the whole peripheral control plane — I2C, GPIO, audio, even Ethernet — through the same pair as the video stream.",
+  "aged": "Very well: the 1996 idea now runs its forward link about 26 times faster, and more than 500 million GMSL links are installed in cars.",
+  "domains": ["peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 455, "peakOneWay": 12000, "note": "Forward-link rate on one LVDS pair or one coax, at each generation's widest shipped configuration: gen-1 FPD-Link carries 7 bits per pair at a 65 MHz pixel clock; FPD-Link II carries a whole 24-bit pixel bus on one pair at 43 MHz; the GMSL generations quote the forward serial rate. Years are when each generation was introduced or became available." },
+  "versions": [
+    { "year": 1996, "label": "FPD-Link I · 7 bits x 65 MHz per pair · 455 Mb/s", "oneWay": 455, "duplex": "half" },
+    { "year": 2006, "label": "FPD-Link II · 24 bits x 43 MHz on one pair · 1 Gb/s", "oneWay": 1032, "duplex": "half" },
+    { "year": 2008, "label": "GMSL · 3.125 Gb/s forward", "oneWay": 3125, "duplex": "full", "asymmetric": true },
+    { "year": 2018, "label": "GMSL2 · 6 Gb/s forward", "oneWay": 6000, "duplex": "full", "asymmetric": true },
+    { "year": 2021, "label": "GMSL3 · 12 Gb/s forward, PAM4", "oneWay": 12000, "duplex": "full", "asymmetric": true }
+  ],
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Gen 1 ran TIA-644 LVDS pairs, seven bits per pixel clock. Later generations run one scrambled, DC-balanced pair over 50 ohm coax or 100 ohm STP: GMSL2 at 6 Gb/s NRZ, GMSL3 at 12 Gb/s PAM4 — two bits per symbol at the same 6 GBaud — with equalization for cables up to 15 m." },
+    "framing": { "approach": "Fixed-length words", "summary": "Video stays a fixed-size symbol stream timed by the pixel clock — gen 1 sends exactly 7 bits per pair per clock — not packets. Control traffic is different: GMSL's control channel frames UART packets, and later FPD-Link adds CRC-checked control bits." },
+    "topology": { "approach": "Point-to-point", "summary": "Strictly one serializer to one deserializer: a four-camera system needs a four-input deserializer such as the MAX9296 or TI DS90UB960 rather than a bus. GMSL3 adds display daisy-chaining, but each hop is still a point-to-point link." },
+    "access": { "approach": "None (point-to-point)", "summary": "The forward direction carries video continuously and the low-rate reverse channel is scheduled inside the same symbol stream. Two endpoints, no contention, no arbitration." },
+    "discovery": { "approach": "Software ID registers", "summary": "The link locks by itself, but everything on the far side is reached through registers: the host reads deserializer status and BIST results and pokes far-end chip registers through the tunnelled I2C. There is no enumeration — the harness drawing says which camera sits where." },
+    "flow": { "approach": "None", "summary": "Pixels flow at whatever the video timing dictates; the deserializer cannot pause the camera except by sending I2C to change its timing. Buffering lives in the receiving SoC." },
+    "error": { "approach": "CRC (detect only)", "summary": "Gen-1 LVDS pairs carried no checking at all. FPD-Link IV lists CRC plus ECC on control bits; GMSL2 added stronger error detection and GMSL3 forward error correction, which 12 Gb/s PAM4 over a hostile cable needs." },
+    "timing": { "approach": "Embedded clock", "summary": "Since FPD-Link II (2006) the clock is recovered from the data stream, so pairs need no length matching and AC coupling becomes possible — critical across a car's ground shifts. Gen 1 forwarded the pixel clock on its own pair, which kept it short-reach." },
+    "tunneling": { "approach": "Tunneling", "summary": "The same pair carries I2C transactions in both directions, transparent to the master; GPIO states, I2S audio, SPI pass-through and HDCP key exchanges ride along, and from GMSL2 so do whole Ethernet frames." },
+    "software": { "approach": "Media framework", "summary": "The endpoints look like ordinary video ports — OpenLDI or DSI in, CSI-2 out — so the OS display or camera stack drives them unchanged. Chip bring-up happens over the tunnelled I2C with vendor tools such as TI's Analog LaunchPad." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One car camera on one coax: video forward, control and power back",
+    "left": { "label": "Camera serializer (MAX9295 / DS90UB953)", "sub": "CSI-2 in" },
+    "right": { "label": "ECU deserializer (MAX9296 / DS90UB954)", "sub": "CSI-2 or pixels out" },
+    "wires": [
+      { "label": "Forward video: one 50 ohm coax or STP pair, 3.125-12 Gb/s", "dir": "right" },
+      { "label": "Reverse control channel: I2C, GPIO, audio tunnelled, 100 kb/s to 187.5 Mb/s", "dir": "left" },
+      { "label": "Camera power superimposed on the same coax (PoC)", "dir": "left" }
+    ]
+  },
+  "tryIt": {
+    "intro": "There is no FPD-Link or GMSL silicon in an ordinary PC, but the vendor pages are public and the arithmetic is one browser tab away.",
+    "steps": [
+      { "os": "any", "title": "Read the rates off a real serializer page", "do": "Open TI's DS90UB947-Q1 product page (ti.com/product/DS90UB947-Q1) and read its feature list.", "expect": "`Supports Clock Frequency up to 170 MHz` for dual-link WUXGA, `Single Link: Up to 96-MHz Pixel Clock`, `High-Speed Back Channel Supporting GPIO up to 2 Mbps`, and `Supports up to 15 Meters of Cable` — video, audio and control on the same pair." },
+      { "os": "any", "title": "Work out the 1080p lane rate from those numbers", "do": "With a calculator, take the DS90UB947's dual-link figures: 170 MHz pixel clock, 24 bits per pixel, split over two lanes.", "expect": "24 x 170 MHz = 4.08 Gb/s of RGB, so about 2 Gb/s per lane — the classic FPD-Link III lane rate feeding a 1080p car display." },
+      { "os": "any", "title": "Read the GMSL generation history", "do": "Open Wikipedia's Gigabit Multimedia Serial Link page and read the history paragraph.", "expect": "`GMSL was introduced in 2008, and supported up to 3.125 Gb/s`, GMSL2 at `up to 6 Gbit/s` in 2018, GMSL3 at `12 Gbit/s` in 2021 — and more than 500 million links installed in cars as of 2022." }
+    ]
+  },
+  "prompts": [
+    "FPD-Link I sent the pixel clock on its own pair; FPD-Link II embedded it in the data. What did embedding cost, and what did it buy for a car harness?",
+    "GMSL3 reaches 12 Gb/s with PAM4 at the same 6 GBaud that GMSL2 uses for 6 Gb/s NRZ. Why not simply clock NRZ faster?",
+    "Compare tunnelled I2C over a car camera link with a separate CAN bus for the same camera: pin count, latency and failure isolation."
+  ],
+  "related": ["lvds", "displayport", "cameralink", "mipi"],
+  "references": [
+    { "label": "FPD-Link — Wikipedia", "url": "https://en.wikipedia.org/wiki/FPD-Link" },
+    { "label": "TI DS90UB947-Q1 product page (FPD-Link III serializer)", "url": "https://www.ti.com/product/DS90UB947-Q1" },
+    { "label": "Gigabit Multimedia Serial Link — Wikipedia", "url": "https://en.wikipedia.org/wiki/Gigabit_Multimedia_Serial_Link" }
+  ]
+}

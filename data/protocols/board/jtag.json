@@ -1,0 +1,69 @@
+{
+  "id": "jtag",
+  "name": "JTAG (IEEE 1149.1 boundary scan)",
+  "short": "JTAG",
+  "family": "board",
+  "core": false,
+  "year": 1990,
+  "status": "current",
+  "statusNote": "On nearly every SoC, FPGA and module as the debug and configuration port",
+  "type": "Serial test-access port with a daisy-chained boundary-scan register",
+  "width": "4 wires (+ optional TRST#), 1 bit per TCK",
+  "pins": "Five pins: TCK (test clock), TMS (test mode select), TDI (test data in), TDO (test data out), and optional active-low TRST# reset. Every pin of the chip sits behind a boundary-scan cell, and all cells chain into one register between TDI and TDO.",
+  "domains": ["chip", "board"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "daisy-chain",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 10, "peakOneWay": 10, "note": "One bit per TCK clock, so Mb/s equals MHz. The standard sets no maximum TCK; the ladder is the 10 MHz that early devices and probes commonly ran and that SEGGER's J-Link manual still recommends as the safe ceiling. Modern probes advertise up to 50 MHz (SEGGER J-Link Pro/Ultra), and BSDL files declare each device's own limit, such as TAP_SCAN_CLOCK (25.0e6, BOTH). Year convention: the standard's publication year" },
+  "versions": [
+    { "year": 1990, "label": "IEEE 1149.1 · TCK 10 MHz (typical)", "oneWay": 10 }
+  ],
+  "mentalModel": "A four-wire back door into every chip on the board: shift an instruction into a device's instruction register, and its boundary-scan cells, internal registers or flash loader become part of one long shift register between TDI and TDO.",
+  "whyInvented": "By the late 1980s boards were full of surface-mounted parts on both sides of multilayer boards, and a bed-of-nails fixture could no longer reach the pins. The Joint Test Action Group (formed 1985) proposed giving every chip access to its own pins, which became IEEE 1149.1-1990; Intel's 80486 was the first processor to ship with it.",
+  "coreTradeoff": "Four pins buy access to every pin of every chip on the board, in exchange for a slow bit-per-clock path, a 16-state controller in every device, and test vectors that must track each device's BSDL.",
+  "aiAngle": "JTAG is how FPGAs get their bitstreams, how OpenOCD drives gdb on ARM cores, and how ASIC bring-up scripts reach internal instruments through IEEE 1687 (IJTAG). When an accelerator card hangs during bring-up, the first tool that talks to it is a JTAG probe.",
+  "solved": "Made boards of soldered-down chips testable for shorts and opens without physical probes.",
+  "changed": "Turned every pin of a chip into taps of one shift register behind a four-wire state machine.",
+  "aged": "Very well: the 1990 four-wire port still debugs modern SoCs, with IEEE 1149.6, 1149.7 and 1687 layered on top.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "TCK, TMS, TDI and TDO are single-ended CMOS lines; the optional TRST# is active low. TDI and TMS are sampled on the rising edge of TCK and TDO changes on the falling edge, so one bit enters and one leaves each device per clock." },
+    "framing": { "approach": "Chip select & count", "summary": "There is no packet. TMS walks the 16-state TAP controller (six of its states are stable) into Shift-IR or Shift-DR, the register length — often 4 or 7 bits for the IR, instruction-dependent for DR — says when the shift ends, and the Update state copies the shifted value into effect." },
+    "topology": { "approach": "Daisy chain", "summary": "Boards wire TDO of one chip into TDI of the next, with TCK and TMS shared. Every chip shifts on every clock, so a chain of n devices scans as one n-deep register; a chain stuck at all-ones has a dead or unpowered device." },
+    "access": { "approach": "Master–slave", "summary": "One test controller (a probe, or an on-chip TAP behind an IEEE 1149.7 link) drives TCK and TMS for the whole chain. Devices never contend; they shift whatever the state machine tells them." },
+    "discovery": { "approach": "Software ID registers", "summary": "The optional IDCODE instruction selects a 32-bit register loaded at reset: 4-bit version, 16-bit part number, 11-bit JEDEC JEP-106 manufacturer code and a fixed 1 in bit 0. A chain of BYPASS devices delays all-ones by one clock per device, which is how probes count chips." },
+    "flow": { "approach": "None", "summary": "Shifting is clocked, so there is no ready or wait-state path; the probe simply clocks at whatever rate the slowest device's BSDL allows." },
+    "error": { "approach": "None", "summary": "TDI and TDO carry no parity or CRC. A dropped bit corrupts the whole scan, which is why test tools verify vectors by reading back rather than trusting a link check." },
+    "timing": { "approach": "Common clock", "summary": "TCK is distributed to every device. The standard sets no maximum frequency; each device declares its limit in BSDL, for example `TAP_SCAN_CLOCK (25.0e6, BOTH)`, and the probe must respect the slowest device in the chain." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The instruction register is the tag: each IR value routes the TDI-to-TDO shift through a different register — the boundary-scan register, BYPASS, IDCODE, a flash loader or, with IEEE 1687, networks of internal instruments described in ICL." },
+    "software": { "approach": "Application library", "summary": "A USB probe plus a tool such as OpenOCD, SEGGER J-Link or Vivado turns SVF/XSVF vectors or gdb packets into TCK/TMS sequences. Nothing in the operating system drives the pins." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "title": "One chain through every chip on the board",
+    "nodes": [
+      { "label": "Test controller", "sub": "drives TCK and TMS" },
+      { "label": "CPU", "sub": "TDO feeds next TDI" },
+      { "label": "FPGA", "sub": "TDO feeds next TDI" },
+      { "label": "Flash bridge", "sub": "TDO returns to controller" }
+    ]
+  },
+  "tryIt": {
+    "intro": "A PC has no JTAG port of its own, so the way to see JTAG from an ordinary machine is to look for a probe and to read a BSDL file.",
+    "steps": [
+      { "os": "windows", "title": "Look for a JTAG probe in the device list", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'JTAG'", "expect": "On a machine with no probe, only the empty `Status Class FriendlyName` table headers print, as on this AMD desktop. Plug in a J-Link, ST-Link or CMSIS-DAP probe and its model name appears in the same listing." },
+      { "os": "any", "title": "Read a real BSDL file", "do": "Open ASSET InterTech's 'BSDL Explained' page (asset-intertech.com/boundary-scan-description-language-bsdl-explained) and scroll to the `BOUNDARY_REGISTER` listing.", "expect": "You see numbered cells such as `\"0 (BC_2, *, controlr, 1)\"` — one cell per pin, chained between TDI and TDO — and the device's own clock limit in `attribute TAP_SCAN_CLOCK of TCK : signal is (25.0e6, BOTH)`." }
+    ]
+  },
+  "prompts": [
+    "Walk through the 16-state TAP controller: how does a probe shift one instruction into one device of a five-chip chain?",
+    "Why does boundary scan need BSDL files, and what breaks when a board mixes devices from different 1149.1 revisions?",
+    "Compare IEEE 1149.1, 1149.6, 1149.7 and 1687: which problem does each solve, and what do they share?"
+  ],
+  "related": ["spi", "vme", "pcie1", "i2c"],
+  "references": [
+    { "label": "JTAG — Wikipedia", "url": "https://en.wikipedia.org/wiki/JTAG" },
+    { "label": "SEGGER J-Link debug probes (speed table)", "url": "https://www.segger.com/products/debug-probes/j-link" },
+    { "label": "ASSET InterTech: BSDL explained", "url": "https://asset-intertech.com/boundary-scan-description-language-bsdl-explained" }
+  ]
+}

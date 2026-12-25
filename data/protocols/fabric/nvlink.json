@@ -1,0 +1,81 @@
+{
+  "id": "nvlink",
+  "name": "NVLink",
+  "short": "NVLink",
+  "family": "fabric",
+  "lineage": "nvlink",
+  "core": false,
+  "year": 2016,
+  "status": "current",
+  "statusNote": "Standard on data-center GPUs since Pascal, now a rack-scale fabric (NVL72); consumer GeForce dropped it after Ampere",
+  "type": "Proprietary point-to-point coherent links between GPUs (and, via NVLink-C2C, CPUs), switched by NVSwitch",
+  "width": "Multiple links per GPU, each a bundle of differential lanes; memory reads and writes move as fixed-size packets with request tags",
+  "pins": "No slots: magnet-shrouded copper cable bundles or package-level traces. A100/H100 carry 12 or 18 links per SXM module; NVSwitch ASICs in the tray crossbar every link; NVLink-C2C wires a Grace CPU to a Hopper GPU across one package.",
+  "domains": ["chassis", "chip"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 640000, "peakOneWay": 7200000, "note": "oneWay is the per-direction total for one GPU: NV1 4 links x 20 GB/s, NV2 6 x 25, NV3 12 x 25, NV4 18 x 25, NV5 18 x 50 GB/s per link per direction. Bidirectional totals are 160, 300, 600, 900 GB/s and 1.8 TB/s — the numbers NVIDIA quotes on datasheets." },
+  "versions": [
+    { "year": 2016, "label": "NV1 (Pascal P100; spec 2014) · 4 links x 20 GB/s each way", "oneWay": 640000 },
+    { "year": 2017, "label": "NV2 (Volta V100) · 6 links x 25 GB/s each way", "oneWay": 1200000 },
+    { "year": 2020, "label": "NV3 (Ampere A100) · 12 links x 25 GB/s each way", "oneWay": 2400000 },
+    { "year": 2022, "label": "NV4 (Hopper H100) · 18 links x 25 GB/s each way", "oneWay": 3600000 },
+    { "year": 2024, "label": "NV5 (Blackwell B200) · 18 links x 50 GB/s each way", "oneWay": 7200000 }
+  ],
+  "mentalModel": "PCIe removed from the GPU-to-GPU path: a kernel on GPU 0 can load and store straight into GPU 3's HBM as if it were local memory, over links that swap coherence traffic instead of copying packets through the host.",
+  "whyInvented": "By 2014, multi-GPU training was bottlenecked by PCIe: peer copies detoured through the host, and there was no cache coherence between devices. NVIDIA announced NVLink to give GPUs a dedicated high-bandwidth fabric with load/store semantics, first shipped in the Pascal P100 of 2016.",
+  "coreTradeoff": "Enormous GPU-to-GPU bandwidth with coherence, paid for with lock-in: the fabric, switches and protocol are NVIDIA-proprietary, which is exactly the opening the open UALink consortium (spec 1.0, April 2025) is aiming at.",
+  "aiAngle": "NVLink is why an 8-GPU node trains as one device: NCCL's all-reduce floods over NVLink first and uses InfiniBand only between nodes, and an NVL72 rack runs a 72-GPU all-reduce over NVSwitch without leaving the rack.",
+  "solved": "Removed PCIe from the GPU-to-GPU path and gave accelerators load/store access to each other's memory.",
+  "changed": "Made GPU-initiated peer access the norm: the GPU itself issues reads, writes and atomics to a peer's memory over the link, without host staging or kernel copies.",
+  "aged": "Aggressively: each generation roughly doubled aggregate bandwidth and added links, and NVSwitch (2018) plus NVLink-C2C (2022) turned point-to-point links into a coherent rack-scale fabric; NVLink Fusion (2025) now sells the fabric to third-party CPU and accelerator vendors.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Bundles of differential lane pairs, NRZ through NV4 with each generation roughly doubling the lane rate, and higher signaling on NV5's 50 GB/s-per-direction links. Copper cable bundles carry links across a node; NVLink-C2C runs the same idea across a package." },
+    "framing": { "approach": "Fixed-length words", "summary": "NVIDIA keeps the packet format closed, but the shape is known: requests are segmented into fixed-size packets carrying an address, a request tag and a count, flowing flit-by-flit over each link and reassembled at the destination before coherence responses return." },
+    "topology": { "approach": "Switched fabric", "summary": "Without NVSwitch, links form direct pairs and a ring/hybrid mesh (4 links each way on 8 GPUs). With NVSwitch (2018), every link lands on a crossbar: DGX nodes give 8 GPUs all-to-all, and a Blackwell NVL72 rack joins 72 GPUs into one NVLink domain through 9 NVSwitch trays." },
+    "access": { "approach": "None (point-to-point)", "summary": "Each link serves one GPU-pair or GPU-switch pair, so there is no shared medium to arbitrate. Arbitration happens inside NVSwitch crossbars and per-link virtual channels; the fabric is non-blocking by construction." },
+    "discovery": { "approach": "Link training", "summary": "Links train and calibrate at reset like any serial link, and then the fabric manager (nvidia-fabricmanager) programs the NVSwitch routes from the topology it read. GeForce cards without fabric support simply leave the links down." },
+    "flow": { "approach": "Credits", "summary": "Credit-based flow control per link and virtual channel, the same idea InfiniBand's VLs use: a sender advances only as the receiver returns buffer credits, so the fabric is lossless and no request is ever dropped for lack of buffer space." },
+    "error": { "approach": "CRC + retransmit", "summary": "Link-level CRC checks each packet and the link replays from retry buffers on error, keeping the fabric lossless at the data-link layer; end-to-end coherence correctness is the protocol's job. The detailed scheme is NVIDIA-internal." },
+    "timing": { "approach": "No guarantees", "summary": "No latency contract, but the whole point is latency: peer loads complete in well under a microsecond through NVSwitch, versus multi-microsecond PCIe round trips. All-reduce latency, not bandwidth, is what NVL72's single domain buys." },
+    "tunneling": { "approach": "Virtual channels", "summary": "Thousands of concurrent loads, stores, atomics and barrier messages multiplex each link as tagged requests in independent virtual channels — ordering per address, overlap everywhere. NVLink-C2C carries the same style of coherent protocol between CPU and GPU." },
+    "software": { "approach": "Memory-mapped registers", "summary": "CUDA's unified virtual addressing makes a peer GPU's HBM an ordinary pointer: kernels dereference it, and the driver routes the access over NVLink. cudaMemcpyPeer and NCCL exist as conveniences on top; there is no sockets layer and no system call in the path." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "root": {
+      "label": "NVSwitch fabric",
+      "sub": "any GPU to any GPU, one hop",
+      "children": [
+        { "label": "GPU 0", "sub": "H100 SXM · 18 NV4 links" },
+        { "label": "GPU 1", "sub": "H100 SXM" },
+        { "label": "GPU 2", "sub": "H100 SXM" },
+        { "label": "GPU 3", "sub": "H100 SXM" },
+        { "label": "GPU 4", "sub": "H100 SXM" },
+        { "label": "GPU 5", "sub": "H100 SXM" },
+        { "label": "GPU 6", "sub": "H100 SXM" },
+        { "label": "GPU 7", "sub": "H100 SXM" }
+      ]
+    }
+  },
+  "tryIt": {
+    "intro": "Any PC with an NVIDIA driver can print its GPU topology; only data-center boards show NVLink rows, and the difference itself teaches the fabric.",
+    "steps": [
+      { "os": "windows", "title": "Print the GPU interconnect topology", "cmd": "nvidia-smi topo -m", "expect": "A matrix of hops: `NV#` entries between NVLink-connected GPUs (H100/A100 SXM), `PIX`/`PHB`/`SYS` where only PCIe connects them, plus CPU affinities at the right." },
+      { "os": "linux", "title": "List every NVLink and its state", "cmd": "nvidia-smi nvlink -s", "expect": "On A100/H100-class systems, per-link status for links 0 to 11 or 17; on a GeForce with no NVLink, a message that nothing is to show — the fabric is data-center silicon." },
+      { "os": "any", "title": "Rebuild the bandwidth ladder by hand", "do": "Take each generation's links-per-GPU and per-link rate (4x20, 6x25, 12x25, 18x25, 18x50 GB/s per direction), multiply out the one-way totals, double them for bidirectional, and check against NVIDIA's quoted totals.", "expect": "160 GB/s, 300 GB/s, 600 GB/s, 900 GB/s and 1.8 TB/s — the datasheet numbers, and a habit worth keeping: always ask whether a quoted fabric number is one-way or bidirectional." }
+    ]
+  },
+  "prompts": [
+    "Why does an all-reduce over NVSwitch beat one over PCIe, both in bandwidth and in latency?",
+    "NVLink is bidirectional-coherent but proprietary: what does UALink 1.0 (2025) promise to standardize, and what parts of the problem does it leave open?",
+    "When does NCCL choose NVLink rather than InfiniBand for an all-reduce, and what does that mean for cluster topology planning?"
+  ],
+  "related": ["cxl", "infiniband", "pcie5", "ucie"],
+  "references": [
+    { "label": "NVIDIA NVLink and NVSwitch", "url": "https://www.nvidia.com/en-us/data-center/nvlink/" },
+    { "label": "NVLink — Wikipedia", "url": "https://en.wikipedia.org/wiki/NVLink" }
+  ]
+}

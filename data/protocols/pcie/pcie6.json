@@ -1,0 +1,72 @@
+{
+  "id": "pcie6",
+  "name": "PCIe 6.0",
+  "short": "PCIe 6.0",
+  "family": "pcie",
+  "lineage": "pc-slot",
+  "core": true,
+  "year": 2022,
+  "status": "current",
+  "statusNote": "First CPUs, switches and accelerators shipping from 2024 onward",
+  "type": "Point-to-point serial fabric (PAM4, FLIT)",
+  "width": "64 GT/s per lane (32 Gbaud PAM4, 2 bits/symbol); x1 to x16",
+  "pins": "Same physical slot geometry as earlier generations; the change is in signaling, not the connector.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 1024000, "peakOneWay": 1024000, "note": "x16 slot, one direction: 64 Gb/s line rate per lane (32 Gbaud PAM4 x 2 bits), about 126 GB/s usable per direction; both directions together are about 252 GB/s" },
+  "versions": [
+    { "year": 2022, "label": "PCIe 6.0 · 64 GT/s PAM4 · x16 line rate", "oneWay": 1024000 }
+  ],
+  "mentalModel": "Switching from two voltage levels to four (PAM4): twice the bits in the same symbol period, protected by always-on FEC instead of clean margins.",
+  "whyInvented": "Doubling NRZ again would put the Nyquist frequency at 32 GHz, beyond what board copper carries. PAM4 delivers 64 GT/s while keeping the symbol rate at 32 Gbaud.",
+  "coreTradeoff": "Smaller voltage eyes mean a much higher raw bit-error rate, so mandatory lightweight FEC and fixed 256-byte FLITs replace the generous margins NRZ enjoyed.",
+  "aiAngle": "The per-slot rate AI infrastructure asked for: 126 GB/s one way per x16 slot (about 252 GB/s in both directions), and the physical layer CXL 3.x fabrics ride on.",
+  "solved": "A 64 GT/s NRZ link would need a 32 GHz Nyquist frequency that copper cannot reach; PAM4 halves it to 16 GHz while still doubling the bit rate.",
+  "changed": "The largest physical-layer rewrite since PCIe 1.0: PAM4 signaling, mandatory FEC, fixed-size FLITs, and L0p dynamic lane resizing.",
+  "aged": "Too new to judge: standardized in 2022, with first silicon reaching servers and accelerators from 2024.",
+  "problems": {
+    "physical": { "approach": "Multi-level (PAM)", "summary": "32 Gbaud PAM4: four voltage levels carry two bits per symbol, so the Nyquist frequency stays at 16 GHz while the line rate doubles to 64 Gb/s per lane; Gray coding plus FEC absorb the smaller eyes." },
+    "framing": { "approach": "Fixed-length words", "summary": "Variable-length TLPs are segmented into fixed 256-byte FLITs, each fronted by a short sync header that keeps lanes aligned in PAM4 mode." },
+    "topology": { "approach": "Switched fabric", "summary": "Same root/switch/endpoint tree; L0p lets a link shed active lanes under light load without leaving the trained state, so idle fabric draws less power." },
+    "access": { "approach": "Switched fabric", "summary": "Credit-based flow control unchanged; FLIT segmentation gives the switch a uniform scheduling unit across all packet sizes." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "Standard BDF enumeration with new Flit Mode and PAM4-related capability structures; software can see and control which physical mode the link uses." },
+    "flow": { "approach": "Credits", "summary": "Credit accounting now runs on FLITs rather than raw TLP bytes, keeping buffer math simple under the fixed-size scheme." },
+    "error": { "approach": "FEC + CRC", "summary": "A mandatory lightweight FEC repairs the frequent small errors PAM4 eyes produce; a stronger CRC on each FLIT plus replay catches what FEC cannot, with far less latency than replay alone would cost." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock recovery still comes from the data: the PAM4 symbol stream's sync headers and encoding keep the receiver's CDR and equalizers locked at 32 Gbaud." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "TLP types and addressing are unchanged; CXL 3.x uses the same FLIT transport to multiplex coherent memory traffic beside PCIe." },
+    "software": { "approach": "Memory-mapped registers", "summary": "The software model is deliberately untouched: same BARs, same config space, same drivers — the FLIT/PAM4 changes are below the TLP boundary." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "The PCIe 6.0 FLIT pipeline",
+    "stacks": [
+      {
+        "name": "PCIe 6.0 stack",
+        "layers": [
+          { "label": "Transaction — TLPs", "sub": "unchanged software model" },
+          { "label": "Link — FEC + CRC per FLIT", "sub": "fixed 256-byte FLITs" },
+          { "label": "Physical — PAM4, 32 Gbaud", "sub": "4 levels, 2 bits per symbol" }
+        ]
+      }
+    ]
+  },
+  "tryIt": {
+    "intro": "PCIe 6.0 hardware is rare outside new servers, but lspci exposes the negotiation the moment you are near any gen6 silicon.",
+    "steps": [
+      { "os": "linux", "title": "Look for 64GT/s", "cmd": "lspci -vv | grep -E 'LnkCap|LnkSta'", "expect": "Most machines print 16GT/s or 32GT/s; on PCIe 6.0 hardware `LnkSta: Speed 64GT/s` appears, and FLIT mode shows up among the capabilities in `lspci -vv` output." },
+      { "os": "windows", "title": "Walk the fabric by BDF", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "The usual `PCI\\VEN_...` instance IDs; PCIe 6.0 keeps enumeration and drivers identical to gen5 — only the physical layer changed." }
+    ]
+  },
+  "prompts": [
+    "Why does switching from NRZ to PAM4 force PCIe 6.0 to adopt mandatory Forward Error Correction?",
+    "Why did PCIe 6.0 switch from variable-length packets to fixed 256-byte FLITs?"
+  ],
+  "related": ["pcie5", "cxl", "pcie3"],
+  "references": [
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" },
+    { "label": "PCI Express — Wikipedia", "url": "https://en.wikipedia.org/wiki/PCI_Express" }
+  ]
+}

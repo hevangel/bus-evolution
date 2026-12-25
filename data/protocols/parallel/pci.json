@@ -1,0 +1,74 @@
+{
+  "id": "pci",
+  "name": "PCI (Peripheral Component Interconnect)",
+  "short": "PCI",
+  "family": "parallel",
+  "lineage": "pc-slot",
+  "core": true,
+  "year": 1992,
+  "status": "legacy",
+  "statusNote": "Rare; still found in industrial and embedded boards",
+  "type": "Shared parallel bus with a central arbiter",
+  "width": "32-bit or 64-bit @ 33 or 66 MHz",
+  "pins": "124 pins for 32-bit (188 for 64-bit): multiplexed AD0–AD31/63 address and data lines, C/BE# command and byte-enable lines, FRAME#, IRDY#, TRDY#, DEVSEL#, one REQ#/GNT# pair per slot, parity, 3.3 V or 5 V power and ground.",
+  "domains": ["chassis", "board"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1066, "peakOneWay": 4266, "note": "Whole bus, one transaction at a time" },
+  "versions": [
+    { "year": 1992, "label": "PCI 1.0 · 32-bit @ 33 MHz · 133 MB/s", "oneWay": 1066 },
+    { "year": 1995, "label": "PCI 2.1 · 64-bit @ 66 MHz · 533 MB/s", "oneWay": 4266 }
+  ],
+  "mentalModel": "The great unifier: a clean, processor-independent local bus with a standardized block of configuration registers, so the operating system could discover hardware without being told.",
+  "whyInvented": "Intel looked at the chaos of ISA, EISA, MCA, VLB and NuBus. Putting a bridge chip between the processor and the bus decoupled the lifetime of peripherals from the lifetime of a processor generation.",
+  "coreTradeoff": "Extra bridge logic and multiplexed address and data pins, in exchange for plug-and-play on every platform and a clean electrical design.",
+  "aiAngle": "PCIe still speaks PCI's software model: configuration space, BARs and bus/device/function enumeration. Learning that model here is what makes Linux and GPU driver debugging possible.",
+  "solved": "Replaced the fragmented ISA, EISA, VLB and NuBus field with one processor-independent local bus.",
+  "changed": "Made true plug-and-play standard on both PCs and Macs.",
+  "aged": "Very well: it dominated for more than a decade and its software model is still in every PCIe device.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "32 multiplexed address and data lines, 4 command and byte-enable lines, and shared FRAME#, IRDY#, TRDY# and DEVSEL# control lines. Single-ended 3.3 V or 5 V signalling sampled on a shared clock." },
+    "framing": { "approach": "Control-line handshake", "summary": "FRAME# going low starts a transaction with an address phase. Clocked data phases follow until the master releases FRAME#." },
+    "topology": { "approach": "Multidrop", "summary": "One shared bus on the motherboard, driven by a host bridge, with typically up to four slots. Electrical loading limits how many devices can hang on it." },
+    "access": { "approach": "Central arbiter", "summary": "Every master has its own REQ# and GNT# pair to a central arbiter. Arbitration overlaps with the transaction in progress, so no bus time is lost between masters." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "256 bytes of configuration space per function, selected by a dedicated IDSEL line during enumeration. The operating system reads vendor and device IDs and assigns BARs." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "The master asserts IRDY# and the target asserts TRDY#. Data moves only on a clock where both are low, so a slow target inserts wait states." },
+    "error": { "approach": "Parity", "summary": "One even parity bit covers AD, C/BE# and PAR itself. The target asserts PERR# on a data parity error and any device can raise SERR#. Detection only; there is no retry." },
+    "timing": { "approach": "Common clock", "summary": "All signals are sampled on the shared 33 or 66 MHz clock. There is no round-trip handshake, which is what allows back-to-back data phases." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The C/BE# lines carry a 4-bit command during the address phase, so memory, I/O, configuration and message transactions all share one bus." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Drivers reach a device through BARs that map its registers into physical address space. Interrupts arrive on shared, level-triggered INTx lines." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "A shared bus: one talker at a time",
+    "ends": ["Host bridge", "Bus end"],
+    "label": "AD[31:0] · C/BE#[3:0] · PAR · FRAME# · IRDY# · TRDY# · DEVSEL# · CLK",
+    "nodes": [
+      { "label": "Slot 1", "sub": "NIC" },
+      { "label": "Slot 2", "sub": "SCSI HBA" },
+      { "label": "Slot 3", "sub": "Graphics" },
+      { "label": "Slot 4", "sub": "empty" }
+    ]
+  },
+  "tryIt": {
+    "intro": "PCI's configuration space is still there on any PC, because PCIe inherited it. These commands read the same bus, device and function numbers that the operating system assigned during enumeration.",
+    "steps": [
+      { "os": "windows", "title": "Show bus, device and function for every PCI device", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*' | ForEach-Object { [pscustomobject]@{ Name = $_.FriendlyName; Id = $_.InstanceId; Where = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_LocationInfo).Data } }", "expect": "Each row shows a hardware ID such as `PCI\\VEN_10DE&DEV_2684` and a location such as `PCI bus 1, device 0, function 0`. That location is the BDF." },
+      { "os": "linux", "title": "List every PCI function", "cmd": "lspci -nn", "expect": "One line per function in `bus:device.function` form, for example `01:00.0 VGA compatible controller [0300]: NVIDIA ... [10de:2684]`." },
+      { "os": "linux", "title": "Inspect one device's link and BARs", "cmd": "lspci -vv -s 01:00.0", "expect": "`LnkCap` lists the widths and speeds the port can do and `LnkSta` shows what was negotiated. Each `Region` line is a BAR." },
+      { "os": "linux", "title": "Read raw configuration space", "cmd": "xxd -l 64 /sys/bus/pci/devices/0000:01:00.0/config", "expect": "Offset 0x00 holds the vendor ID and 0x02 the device ID, both little-endian. `10de 2684` on an NVIDIA GPU reads as `de 10 84 26`." }
+    ]
+  },
+  "prompts": [
+    "Why did PCI multiplex address and data onto the same AD lines?",
+    "What software abstractions from 1992 PCI are still unchanged in PCIe today?",
+    "How does PCI's parity-based error handling compare with PCIe's CRC and replay?"
+  ],
+  "related": ["pcix", "pcie1", "agp", "isa16", "pcmcia"],
+  "references": [
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" },
+    { "label": "Conventional PCI — Wikipedia", "url": "https://en.wikipedia.org/wiki/Conventional_PCI" }
+  ]
+}

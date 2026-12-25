@@ -1,0 +1,86 @@
+{
+  "id": "rapidio",
+  "name": "RapidIO",
+  "short": "RapidIO",
+  "family": "fabric",
+  "lineage": "rapidio",
+  "core": false,
+  "year": 2002,
+  "status": "niche",
+  "statusNote": "Still designed into DSP clusters, base stations, imaging and aerospace (VPX, NGSIS spacecraft) systems; FPGA IP widely available",
+  "type": "Packet-switched, request/response fabric with per-hop link flow control",
+  "width": "Serial lanes (Gen1: 1x/4x; Gen2 added 2x, 8x, 16x) at 1.25-10.3125 Gbaud; early 8/16-bit parallel LP-LVDS dropped",
+  "pins": "A 4x port: four differential lane pairs in each direction plus a reference clock, packets delimited and acknowledged by control symbols. The rev 1.1 parallel PHY instead ran 8 or 16 LP-LVDS data bits, a framing bit and a clock (20 or 38 differential pairs).",
+  "domains": ["board", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 12500, "peakOneWay": 41250, "note": "One 4-lane (4x) Serial RapidIO port, one direction, at the fastest lane rate the year's revision defined. Figures are line rates including the 20% 8B/10B tax — the PHY tables quote 10, 20 and 33 Gb/s of usable payload for these three. Gen1 lanes also ran 1.25 and 2.5 Gbaud (rev 1.2, 2002). Parallel RapidIO (rev 1.1, 2001) was 8/16-bit LP-LVDS and was dropped as serial took over. Later revisions defined faster lanes (3.2: 12.5; 4.0/4.1: 25 Gbaud) but shipping silicon tops out at 10.3125 Gbaud. Years are spec release dates." },
+  "versions": [
+    { "year": 2002, "label": "Rev 1.2 · 4x @ 3.125 Gbaud · 12.5 Gb/s line", "oneWay": 12500 },
+    { "year": 2008, "label": "Rev 2.0 · 4x @ 6.25 Gbaud · 25 Gb/s line", "oneWay": 25000 },
+    { "year": 2013, "label": "Rev 3.0 · 4x @ 10.3125 Gbaud · 41.25 Gb/s line", "oneWay": 41250 }
+  ],
+  "mentalModel": "A memory bus and a network merged: processors read and write each other's memory by address through switches, with message-passing doorbells for events — Ethernet-style plumbing carrying processor semantics.",
+  "whyInvented": "Embedded vendors (Motorola, Mercury Computer) wanted a processor interconnect that was not a PC bus: memory-mapped I/O across a switched fabric with priorities and deterministic behavior, for radar, sonar and wireless baseband racks full of DSPs and FPGAs. The trade association formed in 2000; the first spec (rev 1.1, 2001) was parallel.",
+  "coreTradeoff": "Deterministic, lightweight packet routing with real memory semantics, paid for in a niche ecosystem: no commodity silicon, no ride on PCIe's software model, and lane rates that always lagged the PC interconnect of the day.",
+  "aiAngle": "RapidIO is the ancestor pattern of today's scale-up fabrics: NREAD/NWRITE/ATOMIC over switches is what NVLink, CXL and PCIe Atomics now offer, and its doorbell/message-passing is the doorbell-queue shape NVMe and GPU drivers still use.",
+  "solved": "Replaced shared backplanes and proprietary DSP links with a switched fabric whose switches need no host, no root and no tree.",
+  "changed": "Made every transfer a packet with an ackId and a 16- or 32-bit destination ID, routed hop-by-hop by switches, with doorbells, atomics and data streaming as first-class transaction types.",
+  "aged": "Slowly, then suddenly niche: it owned 2000s wireless baseband and defense VPX, then was squeezed by 10G Ethernet and PCIe into specialties like NGSIS spacecraft payloads.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "LP-Serial lanes with 8B/10B coding on XAUI-derived electricals, rated for 80-100 cm of FR4; Gen2 added transmit emphasis and DFE equalization. The rev 1.1 parallel option (8/16-bit LP-LVDS at 4-32 Gbps aggregate, 50-80 cm) disappeared once serial lanes won on pin count." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Packets are framed by control symbols built from 8B/10B codes data can never produce; each packet opens with AckID, priority, transaction type and destination fields and closes with a 16-bit CRC (payloads longer than 80 bytes get an extra early CRC mid-packet so cut-through switches can check the header before the payload completes). Control symbols between packets carry acks, retries and buffer status." },
+    "topology": { "approach": "Switched fabric", "summary": "Endpoints attach to switches that route on the packet's 16- or 32-bit destination ID; switches carry no device IDs themselves and any topology works — RapidIO is deliberately topology-agnostic, unlike PCIe's rooted tree." },
+    "access": { "approach": "Switched fabric", "summary": "Every link serves one packet stream at a time; a 2-bit priority (four levels, eight with the CRF bit) plus up to six logical flows arbitrate inside switches, with ordering rules that let responses overtake requests to prevent deadlock." },
+    "discovery": { "approach": "Network protocols", "summary": "A processing element enumerates the fabric with maintenance read/write transactions — an 8 MB register space per endpoint — assigns each endpoint its destination ID and programs switch route tables; Linux's RapidIO subsystem does exactly this at boot. Switches report errors by lossy maintenance port-writes." },
+    "flow": { "approach": "Sliding window", "summary": "Every packet carries an AckID; the receiving link returns packet-accepted or packet-retry control symbols and the sender retransmits from its retry buffer. Transmitter-controlled flow control tracks receiver buffer watermarks, Gen2 adds per-virtual-channel congestion sidelining, and logical XON/XOFF packets throttle whole flows." },
+    "error": { "approach": "CRC + retransmit", "summary": "Packets end with a 16-bit CRC and 32-bit control symbols carry a 5-bit CRC; a failed packet is retransmitted hop-by-hop from the retry buffer, so corruption never crosses a switch. A 4-lane port that loses lanes falls back to one lane rather than dropping the link." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock recovered per lane; determinism comes from priorities and virtual channels instead. Gen2's virtual channels can be configured 'reliable' (guaranteed delivery) or 'continuous' (drop rather than delay), which is why baseband designers trusted it for antenna-to-DSP streams." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "One packet format carries NREAD, NWRITE, SWRITE, ATOMIC and DOORBELL transactions plus data streaming (which encapsulates foreign protocols into 64 KB PDUs), told apart by Ftype/transaction fields and routed purely by destination ID." },
+    "software": { "approach": "Descriptor rings", "summary": "Endpoint silicon exposes DMA descriptor queues plus message/doorbell units: drivers post descriptors, ring the doorbell and collect completions — the same shape NVMe and network cards use, a decade earlier and over a fabric instead of a slot." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "A RapidIO request packet and its hop-by-hop guard",
+    "rows": [
+      { "name": "Request header", "fields": [
+        { "label": "AckID", "size": "5-8 bit", "w": 1, "role": "id" },
+        { "label": "Priority | CRF", "size": "3 bit", "w": 1, "role": "control" },
+        { "label": "tt | Ftype", "size": "6 bit", "w": 1, "role": "control" },
+        { "label": "Destination ID", "size": "16/32 bit", "w": 2, "role": "id" },
+        { "label": "Source ID", "size": "16/32 bit", "w": 2, "role": "id" },
+        { "label": "Address", "size": "34-66 bit", "w": 3, "role": "addr" }
+      ] },
+      { "name": "Payload", "fields": [
+        { "label": "Data (NWRITE/NREAD burst)", "size": "up to 256 B", "w": 5, "role": "data" },
+        { "label": "byte count", "size": "16 bit", "w": 1, "role": "control" }
+      ] },
+      { "name": "Link guard", "fields": [
+        { "label": "Early CRC (>80 B packets)", "size": "16 bit", "w": 1, "role": "error" },
+        { "label": "CRC", "size": "16 bit", "w": 1, "role": "error" }
+      ] }
+    ],
+    "notes": ["The CRC covers all but the first six bits, so a switch can reassign the AckID without recalculating. DOORBELL carries 16 bits of info instead of an address; MESSAGE segments payloads up to 4 KB with end-to-end acknowledgement."]
+  },
+  "tryIt": {
+    "intro": "RapidIO never reached PCs, so this page is read-only: the standard, the kernel's subsystem documentation and today's aerospace catalogues are the artifacts.",
+    "steps": [
+      { "os": "any", "title": "Read the specification family", "do": "Open VITA's RapidIO specifications page and note the parts: logical layer (I/O, messaging, data streaming), common transport, and serial physical layer, through revisions 1.3 to 4.1.", "expect": "A family of downloadable parts — Part 6 is the 8B/10B serial PHY this page describes — with each revision's date and lane-rate jump listed." },
+      { "os": "any", "title": "See it in the Linux kernel", "do": "Read the kernel's RapidIO subsystem documentation (kernel.org, driver-api/rapidio) and its lists of transactions — NREAD, NWRITE, SWRITE, ATOMIC, DOORBELL.", "expect": "The same transaction names used on this page, plus the subsystem's enumeration and discovery roles: assigning destination IDs and programming switch route tables." },
+      { "os": "any", "title": "Find today's homes", "do": "Search any aerospace single-board-computer catalogue for 'RapidIO': 6U VPX payload cards and NGSIS spacecraft designs still list Serial RapidIO Gen3 ports.", "expect": "Defense and space boards advertising 4x ports at 10.3125 Gbaud alongside PCIe and Ethernet — the last volume users of the fabric." }
+    ]
+  },
+  "prompts": [
+    "Why did RapidIO keep memory-mapped NREAD/NWRITE when Ethernet-style fabrics dropped them, and who still needs that?",
+    "Compare RapidIO's AckID-per-hop retry with PCIe's TLP replay: where does each buffer live, and what does that mean for switch latency?",
+    "What would it take to carry CXL.cache semantics over RapidIO, and why did the industry choose PCIe instead?"
+  ],
+  "related": ["pcie3", "infiniband", "ucie", "ethernet"],
+  "references": [
+    { "label": "RapidIO — Wikipedia", "url": "https://en.wikipedia.org/wiki/RapidIO" },
+    { "label": "VITA: RapidIO specifications", "url": "https://www.vita.com/rapidio-specifications" },
+    { "label": "IDT/Renesas: RapidIO Gen2 Technology (whitepaper)", "url": "https://www.renesas.com/document/whp/rapidio-gen2-technology" }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "i2c",
+  "name": "I²C (Inter-Integrated Circuit)",
+  "short": "I²C",
+  "family": "board",
+  "lineage": "i2c",
+  "core": true,
+  "year": 1982,
+  "status": "current",
+  "statusNote": "In almost every board made, from TVs to AI accelerators",
+  "type": "Serial, open-drain, two-wire multidrop bus",
+  "width": "2 wires (SDA and SCL)",
+  "pins": "Two signal pins, SDA and SCL, plus ground. Both are open-drain: a device can only pull a line low, and a pull-up resistor returns it high. 7-bit addresses leave 112 usable device addresses; 10-bit addressing extends the range.",
+  "domains": ["board"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.1, "peakOneWay": 3.4, "note": "Whole bus, shared by every device. 3.4 Mb/s is the fastest two-way mode; Ultra Fast-mode (5 MHz, 2012) is quicker but only pushes data outward" },
+  "versions": [
+    { "year": 1982, "label": "Original · standard mode · 100 kb/s", "oneWay": 0.1 },
+    { "year": 1992, "label": "v1.0 · fast mode · 400 kb/s", "oneWay": 0.4 },
+    { "year": 2000, "label": "v2.1 · high-speed mode · 3.4 Mb/s", "oneWay": 3.4 }
+  ],
+  "mentalModel": "A party line with two wires: anyone may talk, but nobody can shout. Every device can only pull a line low, so the line carries the AND of all drivers. That one property is what makes arbitration and acknowledgement work.",
+  "whyInvented": "Philips built TVs, radios and VCRs full of small chips from different vendors, each connected by its own tangle of glue logic. A single two-wire bus with addresses cut the pins, the connectors and the cost.",
+  "coreTradeoff": "Two wires and almost no extra hardware, in exchange for low speed, shared bandwidth and addresses that collide when two parts ship with the same fixed address.",
+  "aiAngle": "Sensors, power controllers, clock chips and the SPD EEPROM on every memory module are configured over I²C. When an accelerator board does not come up, reading its I²C devices is often the first thing the bring-up script does.",
+  "solved": "Replaced dozens of vendor-specific parallel control interfaces with one addressable two-wire bus.",
+  "changed": "Made inter-chip communication a matter of two resistors and a software driver.",
+  "aged": "Very well: the same two wires from 1982 still work, with faster modes layered on top.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Open-drain drivers on SDA and SCL with pull-up resistors. A low level wins over a high level, so the bus is a wired-AND. The rising edge is an RC curve, which is what limits speed and bus length." },
+    "framing": { "approach": "Start & stop conditions", "summary": "A START condition is SDA falling while SCL stays high; STOP is SDA rising while SCL is high. Neither can occur inside a byte, so they mark the frame. Every byte is followed by a ninth clock for the ACK bit." },
+    "topology": { "approach": "Multidrop", "summary": "Every device hangs on the same two wires, up to the 400 pF bus capacitance limit. Devices are told apart by a 7-bit or 10-bit address sent as the first byte." },
+    "access": { "approach": "Wired-AND priority", "summary": "Usually one master polls, but several masters are allowed. Two masters that start together keep sending address bits; a master that sends a 1 while seeing a 0 backs off, so the lowest address wins without a lost bit." },
+    "discovery": { "approach": "Fixed addresses", "summary": "There is no enumeration. A chip's address is fixed by its datasheet or chosen from a few options by strapping a pin. Software is told what sits where by a device tree or ACPI table." },
+    "flow": { "approach": "Clock stretching", "summary": "A slave that needs more time holds SCL low after the master releases it. The master waits, so a slow device never loses data." },
+    "error": { "approach": "None", "summary": "The ACK bit confirms that some device heard its address, but the data carries no checksum. A collision is caught by arbitration; a corrupted byte is not." },
+    "timing": { "approach": "Common clock", "summary": "SCL is always driven by the current master and is not recovered from the data. Throughput has no guarantee, and a stretched clock can delay a transfer indefinitely." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Unrelated chips share the wire only because each transfer starts with a device address." },
+    "software": { "approach": "Memory-mapped registers", "summary": "A microcontroller exposes an I²C peripheral as a few registers for data, address and control. An operating system hides it behind a device tree or ACPI description and a driver bound to the address." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "One I²C write: address 0x50, then data byte 0xA5",
+    "cells": ["Idle", "START", "A6", "A5", "A4", "A3", "A2", "A1", "A0", "R/W̄", "ACK", "D7", "D6", "D5", "D4", "D3", "D2", "D1", "D0", "ACK", "STOP", "Idle"],
+    "signals": [
+      { "name": "SCL", "bits": [1, 1, "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", 1, 1] },
+      { "name": "SDA", "bits": [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1] }
+    ],
+    "marks": [ { "at": 1, "label": "START: SDA falls while SCL is high" }, { "at": 10.5, "label": "Slave pulls SDA low: ACK" }, { "at": 20, "label": "STOP: SDA rises while SCL is high" } ],
+    "notes": ["Address bits are 1010000 (0x50), followed by R/W̄ = 0 for a write."]
+  },
+  "tryIt": {
+    "intro": "I²C is easy to watch. Linux can scan a bus with built-in tools, and Windows lists the controllers it knows about.",
+    "steps": [
+      { "os": "linux", "title": "List the I²C adapters on the machine", "cmd": "i2cdetect -l", "expect": "One line per adapter, for example `i2c-3` followed by the name of the controller." },
+      { "os": "linux", "title": "Scan one bus for devices", "cmd": "sudo i2cdetect -y 3", "expect": "A table of addresses. A device answers in place of `--`. Scanning can confuse some hardware, so do not run it on a production server." },
+      { "os": "windows", "title": "Find the SMBus and I²C controllers", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'SMBus|I2C|Serial IO'", "expect": "Entries such as `AMD SMBus` or `Intel(R) Serial IO I2C Host Controller`." },
+      { "os": "any", "title": "Watch a real transfer", "do": "Connect a logic analyzer between SDA, SCL and ground on any board and capture while its driver talks to a chip.", "expect": "You should see the START edge, nine clock pulses per byte, and the ACK bit pulled low by the device." }
+    ]
+  },
+  "prompts": [
+    "Why can two I²C masters start a transfer at the same time without corrupting each other's data?",
+    "Compare I²C clock stretching with PCI TRDY# wait states and AXI READY.",
+    "What are the trade-offs between I²C, SPI and UART for attaching a sensor?"
+  ],
+  "related": ["spi", "uart", "vga", "smbus", "onewire"],
+  "references": [
+    { "label": "NXP UM10204: I²C-bus specification and user manual", "url": "https://www.nxp.com/docs/en/user-guide/UM10204.pdf" },
+    { "label": "I²C — Wikipedia", "url": "https://en.wikipedia.org/wiki/I%C2%B2C" }
+  ]
+}

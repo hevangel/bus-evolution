@@ -1,0 +1,70 @@
+{
+  "id": "pcie4",
+  "name": "PCIe 4.0",
+  "short": "PCIe 4.0",
+  "family": "pcie",
+  "lineage": "pc-slot",
+  "core": false,
+  "year": 2017,
+  "status": "current",
+  "statusNote": "Mainstream on desktops, laptops and many cloud instances",
+  "type": "Point-to-point serial fabric (NRZ, 128b/130b)",
+  "width": "16.0 GT/s per lane; x1 to x16",
+  "pins": "Same physical slot as earlier generations; needs low-loss PCB laminates on long traces and often retimer/redriver chips.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 256000, "peakOneWay": 256000, "note": "x16 slot, one direction, at the 16 GT/s line rate; about 252 Gb/s of that is payload after 128b/130b" },
+  "versions": [
+    { "year": 2017, "label": "PCIe 4.0 · 16 GT/s · x16 line rate", "oneWay": 256000 }
+  ],
+  "mentalModel": "The last two-level (NRZ) generation on ordinary board copper, before physics forced new materials and new signaling.",
+  "whyInvented": "Data-center networking, NVMe storage and early AI accelerators needed double the throughput without redesigning the slot.",
+  "coreTradeoff": "Doubled speed on the same connectors, at the price of much shorter achievable trace lengths without low-loss laminates or active retimers.",
+  "aiAngle": "Lane Margining matters at hyperscale: it lets you measure the signal eye's health in production before bit errors appear.",
+  "solved": "Gave 400GbE NICs, fast NVMe arrays and multi-GPU servers a second lane doubling on hardware they could still physically plug into.",
+  "changed": "Doubled the rate to 16 GT/s and introduced in-silicon Lane Margining diagnostics.",
+  "aged": "Very well: it is the mainstream speed in desktops, laptops and many cloud instances today.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "16 Gbaud NRZ with 128b/130b on the same connectors; insertion-loss budgets shrink so much that server designs add retimers mid-trace, and Lane Margining reports how close each lane runs to its eye edge." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Same STP/END framing and SKP ordered sets as 3.0, at twice the symbol rate." },
+    "topology": { "approach": "Switched fabric", "summary": "Unchanged root-complex/switch/endpoint tree; the topology work moved into boards — fewer slots per root port, more switches and retimers per trace." },
+    "access": { "approach": "Switched fabric", "summary": "Credit-based flow as before; extended tag counts and Lane Margining give switches deeper queues and operators a way to watch link health." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "Standard BDF enumeration plus the Lane Margining at the Receiver capability, driven through configuration-space registers at runtime." },
+    "flow": { "approach": "Credits", "summary": "Unchanged per-virtual-channel credit model." },
+    "error": { "approach": "CRC + retransmit", "summary": "LCRC and replay as in 3.0, with margining added so marginal links are found and repaired before their errors ever reach the CRC stage." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock-data recovery from 128b/130b transitions; at 16 Gbaud the CDR and equalizer design, not the coding, is what limits reach." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Same TLP types and ACS rules as 2.0/3.0." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Same BAR/MSI model; margining status surfaces as registers an operator tool can poll across a fleet." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "A 16 GT/s link with retimer and margining",
+    "left": { "label": "Root port / switch", "sub": "up to 16 lanes" },
+    "right": { "label": "Endpoint (GPU, NVMe)", "sub": "device" },
+    "wires": [
+      { "label": "TX/RX differential lane pairs", "dir": "both", "note": "16 Gbaud NRZ, 128b/130b" },
+      { "label": "100 MHz reference clock", "dir": "right", "note": "separate pins, per CEM" },
+      { "label": "PERST#/CLKREQ# sideband", "dir": "right" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Gen4 hardware is common now; the negotiation speed in lspci output tells you which generation each link trained to.",
+    "steps": [
+      { "os": "linux", "title": "Check what your links negotiated", "cmd": "lspci -vv -s 00:01.0", "expect": "`LnkSta: Speed 16GT/s` on gen4 hardware; on gen3 parts you will see 8GT/s — negotiation, not a driver setting." },
+      { "os": "windows", "title": "Walk the fabric by BDF", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "Every function with a `PCI\\VEN_...` instance ID; the gen4 fabric enumerates exactly like every earlier one." },
+      { "os": "linux", "title": "Count gen4-capable ports", "cmd": "lspci -vv | grep -c 'LnkCap:.*16GT/s'", "expect": "`0` on older machines; each hit is a root port or switch that can train at 16 GT/s." }
+    ]
+  },
+  "prompts": [
+    "Why did PCIe 4.0 force server makers to adopt retimers and low-loss PCB materials?",
+    "What is Lane Margining at the Receiver and why does it matter at hyperscale?"
+  ],
+  "related": ["pcie3", "pcie5", "nvme"],
+  "references": [
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" },
+    { "label": "PCI Express — Wikipedia", "url": "https://en.wikipedia.org/wiki/PCI_Express" }
+  ]
+}

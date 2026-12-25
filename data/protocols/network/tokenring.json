@@ -1,0 +1,90 @@
+{
+  "id": "tokenring",
+  "name": "Token Ring (IEEE 802.5)",
+  "short": "Token Ring",
+  "family": "network",
+  "lineage": "tokenring",
+  "core": false,
+  "year": 1985,
+  "status": "obsolete",
+  "statusNote": "Extinct in enterprises since the mid-2000s; kept alive only by collectors",
+  "type": "Token-passing LAN over a logical ring wired as a star through MAUs",
+  "width": "One serial ring medium shared by all stations; frames to ~18 KB (17 segments of 554 bytes at 16 Mb/s routing)",
+  "pins": "DB-9 or RJ45 lobe cables from each station into an MAU (multistation access unit), which rings 8 ports together; transformer-coupled twisted pair carries a differential Manchester signal on separate transmit and receive pairs.",
+  "domains": ["lan"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "ring",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 4, "peakOneWay": 100, "note": "One shared ring, one frame at a time. 802.5r Dedicated Token Ring (1998) made the station-to-switch link full duplex at 16 Mb/s, and 802.5t High Speed Token Ring ran the token at 100 Mb/s briefly before Ethernet won." },
+  "versions": [
+    { "year": 1985, "label": "IBM Token Ring · 4 Mb/s", "oneWay": 4, "duplex": "half" },
+    { "year": 1988, "label": "16 Mb/s (802.5; IBM shipped products in 1989)", "oneWay": 16, "duplex": "half" },
+    { "year": 1998, "label": "802.5r Dedicated Token Ring · full duplex to a switch", "oneWay": 16, "duplex": "full" },
+    { "year": 1998, "label": "802.5t High Speed Token Ring · 100 Mb/s", "oneWay": 100, "duplex": "half" }
+  ],
+  "mentalModel": "A hot-potato LAN: a three-byte token circulates past every station, and only whoever holds it may transmit — so there are no collisions, access latency is bounded, and priority is a number in the token.",
+  "whyInvented": "In 1984 IBM had mainframes, 3270 terminals and PCs on incompatible wiring. Token Ring, announced in 1984 and shipped at 4 Mb/s in October 1985, gave one deterministic network over installed twisted pair when Ethernet's coax collided under load.",
+  "coreTradeoff": "Bounded access latency and priority classes, paid for with MAU hardware, slower raw speed than Ethernet, and the ring-stops-if-a-station-dies fragility that active monitors and relays spent decades papering over.",
+  "aiAngle": "Nobody deploys it, but its ideas are everywhere: the token discipline survives in FDDI and industrial field buses, and the deterministic-access problem it solved is exactly what TSN re-solved on Ethernet — useful context for anyone scheduling AI cluster traffic today.",
+  "solved": "Gave IBM's offices one deterministic LAN over installed twisted pair, with no collisions and bounded wait times.",
+  "changed": "Introduced timed token passing with priority and reservation bits, so a station could claim the next token at a higher priority without disrupting the ring.",
+  "aged": "Badly: cheap 100 Mb/s Ethernet switches beat it on price and bandwidth, and it vanished from enterprises within a few years.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Not NRZ but differential Manchester at 4 or 16 Mb/s: a transition in the middle of every bit carries the clock, so long runs of zeros stay synchronized. Data rides transformer-coupled twisted pair on separate transmit and receive pairs; the J and K delimiters are deliberate code violations with no mid-bit transition." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "A token is 3 bytes: starting delimiter (J K violations), access control (priority, token bit, monitor, reservation), ending delimiter. A frame swaps the token bit, adds a frame control byte, addresses, data and an FCS, and closes with ED plus frame-status bits read by every station." },
+    "topology": { "approach": "Ring", "summary": "Logically a closed ring — each station repeats bits to the next — but physically a star: every lobe cable enters an MAU, whose relay inserts or bypasses the station. Wiring concentrators chained into larger rings, which is why the cabling looked like a star but behaved like a loop." },
+    "access": { "approach": "Token passing", "summary": "A station transmits when it holds the token, for up to its token-holding time, then releases the token. The active monitor keeps one token alive: it times the token's circulation, purges lost frames and tokens, and on ring startup runs the claim-token election to pick a monitor." },
+    "discovery": { "approach": "Network protocols", "summary": "Plugging in drives 5 V on the lobe (the phantom signal) to close the MAU relay; the station then runs a lobe test, joins the ring poll in which neighbors announce each other's addresses, and learns its upstream neighbor — discovery as protocol messages on the ring." },
+    "flow": { "approach": "None", "summary": "There is no per-frame flow control. The token itself is the throttle: a station may hold it only for its token-holding time, and the receiving station copies the frame while the sender, having circled the ring, strips it." },
+    "error": { "approach": "CRC (detect only)", "summary": "The FCS is a CRC-32; stations set the A and C bits in the frame status field to say 'address recognized' and 'frame copied' as the frame passes. A frame whose sender died is caught by the monitor's frame timer and purged; there is no retransmission." },
+    "timing": { "approach": "Embedded clock", "summary": "Differential Manchester embeds the clock in every bit, so there is no shared clock and no PLL hunt on idle. Determinism comes from the token: worst-case wait for the medium is bounded by one token rotation around the ring." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Source-route bridging let one frame cross several rings: the sender (having discovered a path with explorer frames) wrote a routing information field listing ring and bridge numbers into the header — path tags chosen by the source, not the switches." },
+    "software": { "approach": "Memory-mapped registers", "summary": "The adapter card exposes control registers and a block of shared RAM; the driver programs the adapter with command blocks and buffer lists, the card DMAs frames itself, and interrupts announce received frames." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The token is three bytes; the frame is the token plus payload",
+    "rows": [
+      {
+        "name": "Token (3 B) — circulates when nobody transmits",
+        "fields": [
+          { "label": "SD (J K violations)", "size": "1 B", "w": 2, "role": "timing" },
+          { "label": "AC: PPP · T · M · RRR (priority, token, monitor, reservation)", "size": "1 B", "w": 5, "role": "control" },
+          { "label": "ED (J K 1 violations)", "size": "1 B", "w": 2, "role": "control" }
+        ]
+      },
+      {
+        "name": "Frame — the token bit flips to 0 and data follows",
+        "fields": [
+          { "label": "SD", "size": "1 B", "w": 1, "role": "timing" },
+          { "label": "AC", "size": "1 B", "w": 1, "role": "control" },
+          { "label": "FC (MAC or LLC frame)", "size": "1 B", "w": 1, "role": "control" },
+          { "label": "Destination MAC", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "Source MAC (+RIF for source routing)", "size": "6–18 B", "w": 2, "role": "addr" },
+          { "label": "Info (LLC data)", "size": "0–18 KB", "w": 5, "role": "data" },
+          { "label": "FCS CRC-32", "size": "4 B", "w": 1, "role": "error" },
+          { "label": "ED + FS (A/C bits set by receivers)", "size": "2 B", "w": 2, "role": "control" }
+        ]
+      }
+    ],
+    "notes": ["The sender strips its own frame when it comes back around; the ending delimiter's I bit says whether more frames follow before the token is released. Early token release (16 Mb/s) lets the next sender start immediately."]
+  },
+  "tryIt": {
+    "intro": "Nobody has a Token Ring MAU anymore, but Wireshark still dissects the frames, and a published capture contains real ones.",
+    "steps": [
+      { "os": "any", "title": "Open a capture containing real Token Ring frames", "do": "Download `dualhome.iptrace` from the Wireshark SampleCaptures page (wiki.wireshark.org/SampleCaptures), open it in Wireshark, and type `tr` in the display filter.", "expect": "Token Ring frames dissected with AC, FC and source-routed fields — an AIX capture that holds Ethernet and Token Ring packets in one file, so you can compare both formats side by side." },
+      { "os": "any", "title": "Trace a priority claim on paper", "do": "Write three stations with priorities 3, 5 and 2. Walk the reservation bits around one token rotation: which station sets RRR, what the token's PPP reads on the next pass, and when it drops back to 0.", "expect": "The priority-5 station's reservation wins the token, transmits, then restores the old priority — the access-control byte is a distributed priority queue in eight bits." }
+    ]
+  },
+  "prompts": [
+    "What exactly does the active monitor do, and how does the ring recover when the monitor station dies?",
+    "Why does source-route bridging put the path in the frame instead of the bridge, and what broke at scale?",
+    "Compare Token Ring's priority and reservation bits with TSN's 802.1Qbv gate schedule as ways to guarantee access."
+  ],
+  "related": ["fddi", "ethernet", "tsn"],
+  "references": [
+    { "label": "Token ring — Wikipedia", "url": "https://en.wikipedia.org/wiki/Token_ring" },
+    { "label": "IEEE 802.5 — Wikipedia", "url": "https://en.wikipedia.org/wiki/IEEE_802.5" }
+  ]
+}

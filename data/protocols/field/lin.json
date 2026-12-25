@@ -1,0 +1,87 @@
+{
+  "id": "lin",
+  "name": "LIN (Local Interconnect Network)",
+  "short": "LIN",
+  "family": "field",
+  "core": false,
+  "year": 1999,
+  "status": "current",
+  "statusNote": "Still the standard companion bus for mirrors, seats, rain sensors and small motors in vehicles",
+  "type": "Serial, single-wire, master-slave polled bus",
+  "width": "1 wire; frames of 2, 4 or 8 data bytes",
+  "pins": "One signal line on a single conductor against vehicle ground, with a pull-up (1 kΩ at the master) and no termination network at these speeds. One master node plus up to 15 slaves; most nodes are just a UART and a transceiver.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0192, "peakOneWay": 0.02, "note": "Whole bus, master-scheduled. Typical rates are 2.4 to 19.2 kb/s; LIN 2.2 allows up to 20 kb/s." },
+  "versions": [
+    { "year": 1999, "label": "LIN 1.0/1.1 · first specification · up to 19.2 kb/s", "oneWay": 0.0192 },
+    { "year": 2002, "label": "LIN 1.3 · first fully implemented version · responses to 6 bytes", "oneWay": 0.0192 },
+    { "year": 2003, "label": "LIN 2.0 · responses to 8 bytes · enhanced checksum", "oneWay": 0.0192 },
+    { "year": 2010, "label": "LIN 2.2A · up to 20 kb/s", "oneWay": 0.02 },
+    { "year": 2016, "label": "ISO 17987 · LIN 2.2A as international standard", "oneWay": 0.02 }
+  ],
+  "mentalModel": "CAN's cheap sibling: a master reads a fixed schedule out loud frame ID by frame ID, and whichever slave owns that ID answers - a talk-show host with cue cards, and guests who never speak unprompted.",
+  "whyInvented": "A modern car packs dozens of smart mirrors, seat motors and rain sensors for which CAN silicon and its two-wire loom were overkill. Five automakers (BMW, Volkswagen, Audi, Volvo, Mercedes-Benz) chartered LIN in the late 1990s as a sub-bus of CAN costing cents per node, with the first specification released in 1999.",
+  "coreTradeoff": "A single wire, ordinary UART hardware and no arbitration logic at all, paid for with 20 kb/s and a master that must initiate every single frame - no slave ever speaks unless asked.",
+  "aiAngle": "Nearly every machine that also has CAN has LIN hanging off it for slow actuators, and LIN captures are a staple of vehicle debugging: when a window switch ignores you, the cause is usually a schedule entry or a checksum mismatch you can spot in a log.",
+  "solved": "Gave every small actuator and sensor a networked connection for the price of one wire and standard UART silicon.",
+  "changed": "Made the master's schedule table - not arbitration - the access mechanism: the schedule fixes when each frame identifier is sent every cycle.",
+  "aged": "Stable by design: unchanged since LIN 2.2A in 2010 and codified as ISO 17987 in 2016; it never got faster because it never needed to be.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "One wire referenced to vehicle ground, driven between a dominant level near ground and a recessive level near battery voltage. There is no differential pair, so common-mode noise immunity is the price of the single wire; edges are deliberately slowed for EMC." },
+    "framing": { "approach": "Start & stop bits", "summary": "Underneath, LIN is a UART. The header opens with a **break field** (at least 11 dominant bit times, 13 in practice) - an extra-long start bit that wakes every node - followed by the sync byte `0x55`, which trains each receiver's bit rate, and the protected identifier (6 ID bits + 2 parity)." },
+    "topology": { "approach": "Multidrop", "summary": "Up to 16 nodes - one master and 15 slaves - share the single wire. There are no node addresses on the wire: the 6-bit frame identifier selects content, and diagnostics travel in the reserved IDs 60-61 with node addresses inside the payload." },
+    "access": { "approach": "Master–slave", "summary": "Only the master sends headers, working through one or more **schedule tables** that fix when each identifier is sent per cycle. The slave that owns the replied identifier puts its response on the bus; everyone else listens." },
+    "discovery": { "approach": "Fixed addresses", "summary": "Slave capabilities live in the node configuration file the master was built with. LIN 2.0 added a diagnostic session on IDs 60-61 where the master can read a slave's node address, supplier and function IDs - discovery by polling, not enumeration." },
+    "flow": { "approach": "None", "summary": "The master issues the next header only after the previous response window closes. A missing or corrupt response is counted and surfaced to diagnostics; nothing back-pressures the sender." },
+    "error": { "approach": "Checksum", "summary": "LIN 2.x appends an 8-bit inverted-XOR **enhanced checksum over identifier plus data**; LIN 1.3's classic checksum covered data only. No CRC, no retransmission - the master can simply re-issue the header if it wants a retry." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The schedule table guarantees each frame identifier appears at least once per cycle, bounding latency by the schedule rather than contention. Byte timing is ordinary asynchronous UART, retrained by the sync byte in every header." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The protected identifier doubles as the routing tag; nodes filter identifiers in hardware. Diagnostic transport (ISO 15765-style) tunnels request/response pairs through identifiers 60-61 as ordinary frames." },
+    "software": { "approach": "Application library", "summary": "Most LIN nodes are small microcontrollers running a vendor stack over a UART, with the master side holding the schedule. On a PC, LIN adapters present a COM port that you script like any serial link; logging tools decode PID, data and checksum from the byte stream." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "A LIN frame: master header, then the owning slave's response",
+    "rows": [
+      {
+        "name": "Header (always sent by the master)",
+        "fields": [
+          { "label": "Break", "size": "≥13 dominant bits", "w": 13, "role": "control" },
+          { "label": "Sync", "size": "1 byte = 0x55", "w": 8, "role": "timing" },
+          { "label": "Protected identifier", "size": "6 ID + 2 parity bits", "w": 8, "role": "id" }
+        ]
+      },
+      {
+        "name": "Response (sent by the slave that owns the identifier)",
+        "fields": [
+          { "label": "Data", "size": "1-8 bytes", "w": 32, "role": "data" },
+          { "label": "Checksum", "size": "1 byte", "w": 8, "role": "error" }
+        ]
+      }
+    ],
+    "notes": ["LIN 2.x enhanced checksums cover the protected identifier plus the data bytes; LIN 1.3 classic checksums covered data only."]
+  },
+  "tryIt": {
+    "intro": "LIN is a UART with a schedule, so a virtual serial port pair can carry a header and response on any PC.",
+    "steps": [
+      { "os": "windows", "title": "List the serial ports where LIN adapters appear", "cmd": "Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description", "expect": "A row per serial device, for example `COM3` with a USB-serial description; with no adapter attached, nothing." },
+      { "os": "linux", "title": "Create a virtual serial pair", "cmd": "socat -d -d PTY,raw,echo=0 PTY,raw,echo=0", "expect": "socat prints the two port names it created, for example `/dev/pts/3` and `/dev/pts/4`." },
+      { "os": "linux", "title": "Send a header and a response as raw bytes", "cmd": "printf '\\x55\\xC1\\x01\\x02\\x03\\x04' > /dev/pts/3", "expect": "With `cat -v /dev/pts/4` running in another terminal, it prints the sync byte `0x55`, the protected identifier and the payload - a real frame would end in the inverted-XOR checksum." },
+      { "os": "any", "title": "Watch a real LIN bus", "do": "Put a logic analyzer on the single wire of any LIN node (a car door module or a lab bench node) and trigger during activity.", "expect": "You should see the long break pulse, the alternating `0x55` sync pattern, the identifier byte, then the slave's response bytes." }
+    ]
+  },
+  "prompts": [
+    "Why does LIN retrain the bit rate from the 0x55 sync byte in every header instead of training once?",
+    "Compare LIN's schedule table with FlexRay's static segment and CAN's bitwise arbitration.",
+    "How would you add a new slave to a running LIN cluster without breaking the master's schedule?"
+  ],
+  "related": ["can", "flexray", "uart", "iolink"],
+  "references": [
+    { "label": "LIN Specification Package 2.2A (PDF)", "url": "https://www.cs-group.de/wp-content/uploads/2016/11/LIN_Specification_Package_2.2A.pdf" },
+    { "label": "TI: LIN Protocol and Physical Layer Requirements (SLLA383)", "url": "https://www.ti.com/lit/pdf/slla383" },
+    { "label": "Local Interconnect Network - Wikipedia", "url": "https://en.wikipedia.org/wiki/Local_Interconnect_Network" }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "lpddr",
+  "name": "LPDDR (low-power DDR SDRAM interface)",
+  "short": "LPDDR",
+  "family": "board",
+  "lineage": "lpddr",
+  "core": false,
+  "year": 2006,
+  "status": "current",
+  "statusNote": "Main memory of nearly every phone, tablet and thin laptop, soldered into the package; LPDDR6 published 2025",
+  "type": "Source-synchronous parallel memory bus, point-to-point, with power states and DVFS",
+  "width": "16-bit channels, two per die (LPDDR6: two 12-bit sub-channels); phones wire 4-8 channels",
+  "pins": "An x32 LPDDR4/5 package: 200-273 balls on 0.4 mm pitch, two independent 16-bit channels, each with its own narrow CA bus, differential CK (LPDDR5 adds full-speed WCK), DMI/DBI and ALERT# signals. Soldered down or stacked on the SoC as package-on-package. No socket, no SPD, no slot.",
+  "domains": ["chip", "board"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 17056, "peakOneWay": 460800, "note": "One 32-bit channel — the x32 package phones wire as two independent 16-bit channels — one direction, at the top rate of each generation (GB/s = width x rate / 8). Years are JEDEC publication dates; LPDDR4X is the March 2017 amendment. LPDDR6 dies are one x24 channel of two 12-bit sub-channels, so its entry assumes 32 data pins. Beyond LPDDR5X's 8533, vendor grades shipped faster still: SK hynix LPDDR5T at 9600 and Samsung LPDDR5X at 10.7 Gb/s per pin." },
+  "versions": [
+    { "year": 2006, "label": "LPDDR / mDDR (JESD209) · 32-bit @ 533 MT/s · 2.1 GB/s", "oneWay": 17056 },
+    { "year": 2009, "label": "LPDDR2 (JESD209-2) · 32-bit @ 1067 MT/s · 4.3 GB/s", "oneWay": 34144 },
+    { "year": 2012, "label": "LPDDR3 (JESD209-3) · 32-bit @ 2133 MT/s · 8.5 GB/s", "oneWay": 68256 },
+    { "year": 2014, "label": "LPDDR4 (JESD209-4) · 2 x 16-bit @ 3200 MT/s · 12.8 GB/s", "oneWay": 102400 },
+    { "year": 2017, "label": "LPDDR4X · 32-bit @ 4266 MT/s · 17.1 GB/s", "oneWay": 136512 },
+    { "year": 2019, "label": "LPDDR5 (JESD209-5) · 32-bit @ 6400 MT/s · 25.6 GB/s", "oneWay": 204800 },
+    { "year": 2021, "label": "LPDDR5X (JESD209-5B) · 32-bit @ 8533 MT/s · 34.1 GB/s", "oneWay": 273056 },
+    { "year": 2025, "label": "LPDDR6 (JESD209-6) · 32-bit @ 14400 MT/s · 57.6 GB/s", "oneWay": 460800 }
+  ],
+  "mentalModel": "DDR's interface with the board deleted: byte-lane channels soldered to the SoC, voltage cut again and again, and the whole array able to put itself to sleep between taps on the screen.",
+  "whyInvented": "DDR SDRAM drank phone batteries: a 2.5 V interface with no way to stop, and DIMM hardware a phone neither needs nor fits. JEDEC took DDR, cut the voltage (1.8 V, eventually 0.5 V), added temperature-compensated refresh, partial-array self-refresh and a deep power-down that abandons the array, and made the channel something you solder, not slot.",
+  "coreTradeoff": "Every saved milliwatt is paid in wake latency: self-refresh needs a tXSR wait before the first command, deep power-down loses the contents outright, and DVFS re-trains the interface on every speed change — all so a phone can spend most of its day with the array asleep.",
+  "aiAngle": "Every tablet-class AI workload — phones running 7B-parameter models — lives on LPDDR: 4 to 8 soldered channels whose bandwidth ceiling decides what fits, and whose wake latency decides how fast the model answers. LPDDR6's 12-bit sub-channels and 32-byte access granularity were designed for exactly this traffic.",
+  "solved": "Cut DRAM interface power by an order of magnitude (2.5 V to 0.5 V) and let the memory sleep between touches without losing its contents.",
+  "changed": "Made the DRAM channel a soldered point-to-point byte-lane with power states and frequency scaling, not a shared slot-bus with ranks.",
+  "aged": "Very well: it follows DDR's playbook at lower voltage and now outruns PC DIMMs — LPDDR6 moves 14.4 Gb/s per pin against DDR5's 8.8.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "16 single-ended DQ per channel referenced to VDDQ, which fell 1.8 to 1.2 to 1.1 to 0.6 V (LPDDR4X) to 0.5 V (LPDDR5). LPDDR4's LVSTL I/O and DMI bus inversion cut swing and toggling; the traces are millimeters of package substrate, which is what lets 14.4 Gb/s per pin survive." },
+    "framing": { "approach": "Fixed-length words", "summary": "Commands travel a narrow CA bus as fixed words — 10-bit CA in LPDDR2/3, 6-bit SDR in LPDDR4, 4-bit in LPDDR6 sending 16-bit commands over four clock edges. LPDDR4 and later use BL16: every access is a 32-byte burst per channel, sized for cache lines rather than pixels." },
+    "topology": { "approach": "Point-to-point", "summary": "One die (up to two ranks) per channel, soldered straight to the SoC's controller — no slots, no stubs, no multidrop load. Capacity scales by stacking dies inside the package and by adding channels, never by plugging modules; the channels are byte lanes, not a bus others join." },
+    "access": { "approach": "Master–slave", "summary": "The SoC's controller issues everything — activate, read, write, refresh, mode-register changes — and schedules it against camera, modem and GPU deadlines. The DRAM never initiates, not even its own refresh." },
+    "discovery": { "approach": "Firmware tables", "summary": "Nothing to enumerate: the bootloader finds the memory it was built for in the device tree, programs the mode registers and trains each channel. There is no SPD EEPROM — the wrong die on the wrong board simply never boots." },
+    "flow": { "approach": "None", "summary": "No backpressure on the wire, as with DDR: correctness comes from the controller honoring tRCD, tRP, tRFC and the DVFS switch latencies, not from any handshake. The controller picks the speed-power point; the DRAM follows." },
+    "error": { "approach": "ECC", "summary": "The channel was unprotected for four generations; LPDDR5 made link ECC optional alongside DBI and added on-die ECC, and LPDDR6 reserves 16 of every 288 burst bits for tag/ECC and 16 more for DBI or link ECC. Phone SoCs also run their own SECDED across whole channels." },
+    "timing": { "approach": "Embedded clock", "summary": "A differential CK clocks commands and strobes travel with the data. LPDDR5 split the clocks — a quarter-speed CK for commands, full-speed differential WCK for data — so DVFS can step the data rate in fine increments. Sleep is the timing cost: self-refresh exit (tXSR) adds microseconds before the first command." },
+    "tunneling": { "approach": "None", "summary": "One purpose: physical addresses for the SoC. Camera, modem, GPU and NPU traffic is multiplexed by the SoC's memory controllers before it ever reaches a channel." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Flat physical address space, as on a PC; the difference is who configures it — a bootloader with the channel layout baked in, not firmware reading SPD at boot. Android's memory management sits on top of whatever the channels can deliver." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "Self-refresh: the array keeps its bits while everything else sleeps",
+    "cells": ["Read", "SR entry", "Self-refresh", "CK gated", "SR exit", "tXSR", "Read"],
+    "signals": [
+      { "name": "CK", "bits": ["clk", "clk", 0, 0, "clk", "clk", "clk"] },
+      { "name": "CKE", "bits": [1, 0, 0, 0, 1, 1, 1] },
+      { "name": "DQ (one lane)", "bits": [1, 0, 0, 0, 0, 0, 1] }
+    ],
+    "marks": [
+      { "at": 1, "label": "CKE drops: the SoC stops driving CK; the DRAM refreshes itself" },
+      { "at": 4, "label": "CKE rises; tXSR waits out DLL and array re-lock" },
+      { "at": 6, "label": "Traffic resumes — microseconds spent, the whole array asleep meanwhile" }
+    ],
+    "notes": ["Deep power-down goes further and abandons the array contents. LPDDR5's DVFS instead changes CK/WCK frequency and voltage between bursts, retraining on every switch."]
+  },
+  "tryIt": {
+    "intro": "LPDDR never appears in a PC's memory inventory — and proving that absence is the exercise.",
+    "steps": [
+      { "os": "windows", "title": "Check what a desktop reports", "cmd": "Get-CimInstance Win32_PhysicalMemory | Format-Table Manufacturer, PartNumber, Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType -Auto", "expect": "Two rows of `Kingston KF3600C18DZ/32GX ... 34359738368 ... 26`: socketed DDR4 DIMMs (type 26). This desktop has no LPDDR; a soldered-memory laptop often reports nothing at all here, because LPDDR (types 18, 27 or 31 for LPDDR1/4/5) never sits in a slot for this API to see." },
+      { "os": "any", "title": "Find it in a phone", "do": "Open a published teardown of any recent phone and look at the application processor: the DRAM is stacked over it (package-on-package) or sits beside it in chip-scale packages.", "expect": "One or two black rectangles directly on top of or beside the SoC; no slots anywhere on the board — replacing 'the RAM' means replacing the SoC assembly." },
+      { "os": "any", "title": "Do the channel math", "do": "Multiply the per-pin rate by 32 bits for one channel, then by the channel count on the phone's spec sheet.", "expect": "An LPDDR5X-8533 four-channel phone computes to about 136 GB/s of bandwidth — the number reviewers quote." }
+    ]
+  },
+  "prompts": [
+    "Why did LPDDR4 split the die into two 16-bit channels, and why did LPDDR6 go to two 12-bit sub-channels?",
+    "What does deep power-down cost in contents and wake latency, and why do phone operating systems accept it?",
+    "Compare LPDDR5's WCK clocking with DDR5's two subchannels: what problem does each solve?"
+  ],
+  "related": ["ddr", "gddr", "rdram", "emmc"],
+  "references": [
+    { "label": "LPDDR — Wikipedia", "url": "https://en.wikipedia.org/wiki/LPDDR" },
+    { "label": "JEDEC LPDDR6 standard (JESD209-6)", "url": "https://www.jedec.org/standards-documents/docs/jesd209-6" }
+  ]
+}

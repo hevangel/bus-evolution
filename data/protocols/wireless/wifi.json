@@ -1,0 +1,84 @@
+{
+  "id": "wifi",
+  "name": "Wi-Fi (IEEE 802.11)",
+  "short": "Wi-Fi",
+  "family": "wireless",
+  "lineage": "wifi",
+  "core": false,
+  "year": 1997,
+  "status": "current",
+  "statusNote": "The default network of every phone, laptop and smart device",
+  "type": "Radio LAN with a CSMA/CA MAC, beacons and per-frame acknowledgements",
+  "width": "One shared radio channel per BSS; frames to 2346 bytes (aggregated to ~1 MB in A-MPDU)",
+  "pins": "No connector: antennas. Adapters are M.2 cards, SoCs or chips with 1 to 8 antennas; Wi-Fi 6E/7 uses the 2.4, 5 and 6 GHz bands with channels 20 to 320 MHz wide.",
+  "domains": ["lan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "star",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 2, "peakOneWay": 46120, "note": "Half duplex on one shared channel. Peak figures are theoretical maxima of the widest configuration (8 spatial streams, widest channel, best MCS); a real phone on a real channel delivers a fraction of them." },
+  "versions": [
+    { "year": 1997, "label": "802.11 · DSSS/FHSS · 2 Mb/s", "oneWay": 2 },
+    { "year": 1999, "label": "802.11b · CCK · 11 Mb/s", "oneWay": 11 },
+    { "year": 1999, "label": "802.11a · OFDM, 5 GHz · 54 Mb/s", "oneWay": 54 },
+    { "year": 2003, "label": "802.11g · OFDM back to 2.4 GHz · 54 Mb/s", "oneWay": 54 },
+    { "year": 2009, "label": "802.11n · Wi-Fi 4 · MIMO, 40 MHz · 600 Mb/s peak", "oneWay": 600 },
+    { "year": 2013, "label": "802.11ac · Wi-Fi 5 · MU-MIMO, 160 MHz · 6933 Mb/s peak", "oneWay": 6933 },
+    { "year": 2019, "label": "802.11ax · Wi-Fi 6/6E · OFDMA · 9608 Mb/s peak", "oneWay": 9608 },
+    { "year": 2024, "label": "802.11be · Wi-Fi 7 · MLO, 320 MHz, 4096-QAM · 46120 Mb/s peak", "oneWay": 46120 }
+  ],
+  "mentalModel": "Ethernet's frame format carried over a shared radio channel where nobody can listen while talking. The AP sits at the center of a star; every station must hear the beacon to find it and ask permission through a randomized backoff to speak.",
+  "whyInvented": "The NCR/AT&T WaveLAN radio of the late 1980s put cash registers on a LAN without cables, but there was no standard. The 1997 IEEE 802.11 spec fixed the PHY, the MAC and the shared-channel etiquette so radios from different vendors could associate with one AP.",
+  "coreTradeoff": "Mobility with no cables, paid for with a half-duplex shared medium: every station hears every transmission, so airtime — not bandwidth — is what the protocol allocates, and walls and distance eat the link rate first.",
+  "aiAngle": "Edge AI boxes, robots and cameras all talk over Wi-Fi, and Wi-Fi 6/7's OFDMA scheduling is the closest thing to TSN you get without wires. When a fleet of devices updates over Wi-Fi, the bottleneck is airtime math, not link rate.",
+  "solved": "Standardized LAN-over-radio so any 802.11 client associates with any vendor's access point.",
+  "changed": "Introduced CSMA/CA: listen before transmitting, wait a random backoff, and rely on MAC acknowledgements instead of collision detection, because you cannot hear a collision while transmitting.",
+  "aged": "Very well: the DCF backoff and beacon of 1997 still run inside Wi-Fi 7, which adds OFDMA, wider channels and multi-link operation on top.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Bits modulate 2.4/5/6 GHz carriers: FHSS and DSSS at 1–2 Mb/s, CCK at 11, then OFDM with QPSK to 4096-QAM subcarriers. Rate adaptation walks up and down the MCS table per station as the channel changes. MIMO uses spatial streams on separate antennas; OFDM A adds OFDMA so the AP carves subchannel groups per client." },
+    "framing": { "approach": "Preamble & length", "summary": "A PHY preamble (now a legacy + HE/EHT signaling block) announces the rate and frame length so listeners can set their NAV. The MAC frame: Frame Control, Duration, up to four 48-bit addresses, Sequence Control, optional QoS Control, body to 2346 bytes, and an FCS." },
+    "topology": { "approach": "Star / tree", "summary": "A BSS is a star around one AP; stations never talk directly. Extended service sets are trees of APs on one SSID, and a client roams between them by re-associating. IBSS ad-hoc mode and 802.11s mesh exist but are rare." },
+    "access": { "approach": "CSMA/CA", "summary": "Before sending, a station senses the channel, waits a DIFS, then counts down a random backoff that freezes whenever the air is busy. The receiver ACKs after SIFS. Since you cannot detect a collision, RTS/CTS exchanges reserve airtime for long frames, and Wi-Fi 6 hands out OFDMA resource units on a schedule." },
+    "discovery": { "approach": "Network protocols", "summary": "The AP beacons about every 100 ms; stations also send probe requests. Choosing an SSID, authenticating (open or SAE for WPA3), associating and running the 4-way EAPOL handshake is discovery done as protocol messages on the link itself." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Every unicast frame is acknowledged at the MAC layer or retransmitted up to a retry limit; a second station cannot transmit until the ACK window closes. 802.11n added Block ACK to acknowledge an A-MPDU aggregate with one frame." },
+    "error": { "approach": "CRC + retransmit", "summary": "The FCS is a CRC-32 over the MAC frame. A corrupted frame is silently dropped; the missing ACK starts a retransmission with a fresh backoff, which is why interference shows up as latency spikes, not data loss." },
+    "timing": { "approach": "No guarantees", "summary": "WMM priority classes order traffic but promise nothing; beacons pace power-save sleep and target wake time (Wi-Fi 6) schedules it, yet delivery time stays best effort. The protocol's only clock discipline is slot timing around the beacon." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "One frame carries up to four addresses (receiver, transmitter, destination, source) so the AP can bridge wired and wireless sides; the QoS Control field tags traffic class and A-MSDU aggregation. Ethernet rides inside the frame body as a 3-address LLC-SNAP payload." },
+    "software": { "approach": "Kernel network stack", "summary": "Applications use ordinary sockets; the OS's 802.11 stack (Linux mac80211/cfg80211, Windows NDIS) handles scanning, association, roaming and rate selection, and exposes each BSS as one more network interface." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "802.11 MAC frame: four address slots, one per role",
+    "rows": [
+      {
+        "name": "Data frame (client to AP, then AP to wired host)",
+        "fields": [
+          { "label": "Frame Control (type, to/from DS, retries)", "size": "2 B", "w": 2, "role": "control" },
+          { "label": "Duration/ID (sets NAV)", "size": "2 B", "w": 1, "role": "timing" },
+          { "label": "Address 1 receiver", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "Address 2 transmitter", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "Address 3 destination", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "Sequence Control", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Address 4 source (WDS only)", "size": "0–6 B", "w": 2, "role": "addr" },
+          { "label": "QoS Control (traffic class, aggregation)", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Body + FCS", "size": "0–2346 B + 4 B", "w": 4, "role": "data" }
+        ]
+      }
+    ],
+    "notes": ["Which of the four addresses holds destination or source flips with the To DS / From DS bits — that is how one frame crosses the wired boundary. Management frames (beacons) use Address 3 for the SSID's BSSID."]
+  },
+  "tryIt": {
+    "intro": "Wi-Fi shows itself on every PC. The easiest look is the interface status; the deeper look needs monitor mode, which turns a spare adapter into a passive sniffer.",
+    "steps": [
+      { "os": "windows", "title": "Show the radio state of the current link", "cmd": "netsh wlan show interfaces", "expect": "Fields like `Radio type : 802.11ax`, `Channel : 36`, `Receive rate (Mbps) : 1201` — the negotiated MCS of the link you are on right now." },
+      { "os": "linux", "title": "List radios and show the current link rate", "cmd": "iw dev", "expect": "One block per radio, for example `Interface wlan0` with its `channel` and `txpower`. Then `iw dev wlan0 link` shows the connected BSSID and a `tx bitrate` in the hundreds of Mb/s." },
+      { "os": "any", "title": "See who is transmitting nearby", "do": "Put a spare adapter into monitor mode (Windows: Wireshark with a supported adapter in Native 802.11 mode; Linux: `sudo iw dev wlan0 interface add mon0 type monitor`) and capture for two minutes without filtering.", "expect": "Beacon frames every ~100 ms from each nearby AP, with the SSID in plain text, interleaved with data and ACKs — the shared airtime made visible." }
+    ]
+  },
+  "prompts": ["Why can't 802.11 use collision detection like Ethernet, and how do RTS/CTS and the NAV compensate?", "Walk through what happens, frame by frame, when a laptop joins a WPA3 network.", "Where does the 6933 Mb/s headline number for Wi-Fi 5 come from, and why will your laptop never see it?"],
+  "related": ["ethernet", "bluetooth", "tcp", "aloha", "zigbee", "wimax"],
+  "references": [
+    { "label": "IEEE 802.11 — Wikipedia", "url": "https://en.wikipedia.org/wiki/IEEE_802.11" },
+    { "label": "Wi-Fi Alliance", "url": "https://www.wi-fi.org/" }
+  ]
+}

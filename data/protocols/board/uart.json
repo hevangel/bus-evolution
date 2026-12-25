@@ -1,0 +1,76 @@
+{
+  "id": "uart",
+  "name": "UART and RS-232",
+  "short": "UART",
+  "family": "board",
+  "lineage": "uart",
+  "core": true,
+  "year": 1960,
+  "status": "current",
+  "statusNote": "Console ports, GPS and Bluetooth modules; RS-232 survives in industrial gear",
+  "type": "Asynchronous serial link: no clock wire, both ends agree on a bit rate",
+  "width": "1 bit at a time, one wire per direction",
+  "pins": "RS-232 defines a 25-pin (later DE-9 9-pin) connector: TXD and RXD per direction, plus modem handshake lines RTS/CTS, DTR/DSR and DCD, protective and signal ground. Logic-level UARTs are just TX, RX and ground on a header.",
+  "domains": ["chip", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 0.02, "peakOneWay": 12.5, "note": "One direction of one link. Cable length drops as speed rises; the 1960 spec targeted 20 kb/s over 15 m." },
+  "versions": [
+    { "year": 1960, "label": "EIA RS-232 · 20 kb/s design limit", "oneWay": 0.02 },
+    { "year": 1969, "label": "RS-232-C · PC COM ports later push 115.2 kb/s", "oneWay": 0.1152 },
+    { "year": 2017, "label": "Modern MCU UARTs · up to 12.5 Mb/s (STM32H7 class)", "oneWay": 12.5 }
+  ],
+  "mentalModel": "Two people who agree in advance to talk at exactly the same speed, then take turns on the honor system: each side keeps its own time, and every frame starts with a falling edge that lets the listener re-sync.",
+  "whyInvented": "Teletypes and modems needed a standard way to exchange characters over a phone line without a shared clock. EIA published RS-232 in 1960 to define the voltage levels and the connector between a terminal (DTE) and a modem (DCE).",
+  "coreTradeoff": "No clock wire and simple framing in exchange for a fixed bit rate both ends must know in advance, and no error recovery: a wrong baud setting just produces garbage.",
+  "aiAngle": "Every GPU, switch, router and server still has a UART console port, and boot firmware debugging happens over it. When a driver bricks a device, the serial console is often the only way back in.",
+  "solved": "Standardized how terminals and modems exchange characters: voltage levels, connector, and a self-delimiting byte frame.",
+  "changed": "Proved that two devices can exchange bytes with no shared clock at all, just an agreed rate and a start edge per byte.",
+  "aged": "Very well: the 1969 framing never changed. RS-232 voltage levels gave way to 3.3 V logic-level UARTs, but every embedded chip still has one, and USB serial adapters keep DE-9 sockets alive.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "RS-232 swings between about +5..15 V and -5..-15 V, with a positive voltage meaning logic 0. Logic-level UARTs use ordinary 0-3.3 V CMOS. One wire per direction, both referenced to ground." },
+    "framing": { "approach": "Start & stop bits", "summary": "The line idles high. A falling edge is the start bit, then 5 to 9 data bits (LSB first), an optional parity bit, and one or two stop bits returning to idle. The receiver samples each bit near its center, re-timed from the start edge." },
+    "topology": { "approach": "Point-to-point", "summary": "Exactly two ends: DTE and DCE over RS-232, or any two chips over a logic-level UART. Multidrop serial links (RS-485) reuse the framing but change the electrical layer." },
+    "access": { "approach": "None (point-to-point)", "summary": "Two ends and two wires: either side may transmit whenever the line is idle. Nothing arbitrates, and nothing stops both sides from talking at once - which is fine, because the directions are separate wires." },
+    "discovery": { "approach": "None (hardwired)", "summary": "No negotiation exists. Both ends are told the baud rate, parity and stop bits by configuration - get one wrong and you get garbage. USB serial adapters enumerate, but that is USB's discovery, not the UART's." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "Classic RS-232 carries RTS/CTS wires so a receiver can say stop. Where those pins do not exist, software XON/XOFF bytes do the same job. Without either, a slow terminal simply drops bytes." },
+    "error": { "approach": "Parity", "summary": "An optional parity bit catches single-bit errors per byte, and the stop bit doubles as a framing check: if it is not high where expected, the receiver flags a framing error. Detection only; recovery is resync and hope." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "There is no clock at all: each end divides its own oscillator down to the agreed baud rate and tolerates a percent or two of mismatch by re-sampling at every start edge. Latency and throughput are whatever the rate is; there are no guarantees." },
+    "tunneling": { "approach": "None", "summary": "The link carries one byte stream. Anything else - SLIP, PPP, XMODEM - is a convention layered on top by software, not a feature of the frame." },
+    "software": { "approach": "Port I/O", "summary": "The PC's COM1 lives at I/O address 0x3F8, driven with in/out instructions by the 8250/16550 UART driver through the tty stack. Embedded SoCs memory-map their UARTs instead; either way applications just open a character device." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "One UART byte, 8-N-1: 0x55 on the TX line",
+    "cells": ["Idle", "START", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "STOP", "Idle"],
+    "signals": [
+      { "name": "TX", "bits": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1] }
+    ],
+    "marks": [
+      { "at": 1, "label": "Start bit: the falling edge restarts the receiver's bit counter" },
+      { "at": 4, "label": "Each bit is sampled at its center, 1/2 bit after each edge" },
+      { "at": 10, "label": "Stop bit returns the line to idle; the next frame may start immediately" }
+    ],
+    "notes": ["0x55 = 01010101 sent LSB first. With no clock, every frame re-syncs from the start edge, so clock drift only has to survive ten bits, not forever."]
+  },
+  "tryIt": {
+    "intro": "Serial ports are still shipped with PCs as COM ports, and Linux keeps them at /dev/ttyS0. Everything here runs on an ordinary machine.",
+    "steps": [
+      { "os": "windows", "title": "List the serial ports Windows knows", "cmd": "Get-PnpDevice -Class Ports -PresentOnly", "expect": "At least `Communications Port (COM1)` on machines with a legacy super-I/O chip; USB serial adapters appear here too, as `USB Serial Device (COM3)`." },
+      { "os": "linux", "title": "Find the serial device nodes", "cmd": "ls /dev/ttyS* /dev/ttyUSB*", "expect": "`/dev/ttyS0` through `/dev/ttyS31` from the legacy driver, plus `/dev/ttyUSB0` if an adapter is plugged in." },
+      { "os": "linux", "title": "Inspect the line settings", "cmd": "sudo stty -F /dev/ttyS0 -a", "expect": "`speed 9600 baud` in the first line: the default rate every PC has agreed on since the 1980s. Change it with `stty -F /dev/ttyS0 115200`." }
+    ]
+  },
+  "prompts": [
+    "Why can a UART tolerate several percent of clock mismatch between the two ends, and where does that tolerance run out?",
+    "Compare RS-232's RTS/CTS flow control with I²C clock stretching as ways to handle a slow receiver.",
+    "Why did RS-232 use ±12 V swing and inverted logic, and what breaks if you wire a logic-level UART straight to a DE-9 port?"
+  ],
+  "related": ["spi", "i2c", "rs485", "dialup", "ps2", "irda"],
+  "references": [
+    { "label": "RS-232 — Wikipedia", "url": "https://en.wikipedia.org/wiki/RS-232" },
+    { "label": "UART — Wikipedia", "url": "https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter" }
+  ]
+}

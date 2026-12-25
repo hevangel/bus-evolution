@@ -1,0 +1,73 @@
+{
+  "id": "rffe",
+  "name": "MIPI RFFE (radio front-end control)",
+  "short": "RFFE",
+  "family": "board",
+  "lineage": "rffe",
+  "core": false,
+  "year": 2010,
+  "status": "current",
+  "statusNote": "The de facto control bus for PAs, antenna tuners and switches in phones and radios",
+  "type": "Two-wire command register bus for RF front-end devices",
+  "width": "2 wires (SCLK and SDATA)",
+  "pins": "SCLK driven by the master, SDATA bidirectional; unterminated single-ended CMOS I/Os at 1.2 V or 1.8 V with input hysteresis. SCLK only runs during transfers and is transition-time controlled at full speed. No pull-ups, no termination, no extra sideband pins.",
+  "domains": ["board"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 26, "peakOneWay": 52, "note": "One bit per SCLK clock on a shared bus. MIPI adopted RFFE v1.0 in July 2010 with SCLK up to 26 MHz (half speed 32 kHz-13 MHz, full speed 13-26 MHz), and v2.0 in December 2014 doubled the clock to 52 MHz — the extended speed applies in the master-to-slave direction, with the synchronous-read feature restoring it on the read path. Later versions (v2.1 April 2018, v3.0 April 2020) kept the same electrical spec and added triggers, so 52 Mb/s remains the peak. Years are MIPI adoption dates" },
+  "versions": [
+    { "year": 2010, "label": "RFFE v1.0 · 26 MHz SCLK", "oneWay": 26 },
+    { "year": 2014, "label": "RFFE v2.0 · 52 MHz SCLK", "oneWay": 52 }
+  ],
+  "mentalModel": "I²C rebuilt for the radio: two wires, fifteen named slaves, a parity bit on every frame, and triggers that fire shadow registers into control registers on all chips at the same SCLK edge.",
+  "whyInvented": "Before 2010 a phone's RF front end was steered by dozens of discrete GPIOs or by incompatible vendor buses, so multi-band radios could not mix suppliers. MIPI's RFFE gave RFICs a defined command set, one wire pair, and a timing budget tight enough for switching bands mid-packet.",
+  "coreTradeoff": "Deterministic, sub-microsecond control timing on two wires, paid for with a fixed command set, modest throughput compared with data buses, and no acknowledgement mechanism — a slave that misses its address simply stays silent.",
+  "aiAngle": "When a phone drops a band or an antenna tuner misbehaves, the trace to read is SCLK/SDATA: RFFE register writes with shadow-register triggers. AI-RF and software-defined radios inherit the same control plane, and RFFE is where the firmware's timing assumptions live.",
+  "solved": "Replaced GPIOs and incompatible vendor control buses with one two-wire, multi-vendor register interface for RF front ends.",
+  "changed": "Made synchronized multi-chip control a protocol feature: shadow registers, broadcast writes and trigger events timed in SCLK cycles.",
+  "aged": "Very well: the 2010 bus still carries 5G front ends, with v3.0 adding trigger precision rather than more speed.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "SCLK and SDATA are single-ended CMOS at 1.2/1.8 V. SDATA changes on falling SCLK edges; the SCLK driver must be transition-time controlled at full speed to keep reflections off an unterminated line." },
+    "framing": { "approach": "Start & stop conditions", "summary": "A command sequence opens with the SSC — SDATA falls while SCLK is held low, a pattern frames cannot produce — then runs one Command Frame (13 bits: 4-bit slave address, 8-bit command, parity) plus 9-bit Address/Data frames (8 bits + parity), and ends with the Bus Park Cycle, a clock where SDATA is freed for turn-around." },
+    "topology": { "approach": "Multidrop", "summary": "One SCLK/SDATA pair serves up to fifteen logical slaves on one or more physical ICs (the point-to-point case is just a bus with one device). RFFE v2.0 added optional multi-master: up to four masters, one Bus Owner Master at a time, so carrier-aggregation transceivers can take turns." },
+    "access": { "approach": "Master–slave", "summary": "The Bus Owner Master drives every sequence; slaves speak only in the read frames addressed to them. Handover between masters is arranged in software rather than fought over on the wire." },
+    "discovery": { "approach": "Fixed addresses", "summary": "Each slave owns a 4-bit address (SA 0b0000 is broadcast to all fifteen); group slave IDs let several chips answer one frame, slaves carry a programmable Unique Slave ID to avoid clashes, and the spec defines a dynamic address-allocation procedure for boards that need it." },
+    "flow": { "approach": "None", "summary": "There is no ACK or wait-state: a sequence that misses its address produces nothing, and bus turn-around happens inside the Bus Park Cycle at the end of every command sequence." },
+    "error": { "approach": "Parity", "summary": "Every frame ends in an odd parity bit — the command frame and each address or data frame carry one — so a corrupted bit is visible per frame. Detection only; there is no retransmission on the bus." },
+    "timing": { "approach": "Time-synchronized", "summary": "All slaves share SCLK, so trigger events fire everywhere on the same edge: writes land in shadow registers and a trigger command copies them to control registers at once. A one-byte Register Write takes 25 SCLK cycles — 0.96 µs at 26 MHz, 0.48 µs at 52 MHz — and timed triggers count SCLK cycles to place events even closer." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The SA and GSID fields decide who receives a frame: one slave, a group, or all fifteen via broadcast — which is how a band change reaches PA, tuner and switch in the same instant." },
+    "software": { "approach": "Memory-mapped registers", "summary": "RFFE is a register bus: short commands reach registers 0-31, extended commands 0-255, extended-long commands 0-65535 with 16-bit addresses; payloads run one to eight bytes, each byte in its own parity-checked frame. The low range is reserved for standard functions so drivers and chips agree." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "One RFIC steering the whole front end",
+    "ends": ["RFIC (master)", "Bus end"],
+    "label": "SCLK · SDATA",
+    "nodes": [
+      { "label": "PA", "sub": "power amplifier mode" },
+      { "label": "LNA", "sub": "gain and bypass" },
+      { "label": "Antenna tuner", "sub": "matching elements" },
+      { "label": "Switch", "sub": "band select" }
+    ]
+  },
+  "tryIt": {
+    "intro": "RFFE never leaves the phone, so a PC sees none of it; the way in is the device list and MIPI's own timing slides.",
+    "steps": [
+      { "os": "windows", "title": "Confirm that RFFE is invisible from a PC", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'RFFE'", "expect": "Nothing — on this desktop the command prints only the empty table headers, because RFFE lives between the RFIC and front-end chips inside radios, behind interfaces the PC never enumerates." },
+      { "os": "any", "title": "Read the timing budget RFFE was built to meet", "do": "Open MIPI's DevCon 2020 snapshot on RFFE v3.0 (mipi.org/hubfs/MIPI-DevCon-2020-Snapshot-on-MIPI-RFFE-v3-from-A-Systems-Architecture-Perspective.pdf) and find the 'Command Sequences And Trigger Firing Latencies' slide.", "expect": "It tabulates a one-byte Register Write at `25` SCLK cycles — `0.96 µs @ 26-MHz` and `0.48 µs @ 52-MHz` — and the evolution slide lists v1.0 (July 2010, 26 MHz) through v3.0 (April 2020) with no faster bus speed than v2.0's 52 MHz." }
+    ]
+  },
+  "prompts": [
+    "Why does RFFE load shadow registers first and fire them with a trigger instead of writing control registers directly?",
+    "Compare RFFE's broadcast address with I²C's general call: what can fifteen radios do together that one-at-a-time addressing cannot?",
+    "A register write takes 25 SCLK cycles: where do those cycles go, and what would a 7-bit address scheme cost instead?"
+  ],
+  "related": ["i2c", "spi", "soundwire", "jesd204"],
+  "references": [
+    { "label": "MIPI RFFE specification overview", "url": "https://www.mipi.org/specifications/rf-front-end" },
+    { "label": "MIPI DevCon 2020: Snapshot on MIPI RFFE v3.0 (PDF)", "url": "https://www.mipi.org/hubfs/MIPI-DevCon-2020-Snapshot-on-MIPI-RFFE-v3-from-A-Systems-Architecture-Perspective.pdf" },
+    { "label": "MIPI webinar: What's new in RFFE v2.0 (PDF)", "url": "https://www.mipi.org/hubfs/Webinars/MIPI-Webinar-RFFEv2.0.pdf" }
+  ]
+}

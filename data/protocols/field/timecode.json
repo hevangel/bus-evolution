@@ -1,0 +1,74 @@
+{
+  "id": "timecode",
+  "name": "Time distribution (IRIG-B, 1PPS, NTP, PTP & White Rabbit)",
+  "short": "Time code",
+  "family": "field",
+  "lineage": "timecode",
+  "core": false,
+  "year": 1960,
+  "status": "current",
+  "statusNote": "IRIG-B still on range instrumentation; NTP on every OS; PTP and White Rabbit wherever microseconds or nanoseconds matter",
+  "type": "Pulse-width time codes, then timestamped packets that measure the wire itself",
+  "width": "1 wire or 1 packet stream",
+  "pins": "IRIG-B and 1PPS arrive on coax or twisted pair into a dedicated input (BNC on instrumentation, SMB on timing cards); NTP and PTP need nothing but the ordinary Ethernet jack; White Rabbit uses 1000BASE-X fibre with SFP transceivers characterised for phase.",
+  "domains": ["field", "lan"],
+  "signaling": "analog",
+  "media": ["copper", "fiber"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0001, "peakOneWay": 1000, "note": "oneWay is the rate of the link that carries the time message, not of the time information: an IRIG-B code is 100 pulses per second — a few hundred bits of payload once a second — NTP packets ride ordinary 10 Mb/s Ethernet, PTP rides 100 Mb/s switched Ethernet, and White Rabbit rides 1000BASE-X fibre. Year = standard published (IRIG Document 104-60, RFC 1059, IEEE 1588-2002) or first operational use (White Rabbit at CERN, about 2011)." },
+  "versions": [
+    { "year": 1960, "label": "IRIG-B · 100 bit/s", "oneWay": 0.0001, "duplex": "half" },
+    { "year": 1988, "label": "NTP over 10 Mb/s Ethernet · 10 Mb/s", "oneWay": 10, "duplex": "half" },
+    { "year": 2002, "label": "PTP over 100 Mb/s Ethernet · 100 Mb/s", "oneWay": 100, "duplex": "full" },
+    { "year": 2011, "label": "White Rabbit over 1 Gb/s fibre · 1 Gb/s", "oneWay": 1000, "duplex": "full" }
+  ],
+  "mentalModel": "Shipping the tick, not the time: a pulse train or a timestamped packet tells you when 'now' happened, and the only cargo on the link is the second boundary itself.",
+  "whyInvented": "Missile ranges in the 1950s needed every camera, radar and recorder correlated to the same fraction of a second. The Inter-Range Instrumentation Group standardised serial time codes (Document 104-60, 1960); when packet networks took over, NTP (RFC 1059, 1988) and then PTP (IEEE 1588-2002) moved the same job onto Ethernet.",
+  "coreTradeoff": "Accuracy you can hold across a room or across kilometres, in exchange for wiring or infrastructure that exists only for time — and, at the sub-nanosecond grade, transceivers characterised one by one.",
+  "aiAngle": "Distributed AI and sensing systems live or die by aligned clocks: NICs timestamp with PTP, 5G and industrial TSN run the 802.1AS profile, and radio telescopes use White Rabbit. Knowing whether your timestamps came from software (milliseconds) or the MAC/PHY (nanoseconds) decides what your data can prove.",
+  "solved": "Gave every site and every node one shared definition of 'now', first over pulse wires, then over packet networks.",
+  "changed": "Measured the wire itself: PTP timestamps at the MAC/PHY and White Rabbit measures each transceiver's asymmetry, so path delay becomes a calibrated constant instead of an error.",
+  "aged": "Very well: 1960's pulse widths and 1988's four-timestamp arithmetic are both still in service, one on ranges, the other on every NTP server.",
+  "problems": {
+    "physical": { "approach": "Modulated analog channel", "summary": "IRIG-B puts 100 pulse-width-coded elements per second on a wire, either as bursts on a 1 kHz carrier (AM) or as a shifted DC level (DCLS): 2 ms wide for 0, 5 ms for 1, 8 ms for position markers. A GPS receiver reduces the idea to one rising edge per second, accurate to about 100 ns. NTP and PTP ride ordinary Ethernet." },
+    "framing": { "approach": "Fixed-length words", "summary": "One IRIG-B frame is exactly one second: 100 elements with position identifiers every tenth element, BCD fields for seconds, minutes, hours and day of year, plus control-function bits — the IEEE 1344 extensions use them to carry the year and a UTC offset. An NTP packet is a fixed 48-byte header." },
+    "topology": { "approach": "Star / tree", "summary": "One time source drives many listeners: a distribution amplifier fans IRIG-B and 1PPS out to a room of instruments; NTP builds a stratum tree with primary servers at the root; PTP forms a master-slave hierarchy below a grandmaster." },
+    "access": { "approach": "None (point-to-point)", "summary": "The source talks and nobody contends: IRIG-B is strictly one-way, and an NTP or PTP server simply answers each client in turn. The only arbitration is the best master clock algorithm deciding who gets to be the source." },
+    "discovery": { "approach": "Network protocols", "summary": "You cable IRIG-B and PPS to named inputs and that is all the discovery there is. NTP servers come from configuration or DNS; PTP finds its peers itself — Announce messages run the best master clock algorithm and build the hierarchy dynamically." },
+    "flow": { "approach": "None", "summary": "A time signal has no queue and no backpressure: the newest sample simply overwrites the old. NTP's poll interval adapts to network conditions, but that is rate tuning, not flow control." },
+    "error": { "approach": "None", "summary": "IRIG-B and 1PPS carry no check bits — you trust the coax and the source. NTP and PTP inherit UDP or Ethernet checksums; accuracy comes from measurement and filtering, not from retransmission." },
+    "timing": { "approach": "Time-synchronized", "summary": "The entire protocol exists to align clocks: NTP computes offset and delay from four timestamps to about a millisecond on a LAN; PTP runs the same arithmetic in MAC/PHY hardware for sub-microsecond results; White Rabbit reaches about a nanosecond over kilometres of fibre." },
+    "tunneling": { "approach": "Time-division", "summary": "The IRIG-B frame assigns fixed element slots to each field — seconds here, day-of-year there, control functions at the end — so one 100-element stream carries time of day, straight binary seconds of day and user bits at once." },
+    "software": { "approach": "Kernel network stack", "summary": "Clock discipline lives in the OS: w32tm or an NTP daemon steers the system clock from packet timestamps; PTP daemons (linuxptp, ptp4l) drive the same kernel using NIC hardware timestamps when the PHY supports them." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "IRIG-B: three pulse widths tell the receiver what each element is",
+    "cells": ["P: 0-2 ms", "P: 2-4", "P: 4-6", "P: 6-8", "P: 8-10", "1: 0-2", "1: 2-4", "1: 4-6", "1: 6-8", "1: 8-10", "0: 0-2", "0: 2-4", "0: 4-6", "0: 6-8", "0: 8-10"],
+    "signals": [
+      { "name": "IRIG-B (DCLS)", "bits": [1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0] }
+    ],
+    "marks": [ { "at": 1, "label": "Position identifier: 8 ms of carrier (8 ms high in DCLS)" }, { "at": 6, "label": "Binary 1: 5 ms wide" }, { "at": 11, "label": "Binary 0: 2 ms wide; each element lasts 10 ms, 100 per second" } ],
+    "notes": ["In modulated form (IRIG-B123) the high level is bursts of a 1 kHz carrier; every second begins with two consecutive position identifiers, which the receiver aligns on."]
+  },
+  "tryIt": {
+    "intro": "Time distribution is one of the few protocols you can fully inspect on any PC: the OS clock discipline, the NIC's place on the PCIe bus, and the original arithmetic are all reachable.",
+    "steps": [
+      { "os": "windows", "title": "Ask Windows where its time comes from", "cmd": "w32tm /query /status", "expect": "Real output on this machine: `Stratum: 5 (secondary reference — syncd by (S)NTP)`, `Precision: -23 (119.209ns per tick)`, `Source: time.windows.com`, `Poll Interval: 14 (16384s)`. The stratum is NTP's hierarchy — this machine is five hops of trust from an atomic clock — and a settled client only asks every 16384 s. (w32tm /query /configuration needs an elevated prompt.)" },
+      { "os": "windows", "title": "Locate the NIC on the PCI bus", "cmd": "Get-NetAdapterHardwareInfo | Format-Table Name, Description, BusNumber, DeviceNumber, FunctionNumber -AutoSize", "expect": "`Ethernet  Intel(R) Ethernet Controller (3) I225-V  6  0  0` and `Wi-Fi  Intel(R) Wi-Fi 6 AX200 160MHz  5  0  0`: each NIC sits at its own PCI bus, device and function — the hardware where PTP timestamping would live." },
+      { "os": "any", "title": "Read the four-timestamp arithmetic in the original RFC", "do": "Download RFC 1059 from rfc-editor.org and find the on-wire offset and delay formulas.", "expect": "The RFC derives offset and delay from four timestamps; in modern notation offset = ((t2-t1)+(t3-t4))/2 and delay = (t4-t1)-(t3-t2), with t1/t4 at the client and t2/t3 at the server — two round trips, one offset estimate." }
+    ]
+  },
+  "prompts": [
+    "Why can NTP reach milliseconds while PTP reaches microseconds on the same Ethernet — what exactly did hardware timestamping remove?",
+    "IRIG-B carries no check bits and no handshake. Why is that acceptable for time and not for a sensor value?",
+    "White Rabbit reaches about a nanosecond over fibre. Which of its three ingredients — PTP, synchronous Ethernet, asymmetry measurement — could you drop first, and what would degrade?"
+  ],
+  "related": ["tsn", "ethernet", "spacewire", "mil1553"],
+  "references": [
+    { "label": "IRIG Time Code Formats — Meinberg", "url": "https://www.meinbergglobal.com/english/info/irig.htm" },
+    { "label": "RFC 1059: Network Time Protocol (Version 1), July 1988", "url": "https://www.rfc-editor.org/rfc/rfc1059.html" },
+    { "label": "Precision Time Protocol — Wikipedia", "url": "https://en.wikipedia.org/wiki/Precision_Time_Protocol" }
+  ]
+}

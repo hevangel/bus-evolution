@@ -1,0 +1,74 @@
+{
+  "id": "futurebus",
+  "name": "Futurebus & Futurebus+ (IEEE 896)",
+  "short": "Futurebus+",
+  "family": "parallel",
+  "lineage": "futurebus",
+  "core": false,
+  "year": 1987,
+  "status": "obsolete",
+  "statusNote": "Tektronix workstations and the DEC 4000/7000 AXP I/O option; nowhere else",
+  "type": "Asynchronous (896.1) then profiled (896.2) parallel backplane with fully distributed arbitration and cache coherence",
+  "width": "32-bit multiplexed address/data (896.1); Futurebus+ 64-bit, with the spec allowing up to 256",
+  "pins": "A 32-bit (896.1) or 64-bit (896.2) multiplexed AD set with control, parity and parallel arbitration lines, driven by BTL (IEEE 1194.1) transceivers signalling about 1 V between +1 and +2 V with controlled edges, plus geographical-address pins wired into each slot. Futurebus+ uses hard-metric 2-mm connectors (IEEE 1301) and supports live insertion.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 352, "peakOneWay": 1280, "note": "Whole-bus throughput. Futurebus (896.1): about 25 MB/s single and 44 MB/s block in Gustavson's survey. The Futurebus+ figure is the shipped peak: the DEC 4000 AXP's six Futurebus+ Profile B slots ran a 160 MB/s peak. The spec's ceiling was far higher — Microprocessor Report (1992) quoted a 4000 MB/s potential burst at the maximum 256-bit width and anticipated near 800 MB/s for 64-bit packet bursts — but nothing near it shipped. Ladder years are when the IEEE standards were published (1987, 1991)." },
+  "versions": [
+    { "year": 1987, "label": "Futurebus (896.1) · 32-bit · block 44 MB/s", "oneWay": 352 },
+    { "year": 1991, "label": "Futurebus+ (896.2) · 64-bit Profile B · 160 MB/s", "oneWay": 1280 }
+  ],
+  "mentalModel": "The bus designed to never be wrong: no clock driver, no central arbiter, no byte order — every module participates in one distributed handshake so any future technology can join, and any processor's cache can snoop every address cycle.",
+  "whyInvented": "By 1979 the IEEE could see that every 32-bit machine would need a local bus, and it did not want another pile of proprietary ones: the committee set out to specify something vendor-neutral that would not be obsolete in five years. It took eight years to publish IEEE 896.1-1987, and in 1989 VITA, the telecom 'Rugged Bus' group and the US Navy's NGCR program adopted it as their baseline, creating Futurebus+.",
+  "coreTradeoff": "Technology independence and cache coherence for every slot, paid for with fully distributed protocols in which every module participates in every handshake — complex silicon, a ten-year standards effort, and none of the cheap, fast compromises VME and PCI accepted.",
+  "aiAngle": "Its coherence work is what you run on today: SCI grew out of the Futurebus+ effort, the MOESI states it standardized reappear in HyperTransport and modern coherent fabrics, and CXL's cache-coherence questions are the ones Futurebus+ answered first.",
+  "solved": "Specified, before the fact, a vendor-neutral 32-bit backplane with distributed arbitration, live insertion and cache coherence.",
+  "changed": "Moved arbitration into every slot: no central arbiter and no clock driver, with each module's BTL transceivers participating in one self-timed handshake.",
+  "aged": "Briefly: its ideas shipped everywhere (SCI, MOESI, BTL), the bus itself shipped almost nowhere.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "Backplane Transceiver Logic: single-ended signals swinging about 1 V between +1 and +2 V with controlled rise and fall times and very low capacitance, so incident-wave switching works on a fully loaded backplane — far better than TTL, without ECL's negative supplies." },
+    "framing": { "approach": "Control-line handshake", "summary": "Every cycle is a broadcast: the master drives address and command and all modules participate in the response; data phases follow in single, block or packet mode, the last built for cache-line bursts." },
+    "topology": { "approach": "Multidrop", "summary": "One backplane segment with up to 21 modules; each slot's geographical-address pins are encoded in the backplane itself, so a module knows where it sits without jumpers." },
+    "access": { "approach": "Wired-AND priority", "summary": "No arbiter: a requester puts its priority on the shared parallel arbitration lines and every slot watches them settle; the highest-priority contender's code wins, and arbitration overlaps the previous transfer so no bus time is lost." },
+    "discovery": { "approach": "Slot ID & ROM", "summary": "Geographical-address pins say which slot a module occupies, and each module answers with CSRs defined by IEEE 1212 plus a configuration ROM naming it — the same ROM scheme IEEE 1394 later adopted." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "Transfers are 'compelled': every addressed module — and for broadcasts, every module — must complete the handshake, so slow slots stretch the cycle instead of losing data; packet mode pipelines the responses." },
+    "error": { "approach": "Parity", "summary": "Cycles carry check bits and a module that detects an error reports it rather than completing the transfer; Profile B, the I/O subset DEC shipped, made error checking and reporting central to its module design." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "No clock and no clock driver: the self-timed distributed handshake sets the pace, which is what makes the bus technology-independent. Futurebus+ profiles pin down timing classes per application instead." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Command and address-modifier codes in each cycle select memory, I/O, message or coherence traffic on the same wires, so a cache miss, an interrupt and a mail message are all just cycles." },
+    "software": { "approach": "Memory-mapped registers", "summary": "IEEE 1212 CSRs live in a fixed region per module; drivers read the configuration ROM to find them, and the cache-coherence protocol runs underneath without touching the instruction set." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "Every slot arbitrates: priority lines settle while the bus is busy",
+    "ends": ["Slot 0", "Slot 20"],
+    "label": "AD[63:0] · parity · control · arbitration lines · BTL, about 1 V swing",
+    "nodes": [
+      { "label": "CPU + cache", "sub": "snoops every address cycle" },
+      { "label": "CPU + cache", "sub": "contender" },
+      { "label": "Memory", "sub": "coherent slave" },
+      { "label": "I/O module", "sub": "FDDI and storage in DEC AXP systems" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No Futurebus machine is within reach, but the two best primary texts about it are free on the web, and your PC carries the fabric that won instead.",
+    "steps": [
+      { "os": "windows", "title": "Meet the fabric that won", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'PCI Express Root'", "expect": "A single row, `PCI Express Root Complex`: the switched, enumerable fabric that took over while Futurebus+ committees were still meeting. Nothing on this PC enumerates a multidrop slot bus." },
+      { "os": "any", "title": "Read Gustavson's bus survey", "do": "Download D. Gustavson's 'High performance data buses — progress and evolution' (https://www.osti.gov/servlets/purl/1448414) and read the Futurebus section.", "expect": "It credits Futurebus's distributed control ('There is no central logic ... or the arbitration timing'), explains BTL signalling and cache-coherence broadcasts, and quotes 25 MB/s single and 44 MB/s block throughput." },
+      { "os": "any", "title": "Read the 1992 Microprocessor Report feature", "do": "Open 'Futurebus+ Coming of Age' (https://www.ardent-tool.com/CPU/docs/MPR/19920527/060705.pdf).", "expect": "A bandwidth chart anticipates 64-bit packet bursts near 800 MB/s, the text quotes a 4000 MB/s potential at 256 bits, and the history names the US Navy NGCR program as one of the three adopters that created Futurebus+." }
+    ]
+  },
+  "prompts": [
+    "How does Futurebus+'s distributed arbitration on parallel priority lines differ from CAN's wired-AND arbitration, and what does each cost in wiring and latency?",
+    "Why did a bus with technically superior features (cache coherence, live insertion, BTL) lose to VME64 and CompactPCI?",
+    "Trace the lineage from Futurebus+ to SCI to modern coherence protocols: which Futurebus+ decisions survived into CXL?"
+  ],
+  "related": ["vme", "multibus", "pci", "eisa"],
+  "references": [
+    { "label": "Futurebus — Wikipedia", "url": "https://en.wikipedia.org/wiki/Futurebus" },
+    { "label": "D. Gustavson, High Performance Data Buses — Progress and Evolution — OSTI", "url": "https://www.osti.gov/servlets/purl/1448414" },
+    { "label": "Futurebus+ Coming of Age, Microprocessor Report (May 1992)", "url": "https://www.ardent-tool.com/CPU/docs/MPR/19920527/060705.pdf" }
+  ]
+}

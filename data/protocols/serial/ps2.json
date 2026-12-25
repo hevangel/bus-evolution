@@ -1,0 +1,76 @@
+{
+  "id": "ps2",
+  "name": "PS/2 keyboard & mouse port",
+  "short": "PS/2",
+  "family": "serial",
+  "core": false,
+  "year": 1987,
+  "status": "niche",
+  "statusNote": "Still wired onto some motherboards and industrial keyboards; USB PS/2 emulation keeps i8042prt.sys alive",
+  "type": "Synchronous serial link on a 6-pin mini-DIN: device-clocked, open-collector, one device per port",
+  "width": "2 signal wires (CLK and DATA) plus 5 V and ground",
+  "pins": "6-pin mini-DIN: DATA and CLK, both open-collector and pulled to 5 V, plus +5 V (max 275 mA) and ground; the 5-pin AT keyboard connector it replaced differs mainly in pin order. The controller side is the 8042 (or its USB legacy emulation) answering at I/O ports 0x60 and 0x64.",
+  "domains": ["peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0167, "peakOneWay": 0.0167, "note": "One device on one wire pair. The device generates the clock at 10.0-16.7 kHz, so one 11-bit frame (start, 8 data bits LSB first, odd parity, stop) takes at best 11/16700 s: 0.0167 Mb/s raw, with sustained keyboard and mouse streams at 7-12 kb/s. Year is when the IBM PS/2 shipped (1987)." },
+  "versions": [
+    { "year": 1987, "label": "IBM PS/2 · 16.7 kHz clock · 0.0167 Mb/s", "oneWay": 0.0167 }
+  ],
+  "mentalModel": "Two open-collector wires and an 11-bit frame: the device generates the clock, the host can only pull lines low, and 'who may drive what, when' is the entire protocol — which is why it is cheap, why it never got faster, and why hot-plugging is a bad idea.",
+  "whyInvented": "IBM's AT keyboard port was a 5-pin DIN with its own controller quirks; the PS/2 line (1987) standardized a smaller 6-pin mini-DIN carrying the same 11-bit protocol for keyboard and mouse, so one 8042 controller chip could serve both.",
+  "coreTradeoff": "The device owns the clock, so keyboards and mice stream events with no polling and no arbitration — at a fixed, tiny rate, over wires that cannot be plugged with power on and cannot even say what they are until software asks.",
+  "aiAngle": "Its legacy is invisible but everywhere: USB keyboards still boot as PS/2 devices (the legacy emulation that lets you press keys in BIOS), and every embedded system with a keyboard still speaks some variant of the 0xFF/0xF2/0xED command set and scan code set 2.",
+  "solved": "Gave keyboard and mouse one cheap, CPU-light, interrupt-driven path through one controller chip.",
+  "changed": "Put keyboard and mouse on the same 11-bit synchronous protocol and the same 8042, with the device — not the host — in charge of the clock.",
+  "aged": "Stubbornly: 40 years on, 8042 emulation is still in every PC's firmware, and motherboards only stopped fitting the connector in the last few years.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Two open-collector lines, CLK and DATA, idling high through pull-ups to 5 V; either side can only pull low, never drive high. The device generates the 10.0-16.7 kHz clock; the port supplies 5 V at up to 275 mA." },
+    "framing": { "approach": "Start & stop bits", "summary": "Every byte rides an 11-bit frame: a 0 start bit, 8 data bits LSB first, odd parity, and a 1 stop bit; in host-to-device frames the device adds a line-control ACK by pulling DATA low after the parity bit. There is no other delimiter, which is why one lost clock bit desyncs the stream." },
+    "topology": { "approach": "Point-to-point", "summary": "One device per port: the 8042 has one keyboard channel and one auxiliary (mouse) channel, and USB controllers emulate both as PS/2 devices so BIOS-era software keeps working." },
+    "access": { "approach": "Master–slave", "summary": "Neither side owns the line outright: the device clocks its own transmissions whenever it has events, but the host can seize the channel — hold CLK low to inhibit, then run request-to-send — and the device must yield, buffering up to 16 keystroke bytes." },
+    "discovery": { "approach": "None (hardwired)", "summary": "The wiring says what is connected: port 0x60 is the keyboard, the auxiliary port is the mouse. Software can still ask — 0xF2 identify makes a keyboard answer 0xAB 0x83 and a mouse answer 0x00 (0x03 with a wheel, 0x04 with five buttons, after the IntelliMouse sample-rate sequence)." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "The device answers every host command byte with 0xFA and, where a parameter is expected, with the value; 0xFE means 'resend'. For its own event stream the device just transmits — the host's only brake is holding CLK low." },
+    "error": { "approach": "Parity", "summary": "Odd parity covers the 8 data bits; a receiver that sees bad parity requests a resend (0xFE) instead of using the byte. Nothing else checks the stream, which is why a flaky cable shows up as dropped or doubled keys." },
+    "timing": { "approach": "Common clock", "summary": "The device toggles CLK at 10.0-16.7 kHz and both ends sample on its edges — a source-synchronous link whose source is whichever side sends. The host cannot go faster; it can only inhibit or request." },
+    "tunneling": { "approach": "None", "summary": "One protocol, one purpose: scan codes out, commands in. The IntelliMouse extensions are the closest thing to tunneling — a magic sequence of typematic-rate commands (0xF3 with 200, 100, 80) that flips the mouse into 4-byte wheel packets." },
+    "software": { "approach": "Port I/O", "summary": "The 8042 answers at I/O ports 0x60 (data) and 0x64 (status/command); drivers push bytes into its buffers and take interrupts. Windows still ships i8042prt.sys, and Linux's atkbd and psmouse drivers speak the same registers." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "One device-to-host frame: the set-2 make code for A (0x1C), device clocks it out",
+    "cells": ["Idle", "START", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "PARITY", "STOP", "Idle"],
+    "signals": [
+      { "name": "CLK", "bits": [1, "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", 1] },
+      { "name": "DATA", "bits": [1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1] }
+    ],
+    "marks": [
+      { "at": 1, "label": "START: DATA falls while CLK idles high" },
+      { "at": 10, "label": "Odd parity: D7-D0 already hold three 1s, so parity stays low" },
+      { "at": 11, "label": "STOP returns DATA to idle; the device may buffer the next byte" }
+    ],
+    "notes": ["0x1C is 00011100 binary, sent LSB first: 0,0,1,1,1,0,0,0. The device generates every CLK pulse at 10.0-16.7 kHz; the host samples on the falling edges."]
+  },
+  "tryIt": {
+    "intro": "The connector is vanishing, but the controller model is still in every PC's firmware, and Windows still carries the driver.",
+    "steps": [
+      { "os": "windows", "title": "See what kind of keyboard is attached", "cmd": "Get-CimInstance Win32_Keyboard | Format-List Name, Description, DeviceID", "expect": "On this machine every row is USB: `Description : USB Input Device`, `DeviceID : USB\\VID_046D&PID_C539&MI_00\\...`. A machine with a real PS/2 keyboard shows a DeviceID beginning `ACPI\\PNP0303` instead — the 8042's keyboard is a fixed legacy device, not something enumerated." },
+      { "os": "windows", "title": "See what kind of mouse is attached", "cmd": "Get-CimInstance Win32_PointingDevice | Format-List Name, HardwareType, DeviceInterface", "expect": "Here: `HardwareType : HID-compliant mouse` with `DeviceInterface : 162` (USB in the SMBIOS interface table). A real PS/2 mouse reports `DeviceInterface : 4` (PS/2) and a HardwareType such as `MICROSOFT PS2 MOUSE`." },
+      { "os": "windows", "title": "Check that the 8042 driver still ships", "cmd": "Test-Path C:\\Windows\\System32\\drivers\\i8042prt.sys", "expect": "`True`: Windows 11 still ships the `i8042 Port Driver`, and PC firmware emulates PS/2 on USB, so the 1987 controller interface has outlived its connector." },
+      { "os": "any", "title": "Read the electrical contract", "do": "Open Wikipedia's PS/2 port article and read the electrical and frame sections.", "expect": "Open-collector CLK and DATA, serial frames of `1 start bit, 8 data bits (LSB first), 1 parity bit (odd), 1 stop bit` at 10.0-16.7 kHz — and the warning that the ports `are not designed to be hot swappable`." }
+    ]
+  },
+  "prompts": [
+    "Why does letting the device own the clock make PS/2 cheap and light, and what does it make impossible compared with USB?",
+    "Walk through the host-to-device request-to-send sequence: why must the host hold CLK low before pulling DATA low?",
+    "How does the IntelliMouse magic sequence extend a protocol that has no capability bits, and what would a modern descriptor-based design do instead?"
+  ],
+  "related": ["lpt", "uart", "usb", "midi"],
+  "references": [
+    { "label": "PS/2 port — Wikipedia", "url": "https://en.wikipedia.org/wiki/PS/2_port" },
+    { "label": "Win32_PointingDevice class — Microsoft Learn", "url": "https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-pointingdevice" },
+    { "label": "Linux psmouse driver source (IntelliMouse probe) — kernel.org", "url": "https://raw.githubusercontent.com/torvalds/linux/master/drivers/input/mouse/psmouse-base.c" }
+  ]
+}

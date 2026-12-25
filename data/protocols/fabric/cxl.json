@@ -1,0 +1,76 @@
+{
+  "id": "cxl",
+  "name": "CXL (Compute Express Link)",
+  "short": "CXL",
+  "family": "fabric",
+  "lineage": "cxl",
+  "core": true,
+  "year": 2019,
+  "status": "current",
+  "statusNote": "Rolling out through server silicon; CXL 3.x fabric features arriving with PCIe 6.0 hardware",
+  "type": "Coherent fabric over the PCIe physical layer",
+  "width": "PCIe lanes (x8/x16 typical); 32 GT/s (Gen5) or 64 GT/s PAM4 (Gen6)",
+  "pins": "Reuses standard PCIe CEM / EDSFF / OCP connectors and differential lane pins; no new connector of its own.",
+  "domains": ["chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 512000, "peakOneWay": 1024000, "note": "x16 over the PCIe physical layer, one direction, at the line rate (32 GT/s NRZ for CXL 1.x-2.x, 64 GT/s PAM4 for CXL 3.x)" },
+  "versions": [
+    { "year": 2019, "label": "CXL 1.0/1.1 · PCIe 5.0 PHY · 32 GT/s", "oneWay": 512000 },
+    { "year": 2020, "label": "CXL 2.0 · PCIe 5.0 · pooling + switches", "oneWay": 512000 },
+    { "year": 2022, "label": "CXL 3.0/3.1 · PCIe 6.0 PHY · 64 GT/s", "oneWay": 1024000 }
+  ],
+  "mentalModel": "Giving PCIe a memory brain: instead of slow DMA copies, CPUs and accelerators read and write each other's memory coherently over the same slots.",
+  "whyInvented": "Data-center workloads hit the memory wall: RAM stranded on some servers while GPUs and other accelerators starve. CXL pools and shares memory coherently.",
+  "coreTradeoff": "Higher latency than local DRAM or HBM, in exchange for capacity expansion, pooling and zero-copy coherence over standard PCIe hardware.",
+  "aiAngle": "CXL is shaped by AI infrastructure: KV-cache tiering into CXL memory, disaggregated memory pools, and CPU-to-accelerator coherence in heterogeneous racks.",
+  "solved": "Gave accelerators, GPUs and memory expanders cache-coherent access to host memory over the PCIe slot they already use.",
+  "changed": "Layered coherence and memory semantics directly on top of PCIe.",
+  "aged": "Still young but moving fast: three protocol releases in four years, each tracking the newest PCIe generation.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "The PCIe SerDes unchanged: 32 Gbaud NRZ with 128b/130b for CXL 1.x-2.x, moving to 32 Gbaud PAM4 with PCIe 6.0 for CXL 3.x — CXL defines no new electricals of its own." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "CXL.io traffic is ordinary PCIe TLP framing; CXL.cache and CXL.mem messages ride as typed flits/packets with the same sync and token discipline, multiplexed per link." },
+    "topology": { "approach": "Switched fabric", "summary": "Point-to-point at first; CXL 2.0 added switches for memory pooling and CXL 3.x allows multi-level fabrics where switches forward memory traffic by host-managed HDM decoders." },
+    "access": { "approach": "Switched fabric", "summary": "An ARB/MUX layer arbitrates between CXL.io, CXL.cache and CXL.mem per unit; PCIe-style credit flow keeps the three traffic classes from overrunning shared buffers." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "Devices boot through CXL.io, which is plain PCIe enumeration; CXL Designated Vendor-Specific Extended Capabilities (DVSEC) then tell software which protocols the device supports and how its memory ranges decode." },
+    "flow": { "approach": "Credits", "summary": "PCIe virtual-channel credits cover CXL.io; the coherence side adds its own back-invalidate and bounded-request credits so a device's caching agent cannot deadlock the host." },
+    "error": { "approach": "CRC + retransmit", "summary": "PCIe LCRC and replay guard the link; CXL flit modes add their own CRC, and RAS features (poison bits, containment, error logging via DVSEC) scope failures to memory regions instead of the whole box." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock recovery from the PCIe data stream, inherited unchanged; CXL adds latency classes in software rather than any isochronous guarantee on the wire." },
+    "tunneling": { "approach": "Virtual channels", "summary": "Three independent protocols — CXL.io (PCIe I/O), CXL.cache (device caches of host memory), CXL.mem (host access to device memory) — share one link as separately ordered virtual channels." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Device registers appear through CXL.io BARs, and CXL.mem regions appear in the system physical map; Linux's cxl subsystem programs decoders and can expose memory as volatile RAM or DAX devices." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "Three protocols over one PCIe link",
+    "stacks": [
+      {
+        "name": "CXL device",
+        "layers": [
+          { "label": "CXL.mem — memory semantics", "sub": "host load/store into device memory" },
+          { "label": "CXL.cache — coherence protocol", "sub": "device caches host memory" },
+          { "label": "CXL.io — PCIe I/O", "sub": "config, BARs, interrupts" },
+          { "label": "PCIe physical layer", "sub": "Gen5 NRZ / Gen6 PAM4" }
+        ]
+      }
+    ]
+  },
+  "tryIt": {
+    "intro": "CXL hardware is still mostly server-class, but the subsystem, its PCIe root and its specification are all inspectable today.",
+    "steps": [
+      { "os": "linux", "title": "Does your kernel see the CXL subsystem?", "cmd": "ls /sys/bus/cxl/devices 2>/dev/null || echo no CXL subsystem", "expect": "An empty listing or a few `memdev`/`decoder` entries on CXL-capable servers; most desktops print `no CXL subsystem`." },
+      { "os": "windows", "title": "Everything still enumerates as PCI", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "The usual `PCI\\VEN_...` instance IDs; a CXL device boots through CXL.io, which is this same PCI enumeration with DVSEC capabilities on top." },
+      { "os": "any", "title": "Read the spec family", "do": "Browse computeexpresslink.org; the specifications page lists CXL 1.1 through 3.1 and which PCIe generation each rides on.", "expect": "Three protocols (io/cache/mem), memory pooling added in 2.0, and fabric/switch features in 3.x." }
+    ]
+  },
+  "prompts": [
+    "Why wasn't standard PCIe enough for memory pooling and cache-coherent accelerators?",
+    "Explain the difference between CXL.io, CXL.cache, and CXL.mem in one concrete AI serving scenario."
+  ],
+  "related": ["pcie5", "pcie6", "qpi", "nvlink", "ucie"],
+  "references": [
+    { "label": "Compute Express Link consortium", "url": "https://computeexpresslink.org/" },
+    { "label": "Compute Express Link — Wikipedia", "url": "https://en.wikipedia.org/wiki/Compute_Express_Link" }
+  ]
+}

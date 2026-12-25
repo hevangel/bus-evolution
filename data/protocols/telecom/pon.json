@@ -1,0 +1,91 @@
+{
+  "id": "pon",
+  "name": "Passive Optical Network (BPON to 50G-PON)",
+  "short": "PON",
+  "family": "telecom",
+  "lineage": "pon",
+  "core": false,
+  "year": 1998,
+  "status": "current",
+  "statusNote": "GPON and XGS-PON carry most fibre-to-the-home builds; 50G-PON is standardized but young",
+  "type": "Optical tree through passive splitters; downstream broadcast, upstream TDMA bursts",
+  "width": "One wavelength pair shared by every ONT on the port (1.244-50 Gb/s downstream); GEM frames in 125 microsecond cycles",
+  "pins": "SC/APC single-mode fiber at the ONT — one fiber, two wavelengths. Between OLT and ONT there is only glass: fusion-spliced 1:32 or 1:64 splitters, no powered equipment. Each OLT port serves one such tree of 32-64 ONTs.",
+  "domains": ["wan"],
+  "signaling": "optical",
+  "media": ["fiber"],
+  "topology": "star",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 622.08, "peakOneWay": 50000, "note": "Downstream rate of one OLT port — one wavelength pair shared by every ONT on the tree; NG-PON2 aggregates four such wavelength pairs. Years are ITU approval years (G.983.1-1998, G.984-2003, G.987-2010, G.989-2015, G.9804-2021). IEEE's parallel EPON family (1 Gb/s in 2004, 10 Gb/s in 2009) sits between these steps in the prose." },
+  "versions": [
+    { "year": 1998, "label": "BPON · G.983.1 · 622 Mb/s down", "oneWay": 622.08, "asymmetric": true },
+    { "year": 2003, "label": "GPON · G.984 · 2.5 Gb/s down", "oneWay": 2488.32, "asymmetric": true },
+    { "year": 2010, "label": "XG-PON · G.987 · 10 Gb/s down", "oneWay": 9953.28, "asymmetric": true },
+    { "year": 2015, "label": "NG-PON2 · G.989 · 4 x 10 Gb/s, about 39.8 Gb/s per port", "oneWay": 39813.12 },
+    { "year": 2021, "label": "50G-PON · G.9804 · 50 Gb/s down", "oneWay": 50000, "asymmetric": true }
+  ],
+  "mentalModel": "A tree of glass with no electronics in the middle: the OLT talks downstream to everyone at once, and each ONT transmits upstream only inside the window the OLT granted it in a shared 125 microsecond cycle.",
+  "whyInvented": "A point-to-point fiber per customer needs a transceiver and a fiber pair per subscriber at the exchange. One OLT port feeding a passive splitter tree shares the optics across 32-64 homes, and the light itself does the multiplexing, because a splitter is only fused glass.",
+  "coreTradeoff": "One set of optics serves dozens of homes, paid for in sharing: every ONT physically hears every downstream frame (hence AES encryption), and the upstream is entirely a scheduling problem, solved with ranging, grants and bandwidth reports.",
+  "aiAngle": "NG-PON2's trick — move a subscriber between 10G wavelengths instead of re-cabling — is the tunable-optics idea behind the optical circuit switches proposed for AI cluster topologies, and 50G-PON shows how far a single shared wavelength is now pushed.",
+  "solved": "Gave carriers a fibre-to-the-home architecture whose exchange-side cost per subscriber falls with the split ratio, not with the subscriber count.",
+  "changed": "Put a passive splitter where an active switch would go, and made timing the medium: ranging equalizes every ONT's delay so 32 transmitters can share one upstream wavelength, slot by slot.",
+  "aged": "Very well: GPON from 2003 still carries most FTTH, XGS-PON drops in over the same fiber with a wavelength change, and 50G-PON upgrades again without touching the tree.",
+  "problems": {
+    "physical": { "approach": "Optical", "summary": "GPON: downstream 1490 nm at 2.488 Gbaud, upstream 1310 nm; XG(S)-PON moves to 1577/1270 nm; NG-PON2 tunes four wavelength pairs across 1524-1544 nm and 1528-1548 nm. Splitter loss of roughly 17-20 dB at 1:32-1:64 sets a nominal 20 km reach." },
+    "framing": { "approach": "Fixed-length words", "summary": "GPON frames repeat every 125 microseconds and carry GEM frames: a 5-byte header (12-bit payload length, 12-bit port ID, 3-bit payload type, 13-bit HEC) precedes up to 4095 bytes of fragmentable payload. BPON filled the same slots with raw 53-byte ATM cells." },
+    "topology": { "approach": "Star / tree", "summary": "OLT port to a 1:32 or 1:64 splitter to the ONTs. The splitter is directionless, so downstream is physically broadcast and upstream has no collisions only because timing forbids them. Split ratios to 1:128 and beyond fit the same loss budget as optics improve." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "The OLT's downstream grant map assigns upstream timeslots per T-CONT; ONTs report queue fill in the DBRu field attached to each burst, and the OLT recalculates every frame or two. EPON does the same job with MPCP GATE and REPORT control frames." },
+    "discovery": { "approach": "Network protocols", "summary": "The OLT periodically opens a serial-number window; new ONTs answer with their serial number, receive an ONU-ID via PLOAM messages, then run ranging so the OLT learns each round-trip delay and equalizes it with a per-ONT register. EPON's discovery GATE/REGISTER does the equivalent by timestamp." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "There is nothing to pace upstream: the OLT grants exactly what the T-CONT types promise (fixed, assured, non-assured, best-effort), and DBRu reports keep the grants matched to demand. Downstream overflow is the OLT's own scheduling problem, not a link protocol one." },
+    "error": { "approach": "FEC + CRC", "summary": "The GEM header's 13-bit HEC doubles as the sync mechanism — the receiver slides until it validates — and payload protection is RS(255,239) FEC on GPON (stronger on XG-PON and above). Downstream is AES-128 encrypted, because every ONT hears every frame." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "Everything keys off the 125 microsecond frame: ONTs recover the OLT's clock from downstream and place bursts in granted slots behind a calibrated preamble. Assured-bandwidth T-CONT classes give voice and video a bounded-delay reservation." },
+    "tunneling": { "approach": "Tunneling", "summary": "GEM port IDs carve the shared tree into per-service carriers: Ethernet, T1/E1 circuit emulation, multicast video. The 12-bit port ID tags every fragment, so reassembly works even though a client frame may be split across several 125 microsecond cycles." },
+    "software": { "approach": "Kernel network stack", "summary": "The subscriber gets ordinary Ethernet; the ONT itself is remote-managed — the OLT runs OMCI (ITU-T G.988) over a dedicated GEM port to configure every service, VLAN and queue inside the ONT, with no local configuration interface required." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The GEM frame, and the 125 microsecond cycle it rides in",
+    "rows": [
+      {
+        "name": "GEM frame header (GPON, G.984.3) · 5 bytes",
+        "fields": [
+          { "label": "PLI payload length", "size": "12 bits", "w": 12, "role": "control" },
+          { "label": "Port ID", "size": "12 bits", "w": 12, "role": "addr" },
+          { "label": "PTI payload type", "size": "3 bits", "w": 3, "role": "control" },
+          { "label": "HEC", "size": "13 bits", "w": 13, "role": "error" },
+          { "label": "Payload, fragmentable", "size": "0-4095 B", "w": 8, "role": "data" }
+        ]
+      },
+      {
+        "name": "Downstream GTC frame · 125 microseconds, broadcast to every ONT",
+        "fields": [
+          { "label": "PCBd: upstream bandwidth map, grants, PLOAM", "size": "control block", "w": 2, "role": "control" },
+          { "label": "GEM payload area, filtered per Port ID", "size": "rest of cycle", "w": 8, "role": "data" }
+        ]
+      }
+    ],
+    "notes": [
+      "Every ONT decrypts and filters on Port ID; upstream bursts slot into the times the PCBd map grants. BPON (1998) filled the same cycles with 53-byte ATM cells."
+    ]
+  },
+  "tryIt": {
+    "intro": "The passive tree hides itself well: to your PC an ONT is just an Ethernet port. What you can see is the handoff and, on most ONTs, the optics' own telemetry.",
+    "steps": [
+      { "os": "windows", "title": "See the ONT handoff as Windows does", "cmd": "Get-NetAdapter | Select-Object Name, InterfaceDescription, LinkSpeed, Status", "expect": "The ONT appears as plain Ethernet — on this machine `Ethernet  Intel(R) Ethernet Controller (3) I225-V  2.5 Gbps  Up`. Windows has no PON device class: the ONT terminates the fiber and bridges Ethernet." },
+      { "os": "any", "title": "Read the optics from the ONT's status page", "do": "On a GPON or XGS-PON installation, open the ONT's or the router's status page (often 192.168.1.1 or 192.168.0.1) and find the GPON/Optical section.", "expect": "Received optical power around -18 to -25 dBm, transmit about +2 dBm, plus the ONT's serial number, ONU-ID and the OLT's distance estimate — the ranging result itself, in metres." },
+      { "os": "any", "title": "Read the frame from the source", "do": "Download ITU-T G.984.3 from itu.int (recommendations are free) and find the GTC frame and GEM header figures.", "expect": "The 125 microsecond downstream cycle with its PCBd control block, and the 5-byte GEM header — PLI, Port ID, PTI, HEC — that every ONT parses on every frame it hears." }
+    ]
+  },
+  "prompts": [
+    "Why must every ONU be ranging-calibrated before it transmits, and what would an uncalibrated burst do to its neighbours?",
+    "Compare GPON's grant-map TDMA with EPON's MPCP GATE/REPORT — the same mechanism, but what differs in spirit?",
+    "NG-PON2 moves subscribers between wavelengths instead of timeslots — what do tunable optics buy, and what do they cost?"
+  ],
+  "related": ["ethernet", "cable", "dsl", "atm"],
+  "references": [
+    { "label": "Passive optical network — Wikipedia", "url": "https://en.wikipedia.org/wiki/Passive_optical_network" },
+    { "label": "NG-PON2 — Wikipedia", "url": "https://en.wikipedia.org/wiki/NG-PON2" },
+    { "label": "G-PON encapsulation method — Wikipedia", "url": "https://en.wikipedia.org/wiki/G-PON_encapsulation_method" }
+  ]
+}

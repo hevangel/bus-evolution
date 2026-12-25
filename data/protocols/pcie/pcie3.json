@@ -1,0 +1,92 @@
+{
+  "id": "pcie3",
+  "name": "PCIe 3.0",
+  "short": "PCIe 3.0",
+  "family": "pcie",
+  "lineage": "pc-slot",
+  "core": true,
+  "year": 2010,
+  "status": "current",
+  "statusNote": "Still the most common link speed on desktops and in mid-range servers",
+  "type": "Point-to-point serial fabric (NRZ, 128b/130b)",
+  "width": "8.0 GT/s per lane; x1 to x16",
+  "pins": "Same physical connector and pinout as earlier generations; tighter PCB trace-loss budgets on the board.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 128000, "peakOneWay": 128000, "note": "x16 slot, one direction, at the 8 GT/s line rate; about 126 Gb/s of that is payload after 128b/130b" },
+  "versions": [
+    { "year": 2010, "label": "PCIe 3.0 · 8 GT/s · x16 line rate", "oneWay": 128000 }
+  ],
+  "mentalModel": "The efficiency leap: stop wasting 1 in 5 bits on 8b/10b, and add adaptive equalizers so copper traces can carry 8 GT/s.",
+  "whyInvented": "Reaching 10 GT/s with 8b/10b was too expensive electrically. Switching to 128b/130b doubled usable throughput at just 8 GT/s.",
+  "coreTradeoff": "Much more elaborate SerDes training and equalization, plus tighter PCB design rules, in exchange for about 98.5% line efficiency.",
+  "aiAngle": "PCIe 3.0 x4 (NVMe) and x16 (GPUs) carried the first deep-learning boom; its Atomic Operations seeded lock-free accelerator coordination.",
+  "solved": "Removed the 20% 8b/10b tax so effective bandwidth nearly doubled without jumping straight to 10 GT/s.",
+  "changed": "Added 128b/130b coding with scrambling, dynamic link equalization and Atomic Operations.",
+  "aged": "Very well: it dominated PCs, NVMe storage and servers from 2010 into the 2020s and still serves most desktop links.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "8 Gbaud NRZ with 128b/130b coding and scrambling for DC balance; multi-phase dynamic equalization trains each lane's TX/RX filters during link bring-up to open the eye at speed." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "In 128b/130b mode, TLPs are delimited by in-band tokens (STP/END) and SKP ordered sets keep the two ends' clocks aligned, as before, but without constant transition-guaranteeing coding." },
+    "topology": { "approach": "Switched fabric", "summary": "Root complex and switches as in 1.x/2.0; equalization makes each link's training state per-lane and per-rate, stored and retrained on every speed change." },
+    "access": { "approach": "Switched fabric", "summary": "Credit-based port-to-port flow control unchanged; 3.0 extends tag space so switches and endpoints can track more outstanding requests." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "Standard BDF enumeration plus Equalization Control registers: firmware and software can inspect and re-run the per-lane equalization phase." },
+    "flow": { "approach": "Credits", "summary": "The same per-virtual-channel credit DLLPs; larger tags let deeper request queues hide latency to NVMe devices." },
+    "error": { "approach": "CRC + retransmit", "summary": "LCRC with ACK/NAK replay unchanged; scrambling plus equalization is what keeps the bit-error rate low enough that replay stays rare." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock recovery from data transitions as always; 128b/130b adds explicit sync headers (2 bits per 130-bit block) so the receiver can find block boundaries without 8b/10b's transitions." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Same TLP types as before, plus Atomic Operations as new transaction types that a switch can route to the right endpoint." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Same BAR/MSI model; NVMe on x4 gen3 links made the descriptor-ring driver style the mainstream storage model." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "A memory-write TLP with its link-layer guard",
+    "rows": [
+      {
+        "name": "TLP header (3-4 DW)",
+        "fields": [
+          { "label": "Fmt | Type", "size": "4 bit", "w": 2, "role": "control" },
+          { "label": "TC / Attr / TD / EP", "size": "12 bit", "w": 2, "role": "control" },
+          { "label": "Requester ID", "size": "16 bit", "w": 2, "role": "id" },
+          { "label": "Length", "size": "10 bit", "w": 1, "role": "control" },
+          { "label": "Address", "size": "32/64 bit", "w": 5, "role": "addr" }
+        ]
+      },
+      {
+        "name": "Payload",
+        "fields": [
+          { "label": "Data (0-4096 B)", "size": "4096 B max", "w": 7, "role": "data" },
+          { "label": "ECRC (optional)", "size": "32 bit", "w": 1, "role": "error" }
+        ]
+      },
+      {
+        "name": "Data Link framing",
+        "fields": [
+          { "label": "STP", "size": "4 bit", "w": 1, "role": "control" },
+          { "label": "Seq number", "size": "12 bit", "w": 2, "role": "id" },
+          { "label": "LCRC", "size": "32 bit", "w": 2, "role": "error" },
+          { "label": "END", "size": "4 bit", "w": 1, "role": "control" }
+        ]
+      }
+    ],
+    "notes": ["The link layer's sequence number and LCRC guard one hop; a NAK replays the stored copy."]
+  },
+  "tryIt": {
+    "intro": "Most machines you will touch today negotiate gen3 links, so this generation is directly inspectable.",
+    "steps": [
+      { "os": "linux", "title": "See a gen3 link negotiate", "cmd": "lspci -vv -s 00:01.0", "expect": "`LnkSta: Speed 8GT/s, Width x16` on a PCIe 3.0 GPU; `LnkCap` shows the port's maximum and `LnkCtl` the ASPM policy." },
+      { "os": "windows", "title": "Walk the fabric by BDF", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*' | ForEach-Object { [pscustomobject]@{ Name = $_.FriendlyName; Id = $_.InstanceId; Where = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_LocationInfo).Data } }", "expect": "Locations like `PCI bus 1, device 0, function 0` — enumeration unchanged since 1992." },
+      { "os": "linux", "title": "Read config space yourself", "cmd": "setpci -s 00:01.0 COMMAND", "expect": "A 16-bit hex value such as `0407`; bit 2 is bus-master enable — the same PCI command register since 1992." }
+    ]
+  },
+  "prompts": [
+    "How did 128b/130b encoding nearly double PCIe throughput while only raising the line rate from 5 to 8 GT/s?",
+    "What problem does PCIe dynamic link equalization solve at high frequencies?"
+  ],
+  "related": ["pcie2", "pcie4", "pci", "nvme"],
+  "references": [
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" },
+    { "label": "PCI Express — Wikipedia", "url": "https://en.wikipedia.org/wiki/PCI_Express" }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "id": "isa8",
+  "name": "ISA 8-bit (PC/XT Bus)",
+  "short": "ISA 8-bit",
+  "family": "parallel",
+  "lineage": "pc-slot",
+  "core": false,
+  "year": 1981,
+  "status": "obsolete",
+  "statusNote": "Extinct on desktops; the 62-pin slot survives in some industrial backplanes",
+  "type": "Synchronous shared parallel bus",
+  "width": "8-bit @ 4.77 MHz",
+  "pins": "62-pin edge connector: D7-D0, A19-A0 (1 MB), IRQ2-7, DRQ/DACK 1-3 for DMA, IOR#/IOW#/MEMR#/MEMW# strobes, IOCHRDY, IOCHCK#, AEN, ±5 V and ±12 V power.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 38, "peakOneWay": 38, "note": "Whole shared bus, one transfer at a time; line rate = 4.77 MHz x 8 bits" },
+  "versions": [
+    { "year": 1981, "label": "PC/XT · 8-bit @ 4.77 MHz", "oneWay": 38 }
+  ],
+  "mentalModel": "The original 8088 CPU's external bus turned into a 62-pin expansion slot — simple, cheap, and wide open to cloning.",
+  "whyInvented": "IBM wanted fast time-to-market for the 5150 PC, so it published the bus and let outside vendors build the video, serial, floppy and RAM cards.",
+  "coreTradeoff": "Extreme simplicity and openness, in exchange for a 1 MB address limit, scarce IRQs and painful manual configuration.",
+  "aiAngle": "Distribution beats elegance: publishing a dead-simple open interface is what turned the IBM PC into the universal computing platform.",
+  "solved": "Provided a cheap, open expansion slot for the original IBM PC (5150) and PC/XT.",
+  "changed": "Ignited the global IBM PC clone and third-party add-in-card ecosystem.",
+  "aged": "Stubbornly: it lasted over a decade on motherboards, and every 16-bit ISA slot accepted 8-bit cards.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "62 single-ended TTL lines copied from the 8088's own pins: 8 data, 20 address, read/write strobes and power, sampled on the CPU-derived 4.77 MHz clock." },
+    "framing": { "approach": "Control-line handshake", "summary": "A cycle is one strobe: IOR#/IOW# for port access or MEMR#/MEMW# for memory, with address and data valid around the falling edge. There are no frames or packets." },
+    "topology": { "approach": "Multidrop", "summary": "Up to five or six cards tap one set of wires on the motherboard; electrical loading, not logic, sets the slot count." },
+    "access": { "approach": "Master–slave", "summary": "The CPU owns the bus. An Intel 8237 DMA controller takes it for DRQ1-3 and answers with DACK; cards cannot master the bus themselves." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "Every card is configured by hand: DIP switches pick its IRQ, DMA channel and I/O address. Setup programs exist only to remind you what you set." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "A card can hold IOCHRDY inactive to stretch the cycle with wait states until its slow memory or port responds." },
+    "error": { "approach": "None", "summary": "No parity or checksum. The single IOCHCK# line raises a non-maskable interrupt for gross memory-card failures; ordinary bus data is unchecked." },
+    "timing": { "approach": "Common clock", "summary": "Everything samples on the 4.77 MHz clock derived from the 8088 (14.318 MHz / 3); a transfer takes about four clocks and stretches only via IOCHRDY." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The AEN line distinguishes DMA cycles from CPU cycles, and the four strobes separate memory from I/O — enough tags for one protocol with no packets." },
+    "software": { "approach": "Port I/O", "summary": "Drivers use the 8088's IN/OUT instructions against a 64 KB I/O space plus interrupt handlers for IRQ2-7; the DOS INT vectors are the driver model." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "The 8088's pins, extended to five slots",
+    "ends": ["8088 CPU + 8237 DMA", "Bus end"],
+    "label": "62-pin slots · D[7:0] · A[19:0] · IRQ2-7 · DRQ1-3 · IOR#/IOW#/MEMR#/MEMW#",
+    "nodes": [
+      { "label": "Slot 1", "sub": "MDA video" },
+      { "label": "Slot 2", "sub": "serial card" },
+      { "label": "Slot 3", "sub": "floppy controller" },
+      { "label": "Slot 4", "sub": "empty" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No 1981 hardware is needed: the resource maps ISA invented are still visible in every operating system, because x86 keeps them for legacy devices.",
+    "steps": [
+      { "os": "windows", "title": "Open the resource map ISA lived in", "do": "Press Win+R, run msinfo32, and expand Hardware Resources → IRQs and Hardware Resources → I/O Ports.", "expect": "Tables of IRQ numbers and port ranges; entries like `0x3F8` for a serial port are the exact addresses ISA cards were jumpered to." },
+      { "os": "linux", "title": "The same map on Linux", "cmd": "sudo cat /proc/ioports", "expect": "Ranges such as `0070-0077 : rtc0` and `03f8-03ff : serial` — the ISA I/O map is still reserved, port by port." }
+    ]
+  },
+  "prompts": [
+    "Why did the 8-bit PC/XT bus only expose 20 address lines?",
+    "How did the 8237 DMA controller share the bus with the 8088 CPU?"
+  ],
+  "related": ["isa16", "s100", "vlb", "pcie1", "lpc", "lpt"],
+  "references": [
+    { "label": "Industry Standard Architecture — Wikipedia", "url": "https://en.wikipedia.org/wiki/Industry_Standard_Architecture" },
+    { "label": "IBM Personal Computer XT — Wikipedia", "url": "https://en.wikipedia.org/wiki/IBM_Personal_Computer_XT" }
+  ]
+}

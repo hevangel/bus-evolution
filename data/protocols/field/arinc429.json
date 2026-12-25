@@ -1,0 +1,79 @@
+{
+  "id": "arinc429",
+  "name": "ARINC 429 (Mark 33 DITS)",
+  "short": "ARINC 429",
+  "family": "field",
+  "lineage": "arinc429",
+  "core": false,
+  "year": 1977,
+  "status": "niche",
+  "statusNote": "Still carrying sensor and navigation data in essentially every airliner; new backbones use ARINC 664 (AFDX)",
+  "type": "Serial, one-transmitter broadcast of 32-bit words in tri-level return-to-zero code",
+  "width": "32-bit words (8-bit label, 2-bit SDI, 19 data bits, 2-bit SSM, parity)",
+  "pins": "No connector is standardized by the specification. Each transmitter owns one shielded 78 Ω twisted pair (Data A / Data B) feeding up to 20 receivers; an aircraft simply runs more pairs as connectivity grows.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0145, "peakOneWay": 0.1, "note": "Per twisted pair, strictly one direction. Low speed is 12-14.5 kb/s, high speed 100 kb/s; each pair carries one transmitter's words." },
+  "versions": [
+    { "year": 1977, "label": "ARINC 429 · Mark 33 DITS · low speed 12-14.5 kb/s", "oneWay": 0.0145 },
+    { "year": 1977, "label": "High-speed mode · 100 kb/s", "oneWay": 0.1 }
+  ],
+  "mentalModel": "Broadcast radio for avionics: each transmitter owns its own twisted pair and shouts 32-bit words into the void; up to 20 receivers listen, nobody answers, and the label on each word tells everyone what it means.",
+  "whyInvented": "By the mid-1970s civil airliners had the same wire sprawl as fighters, but airlines needed interchangeability across vendors. The airlines' AEEC committee published ARINC 429, the Mark 33 Digital Information Transfer System, in 1977 to standardize how line-replaceable units exchange digital data.",
+  "coreTradeoff": "Absolute simplicity and isolation - one talker per wire, no arbitration, no collision ever possible - paid for with one twisted pair per data stream, modest rates, and copper that multiplies with every box added.",
+  "aiAngle": "Flight simulators, avionics test benches and flight-test instrumentation still ship ARINC 429 cards, and their configuration files are label tables and BNR scaling parameters - knowing the word format is what lets you wire airborne sensor data into a modern logging or ML pipeline.",
+  "solved": "Standardized digital data exchange between civil avionics boxes so one vendor's LRU could replace another's.",
+  "changed": "Made every bus strictly one-way with content-addressed 32-bit words: the 8-bit label, not a device address, decides who listens.",
+  "aged": "Durably: ARINC 629 (little adopted beyond the Boeing 777) and ARINC 664/AFDX (A380, 787) displaced it from new backbones, yet 429 still carries parameters throughout the fleet.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Bipolar return-to-zero rather than NRZ: each bit cell begins at +10 V differential for a 1 or -10 V for a 0 and returns to null mid-cell (the receivers see +5/-5 V on each wire). The waveform is self-clocking and tri-level - the null state is part of the code." },
+    "framing": { "approach": "Fixed-length words", "summary": "Every transmission is exactly 32 bits, sent LSB first, separated by a null gap of at least 4 bit times. The receiver just counts bits - there is no start or stop pattern - and label, SDI, SSM and parity sit at fixed positions." },
+    "topology": { "approach": "Multidrop", "summary": "One source, up to 20 sinks, strictly one direction: no handshake, no address, no collision, because only one transmitter exists per pair. More connectivity means more pairs, not a shared bus." },
+    "access": { "approach": "None (point-to-point)", "summary": "Only the transmitter owns the pair, so contention cannot exist; it sends each word once, keeps the null gap, and moves on. Sinks filter by label." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Labels and their formats (BNR or BCD), scale factors and units are assigned in ARINC 429 label tables per equipment type; the aircraft wiring diagram says which LRU drives which pair. Nothing is ever enumerated." },
+    "flow": { "approach": "None", "summary": "The transmitter repeats each parameter periodically, whether or not anyone changed it; receivers latch every complete word. The SSM field carries validity and no-computed-data flags instead of any credit mechanism." },
+    "error": { "approach": "Parity", "summary": "Odd parity over the 32 bits plus the rigid word format is all the detection there is: a word that fails parity or timing is discarded and the next periodic copy arrives. No CRC, no retransmit - critical parameters repeat at high rate instead." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "Each parameter refreshes at a defined rate on its own pair - high-speed 100 kb/s for navigation data, low speed for slower discrete values - so consumers always read a stream of latest values, not transactional responses." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The 8-bit label plus the 2-bit SDI tag each word's meaning and its target instance (which of several identical sensors), and the SSM carries sign and status. Higher-level conventions (for example flight-data recording label sets) layer meaning onto the same words." },
+    "software": { "approach": "Application library", "summary": "Avionics interface cards are driven through vendor libraries that expose transmit label lists and receive filters; bus analyzers decode words using the ARINC 429 label database they ship with." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The ARINC 429 word: 32 bits, always in this order",
+    "rows": [
+      {
+        "name": "Transmission order: label first, LSB of the label on the wire first",
+        "fields": [
+          { "label": "Label", "size": "8 bits (octal)", "w": 8, "role": "id" },
+          { "label": "SDI", "size": "2 bits", "w": 2, "role": "addr" },
+          { "label": "Data", "size": "19 bits (BNR or BCD)", "w": 19, "role": "data" },
+          { "label": "SSM", "size": "2 bits", "w": 2, "role": "control" },
+          { "label": "Parity", "size": "1 bit (odd)", "w": 1, "role": "error" }
+        ]
+      }
+    ],
+    "notes": ["Labels are written in octal (for example 205 for heading). In BNR words bit 29 is the sign; the SSM signals valid, no-computed-data, failure warning or functional test."]
+  },
+  "tryIt": {
+    "intro": "Avionics hardware is scarce, but the word format is fully documented in free vendor tutorials that read like the standard.",
+    "steps": [
+      { "os": "any", "title": "Read the word format from the AIM Online tutorial", "do": "Open AIM Online's ARINC 429 tutorial (aim-online.com) and work through the word structure and data format sections.", "expect": "The 32-bit word drawing with label, SDI, data, SSM and parity, plus the BNR and BCD layout examples and the tri-level return-to-zero waveform." },
+      { "os": "any", "title": "Encode a word by hand", "do": "Pick a label table entry (any vendor tutorial lists one, e.g. heading) and write out the 32 bits for a given value: label in octal, SDI 0, the BNR two's-complement value at the table's scale and offset, SSM for normal operation, odd parity.", "expect": "A bit string where the label starts the transmission and the parity bit makes the total number of ones odd - the same exercise every avionics test engineer does first." },
+      { "os": "windows", "title": "Check for avionics interfaces", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'ARINC|429|Avionics|Astronica|Ballard'", "expect": "Almost certainly nothing - 429 interfaces live on PCIe, PMC or USB cards in labs and flight test benches, not ordinary PCs." }
+    ]
+  },
+  "prompts": [
+    "Why did civil avionics accept one transmitter per wire when MIL-STD-1553 already offered a shared redundant bus?",
+    "How do ARINC 429's BNR scaling tables compare with CANopen PDO scaling or J1939 SPNs?",
+    "What exactly does ARINC 664/AFDX add that lets Ethernet replace 429 backbones?"
+  ],
+  "related": ["mil1553", "ethernet", "can", "spacewire"],
+  "references": [
+    { "label": "ARINC 429 - Wikipedia", "url": "https://en.wikipedia.org/wiki/ARINC_429" },
+    { "label": "AIM Online: ARINC 429 tutorial", "url": "https://www.aim-online.com/products-overview/tutorials/arinc-429-tutorial" },
+    { "label": "UEI: ARINC 429 tutorial and reference", "url": "https://www.ueidaq.com/resources/tutorials/arinc-429-tutorial-and-reference" }
+  ]
+}

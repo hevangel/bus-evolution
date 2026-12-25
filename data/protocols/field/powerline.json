@@ -1,0 +1,74 @@
+{
+  "id": "powerline",
+  "name": "Power-line communication (X10, HomePlug, G.hn)",
+  "short": "Power line",
+  "family": "field",
+  "lineage": "powerline",
+  "core": false,
+  "year": 1975,
+  "status": "legacy",
+  "statusNote": "X10 modules still on shelves; HomePlug gear common secondhand; the Alliance released its specs in 2016 as Wi-Fi took the home",
+  "type": "Data modulated onto building mains wiring, from 120 kHz bursts to OFDM",
+  "width": "2 wires (the existing mains circuit)",
+  "pins": "No new wires at all: X10 modules plug into wall sockets and set their address on two thumbwheels (house code A-P, unit code 1-16). HomePlug adapters plug into the mains and present an RJ45 Ethernet jack; adapters pair with a button or a network password.",
+  "domains": ["lan"],
+  "signaling": "analog",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0001, "peakOneWay": 1000, "note": "One powerline link, one direction. X10 sends one 1 ms burst of 120 kHz (or silence) at every mains zero crossing, so 50 Hz mains gives 100 binary slots per second — 120 on 60 Hz; because every data bit is followed by its complement slot, actual code bits move at half that, and a 22-slot block sent twice means one command takes about half a second. The HomePlug figures are PHY rates of the top widely sold standard of the year; HomePlug AV2 (January 2012) is a gigabit-class PHY, and vendor MIMO parts are claimed at up to 2 Gb/s. Year = specification release or first products shipped." },
+  "versions": [
+    { "year": 1975, "label": "X10 · 100 bit/s", "oneWay": 0.0001 },
+    { "year": 2001, "label": "HomePlug 1.0 · 14 Mb/s", "oneWay": 14 },
+    { "year": 2005, "label": "HomePlug AV · 200 Mb/s", "oneWay": 200 },
+    { "year": 2012, "label": "HomePlug AV2 · 1 Gb/s", "oneWay": 1000 }
+  ],
+  "mentalModel": "The mains wiring as a shared radio channel: X10 whistles a 120 kHz burst at each zero crossing, HomePlug spreads hundreds of OFDM tones from 2 to 30 MHz, and every outlet on the same transformer secondary hears both.",
+  "whyInvented": "Homes were wired for power, not data, and running new cable meant tearing walls. Pico Electronics' X10 (1975) let lamp and switch modules hear commands on the existing mains; twenty-five years later HomePlug tried to make the same wires carry Ethernet at broadband speed.",
+  "coreTradeoff": "No new wires and every outlet is a port, in exchange for a hostile channel: impedance that swings with what is plugged in, motor and switching noise, and the street transformer that blocks the signal at the property boundary.",
+  "aiAngle": "Powerline survives where Wi-Fi cannot reach and Ethernet cannot be pulled: EV charging speaks HomePlug Green PHY inside the CCS plug (and was disrupted by the Brokenwire attacks), solar inverters and smart meters report over PLC, and ISPs still ship G.hn kits. The PHY design lessons apply to any channel you do not own.",
+  "solved": "Replaced pulling data cable through homes with the electrical wiring already in the walls.",
+  "changed": "Treated a power grid as a shared broadcast medium and put addressing into the protocol — X10's house and unit codes were the first scheme most homes ever saw.",
+  "aged": "Briefly: HomePlug gear sold well for a decade, then Wi-Fi and mesh systems took the home; X10 modules and Green PHY in EV chargers are what remain.",
+  "problems": {
+    "physical": { "approach": "Modulated analog channel", "summary": "The mains is built for 50/60 Hz power, so bits must fit where the channel is quiet. X10 puts a 1 ms burst of 120 kHz right after each zero crossing, where switching noise is minimal. HomePlug modulates up to 1155 OFDM carriers between 2 and 30 MHz, choosing QPSK up to 1024-QAM per carrier as the wiring allows." },
+    "framing": { "approach": "Preamble & length", "summary": "An X10 block is 22 half-cycles: a 1110 start code, then 4 house bits and 5 key bits, each data bit followed by its complement on the next half cycle. HomePlug prepends a PHY preamble and a frame-control header that says what follows and how long." },
+    "topology": { "approach": "Multidrop", "summary": "Every device on the same secondary of the street transformer hears the same signal — one shared medium with no hubs. X10 house codes (A-P) times unit codes (1-16) give 256 addresses; HomePlug networks are private, secured with AES-128 keys." },
+    "access": { "approach": "CSMA/CA", "summary": "X10 has no arbitration at all: a transmitter bursts at the next zero crossing and simply repeats every frame twice, hoping nobody collided. HomePlug devices contend with CSMA/CA under priority resolution; G.hn instead schedules transmission opportunities from a domain master." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "You set an X10 module's address with two thumbwheels before plugging it in, and tell the controller to match. HomePlug pairs adapters with a network password or a button press that exchanges the network membership key; after that the Ethernet network above never knows the difference." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "X10 has no acknowledgement at all — hence the twice-repeated frames and the advice not to use it for anything dangerous. HomePlug AV acknowledges each packet at the MAC level and retransmits; G.hn can drop ARQ entirely on clean media such as coax." },
+    "error": { "approach": "FEC + CRC", "summary": "X10 detects nothing: a burst of noise can switch a lamp, which is why real installations send commands twice. HomePlug applies turbo convolutional codes across the OFDM carriers (LDPC in G.hn) and checks every MAC frame; AES-128 protects content and integrity." },
+    "timing": { "approach": "No guarantees", "summary": "A half-second X10 command is fine for lamps. HomePlug AV added priority classes for voice and video, but the channel is still shared and its latency moves with the neighbours' loads; nothing on household mains promises a deadline." },
+    "tunneling": { "approach": "Tunneling", "summary": "A HomePlug adapter is a transparent Ethernet bridge: the PC sends ordinary Ethernet frames, which ride as payload inside HomePlug MAC frames. X10 carries only its own 4-bit house and 5-bit key codes — nothing else fits." },
+    "software": { "approach": "Kernel network stack", "summary": "A powerline adapter looks like any NIC: Windows shows its LinkSpeed with Get-NetAdapter, sockets just work, and the powerline layer hides below the driver. X10 needed a vendor interface such as the TW523 coupling module and hand-written byte timing." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "X10: one bit per zero crossing, complement on the next half cycle",
+    "cells": ["idle", "start 1", "start 1", "start 1", "start 0", "data 1", "complement 0", "idle"],
+    "signals": [
+      { "name": "Mains (50 Hz)", "bits": [1, 0, 1, 0, 1, 0, 1, 0] },
+      { "name": "120 kHz burst", "bits": [0, 1, 1, 1, 0, 1, 0, 0] }
+    ],
+    "marks": [ { "at": 1, "label": "A 1 ms burst of 120 kHz rides each zero crossing: a 1 is a burst, a 0 is silence" }, { "at": 4, "label": "Start code 1110: the only field not followed by its complement" }, { "at": 5.5, "label": "A data bit and its inverted copy on the next half cycle, so a noise flip in one slot is detectable" }, { "at": 7, "label": "The full 22-slot block (start, 4 house bits, 5 key bits, each with complement) repeats after a 3-cycle gap" } ],
+    "notes": ["At 50 Hz mains the zero crossings are 10 ms apart, so the block takes 220 ms; sent twice, one On or Off command takes about half a second."]
+  },
+  "tryIt": {
+    "intro": "You can prove on any PC that there is no powerline adapter here — and read the original X10 signal description from its own vendor wiki.",
+    "steps": [
+      { "os": "windows", "title": "Look for a powerline adapter among the network interfaces", "cmd": "Get-NetAdapter | Format-Table Name, InterfaceDescription, Status, LinkSpeed", "expect": "Rows such as `Ethernet  Intel(R) Ethernet Controller (3) I225-V  Up  2.5 Gbps`, `Wi-Fi  Intel(R) Wi-Fi 6 AX200 160MHz`, a Bluetooth PAN and a pile of virtual VPN tunnels. This PC has no powerline adapter; if one were plugged into the mains and the PC, it would appear here as an ordinary Ethernet adapter at 14, 200 or 1000 Mbps." },
+      { "os": "any", "title": "Read the X10 burst timing from the vendor's own wiki", "do": "Open the page 'X10 Transmission Theory' on kbase.x10.com and follow its five figures.", "expect": "The figures show 120 kHz bursts 1 ms wide at each zero crossing, the 1110 start code, the true-complement rule on alternate half cycles, and the 11-cycle code block sent in pairs with a 3-cycle gap." }
+    ]
+  },
+  "prompts": [
+    "Why does X10 transmit every code twice, and what would an acknowledgement scheme have changed?",
+    "Why did OFDM win on the mains channel where X10's single 120 kHz tone once worked?",
+    "Compare powerline, Wi-Fi mesh and Ethernet for connecting a garage or outbuilding: where does each one win?"
+  ],
+  "related": ["dsl", "cable", "ethernet", "hart"],
+  "references": [
+    { "label": "X10 (industry standard) — Wikipedia (1975, Pico Electronics)", "url": "https://en.wikipedia.org/wiki/X10_(industry_standard)" },
+    { "label": "HomePlug — Wikipedia (1.0, AV, AV2 dates and PHY rates)", "url": "https://en.wikipedia.org/wiki/HomePlug" },
+    { "label": "X10 Transmission Theory — X10 Wiki", "url": "https://kbase.x10.com/wiki/X10_Transmission_Theory" }
+  ]
+}

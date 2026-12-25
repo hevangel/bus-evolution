@@ -1,0 +1,71 @@
+{
+  "id": "s100",
+  "name": "S-100 Bus (Altair 8800)",
+  "short": "S-100",
+  "family": "parallel",
+  "lineage": "s100",
+  "core": false,
+  "year": 1975,
+  "status": "obsolete",
+  "statusNote": "Kept alive by Altair restorers and the S-100 hobbyist community",
+  "type": "Shared parallel backplane",
+  "width": "8-bit (16-bit under IEEE 696)",
+  "pins": "100-pin edge connector on a passive backplane: separate 8-bit DI and DO data buses, 16 address lines (24 under IEEE 696), raw 8080 status and control strobes, eight vectored interrupt lines, and unregulated +8 V, +16 V and -16 V rails brought onto the connector.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 16, "peakOneWay": 160, "note": "Whole shared bus, one transfer at a time; line rate = clock x transferred width (Altair 8800 ran 2 MHz; IEEE 696 allowed up to 10 MHz)" },
+  "versions": [
+    { "year": 1975, "label": "Altair 8800 · 8-bit @ 2 MHz", "oneWay": 16 },
+    { "year": 1983, "label": "IEEE 696 · 16-bit @ up to 10 MHz", "oneWay": 160 }
+  ],
+  "mentalModel": "A raw CPU socket stretched across a metal box: fast to invent, messy to scale, and completely dependent on one microprocessor's timing.",
+  "whyInvented": "MITS needed a quick, cheap backplane to ship the Altair 8800. Putting 100-pin edge connectors on a passive motherboard let hobbyists build anything.",
+  "coreTradeoff": "Instant openness and a fast-moving card ecosystem, in exchange for chaotic pinout drift, unbuffered signal integrity and total dependence on the 8080.",
+  "aiAngle": "A cautionary tale about abstraction leaks: binding an expansion bus directly to a single CPU's pins locks your ecosystem to that chip.",
+  "solved": "Gave early hobbyist microcomputers a modular backplane for RAM, serial cards and disk controllers.",
+  "changed": "Sparked the first third-party PC expansion-card ecosystem.",
+  "aged": "Poorly: inconsistent pinouts and electrical noise forced the IEEE 696 rewrite in 1983, and no successor inherited its design.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "100 unbuffered single-ended lines running the 8080's own signals across a wire-wrap backplane, with separate DI and DO buses and unregulated power on the same connector. Crosstalk between raw CPU lines is the bus's notorious weakness." },
+    "framing": { "approach": "Control-line handshake", "summary": "There is no frame: the 8080 bus-cycle strobes (pSYNC, pDBIN, pWR) and status signals (sMEMR, sINP, sOUT, sM1) say what kind of cycle each clock period is." },
+    "topology": { "approach": "Multidrop", "summary": "Every card taps one passive backplane; the CPU board drives address, data and control, and all cards sample on the same strobes." },
+    "access": { "approach": "Master–slave", "summary": "The CPU board is the only master. A card needing DMA raises HOLD; the CPU finishes its cycle, replies HLDA and floats its outputs. IEEE 696 added a multi-master arbitration scheme on top." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "Nothing identifies a card. Every board ships with jumpers or DIP switches for its I/O ports, memory block and interrupt line, and the owner sets them by hand." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "The XRDY and PRDY ready lines let a slow card hold the CPU in wait states until its memory or port is ready." },
+    "error": { "approach": "None", "summary": "No parity, no checksum, no error line in the original Altair machine. Software and shadow checksums caught what the wires corrupted." },
+    "timing": { "approach": "Common clock", "summary": "The whole machine runs on the CPU board's clock (2 MHz on the Altair, later 4-10 MHz), and every card must meet that timing; faster CPUs meant redesigning every card." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Status signals tag each cycle as memory read, input, output or interrupt acknowledge, so memory boards, port chips and DMA cards share one set of wires." },
+    "software": { "approach": "Port I/O", "summary": "The 8080's IN and OUT instructions address device registers in a 256-port I/O space; CP/M keeps a table of which card owns which port, maintained by hand." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "A passive backplane of raw CPU signals",
+    "ends": ["8080 CPU board", "Backplane end"],
+    "label": "100 lines · DI0-7 / DO0-7 · A0-15 · pSYNC/pDBIN/pWR · HOLD/HLDA · +8/+16 V",
+    "nodes": [
+      { "label": "CPU board", "sub": "drives everything" },
+      { "label": "RAM card", "sub": "jumpered block" },
+      { "label": "Serial card", "sub": "SIO, port 0x00" },
+      { "label": "Floppy controller", "sub": "jumpered ports" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Real S-100 machines are collector items, but the ecosystem is thoroughly documented and the front-panel experience is easy to fake.",
+    "steps": [
+      { "os": "any", "title": "Tour the hardware", "do": "Browse s100computers.com, the hobbyist site documenting real S-100 boards, backplanes and the full IEEE 696 pinout, with photos of hundreds of cards.", "expect": "100-contact edge connectors on every card and jumper blocks everywhere — discovery and configuration done entirely by hand." },
+      { "os": "any", "title": "Drive a front panel", "do": "Search for an 'Altair 8800 simulator': several browser-based emulators recreate the front panel with its address and data LEDs, one light per bus bit.", "expect": "Toggling EXAMINE steps through addresses, and the data LEDs show the byte the bus would be carrying." }
+    ]
+  },
+  "prompts": [
+    "What specific design flaws forced the S-100 bus to be rewritten as IEEE 696?",
+    "Why is exposing raw CPU pins to an expansion slot a bad long-term architecture?"
+  ],
+  "related": ["isa8", "unibus", "mca", "pci", "multibus", "qbus"],
+  "references": [
+    { "label": "S-100 bus — Wikipedia", "url": "https://en.wikipedia.org/wiki/S-100_bus" },
+    { "label": "ANSI/IEEE Std 696-1983 (S-100 bus specification)", "url": "https://vintagecomputer.ca/files/Heathkit-Zenith/H100/IEEE%20696%20S-100%20Bus%20Specs.pdf" }
+  ]
+}

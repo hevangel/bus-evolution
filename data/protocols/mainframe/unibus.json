@@ -1,0 +1,75 @@
+{
+  "id": "unibus",
+  "name": "DEC UNIBUS",
+  "short": "UNIBUS",
+  "family": "mainframe",
+  "core": true,
+  "year": 1969,
+  "status": "obsolete",
+  "statusNote": "Only in working PDP-11s and museums; easy to run today under the SIMH emulator",
+  "type": "Asynchronous shared parallel bus",
+  "width": "16-bit data / 18-bit address",
+  "pins": "56 signal lines on the backplane: 16 data and 18 address lines driven three-state, byte control, the MSYN/SSYN handshake pair, four bus-request lines BR4-BR7 with daisy-chained grants BG4-BG7, NPR/NPG for DMA, SACK, BBSY, INIT, plus power and ground. Expansion boxes connect by shielded ribbon cable.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 40, "peakOneWay": 40, "note": "One shared bus, one transfer at a time; one 16-bit word every 400 ns at best (5 MB/s theoretical), sustained DMA lower" },
+  "versions": [
+    { "year": 1969, "label": "Asynchronous handshake · up to 5 MB/s theoretical", "oneWay": 40 }
+  ],
+  "mentalModel": "A single flat highway where RAM and devices look identical: reading a disk controller register uses the exact same CPU instruction as reading memory.",
+  "whyInvented": "Separate I/O instructions and buses bloated minicomputer hardware. A unified asynchronous bus let slow and fast devices share one simple design.",
+  "coreTradeoff": "Simplicity and flexibility at the cost of putting fast memory and slow peripherals in contention on the same shared wires.",
+  "aiAngle": "Memory-mapped I/O (MMIO) is still how CPUs talk to GPUs and accelerators today — BARs in PCIe are the modern evolution of UNIBUS CSR registers.",
+  "solved": "Eliminated separate CPU-memory and CPU-I/O buses by putting everything on one unified address space.",
+  "changed": "Pioneered memory-mapped I/O, a concept nearly every modern computer still uses.",
+  "aged": "Well for its era: it carried the whole PDP-11 family, and was pushed out only when one shared bus became the bottleneck.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "16 data and 18 address lines driven three-state onto a backplane, with wired-OR arbitration lines; the asserted state is high, the reverse of most later TTL buses. The wired backplane keeps stub lengths short." },
+    "framing": { "approach": "Control-line handshake", "summary": "A data cycle is opened by the master driving an address with control lines C1/C0 selecting DATI, DATO, DATOB or DATIP, and closed by the MSYN/SSYN handshake." },
+    "topology": { "approach": "Multidrop", "summary": "Every CPU, memory board and controller taps one backplane; between boxes, one ribbon cable carries the whole bus. Grants daisy-chain slot by slot within the bus." },
+    "access": { "approach": "Daisy-chain grant", "summary": "Devices request at level BR4-BR7 or as non-processor (NPR) DMA requests; the processor passes grants down each slot in physical order, so the nearest requester wins and priority is wiring, not logic." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "Each controller's CSR address and interrupt vector are set with jumpers or DIP switches. The operating system is told the addresses by its configuration file; there is no enumeration." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "The master asserts MSYN and waits; the slave answers with SSYN only when its data is actually ready, so slow devices pace the bus automatically." },
+    "error": { "approach": "None", "summary": "Data carries no parity by default. A slave that never asserts SSYN causes a bus timeout, which traps as a nonexistent-memory error; later options added the PA/PB parity lines." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "No clock at all: MSYN/SSYN is a fully interlocked handshake, so a 1970 core memory and a 1980 disk controller coexist on the same bus at their own speeds." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "C1/C0 command codes distinguish reads, writes and interrupt acknowledge on the same wires; interrupts return a vector by the same bus cycle." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Each controller owns a few CSRs at fixed addresses near the top of the 18-bit space; a PDP-11 MOV instruction to 777566 is a device register access, not a memory read." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "A UNIBUS read: the MSYN/SSYN interlock",
+    "cells": ["Idle", "ADDR set", "MSYN", "slave decodes", "SSYN + DATA", "master samples", "MSYN clear", "SSYN clear", "Idle"],
+    "signals": [
+      { "name": "ADDR", "bits": [0, 1, 1, 1, 1, 1, 1, 0, 0] },
+      { "name": "MSYN", "bits": [0, 0, 1, 1, 1, 1, 0, 0, 0] },
+      { "name": "SSYN", "bits": [0, 0, 0, 0, 1, 1, 1, 0, 0] },
+      { "name": "DATA", "bits": [0, 0, 0, 0, 1, 1, 1, 1, 0] }
+    ],
+    "marks": [
+      { "at": 2, "label": "Master asserts MSYN: data requested" },
+      { "at": 4, "label": "Slave asserts SSYN and drives the word" },
+      { "at": 6, "label": "Master samples and drops MSYN" },
+      { "at": 7, "label": "Slave drops SSYN and removes the data" }
+    ],
+    "notes": ["The slave takes as long as it needs between MSYN and SSYN — there is no clock to violate."]
+  },
+  "tryIt": {
+    "intro": "No UNIBUS wires exist near you, but the two ideas it made universal — memory-mapped I/O and daisy-chained arbitration — are visible on any PC, and the bus itself runs in software.",
+    "steps": [
+      { "os": "any", "title": "Boot a PDP-11 in SIMH", "do": "Install SIMH (simh.trailing-edge.com) and start its PDP-11 emulator with an RT-11 disk image; every device lives at its fixed CSR address in the same space as RAM.", "expect": "The emulated console prints through a device register, not a special I/O instruction — memory-mapped I/O exactly as the UNIBUS defined it." },
+      { "os": "linux", "title": "See the modern descendant", "cmd": "sudo cat /proc/iomem", "expect": "Ranges like `00000000-00000fff : Reserved` and PCIe BARs below — today's MMIO map is the UNIBUS idea carried into every PC." }
+    ]
+  },
+  "prompts": [
+    "Why did computers eventually move back to separate memory and I/O buses after UNIBUS?",
+    "How does memory-mapped I/O simplify compiler and driver architecture?"
+  ],
+  "related": ["ibm360", "s100", "isa8", "pci", "qbus"],
+  "references": [
+    { "label": "UNIBUS — Wikipedia", "url": "https://en.wikipedia.org/wiki/UNIBUS" },
+    { "label": "DEC PDP-11 documentation — bitsavers", "url": "https://bitsavers.org/pdf/dec/pdp11/" }
+  ]
+}

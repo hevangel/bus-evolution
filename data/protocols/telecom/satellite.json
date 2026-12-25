@@ -1,0 +1,73 @@
+{
+  "id": "satellite",
+  "name": "Satellite links (Intelsat to Starlink)",
+  "short": "Satellite",
+  "family": "telecom",
+  "lineage": "satellite",
+  "core": false,
+  "year": 1965,
+  "status": "current",
+  "statusNote": "GEO fleet carries broadcast, maritime and backup; LEO constellations (Starlink, OneWeb) keep growing",
+  "type": "Radio relay: GEO bent-pipe transponders with DVB broadcast, LEO phased arrays with laser crosslinks",
+  "width": "One transponder of 27-72 MHz RF bandwidth; for LEO, one user beam per terminal",
+  "pins": "No signal pins. A parabolic VSAT dish (60 cm to 2.4 m) feeds an LNB whose 75-ohm coax downlead carries the 950-2,150 MHz intermediate frequency and a few watts of LNB power on F-connectors; the indoor unit then presents ordinary Ethernet. Starlink's flat phased array steers its own beams and speaks Ethernet to the customer router.",
+  "domains": ["wan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "star",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 15.36, "peakOneWay": 150, "note": "For GEO, the forward (downlink) throughput of one transponder: Early Bird's 240 analog voice circuits are counted at the 64 kb/s each circuit occupies once digitized (they were analog FM, so this is a like-for-like modern equivalent); DVB figures are the useful rate in one 36 MHz transponder. For LEO, one user terminal's downlink (beta measurements topped 150 Mb/s; the 2019 date is the first operational launches). Years are first launch or standard publication" },
+  "versions": [
+    { "year": 1965, "label": "Early Bird · 240 voice circuits ≈ 15.4 Mb/s (PCM terms)", "oneWay": 15.36 },
+    { "year": 1994, "label": "DVB-S · QPSK · up to 44.4 Mb/s per transponder", "oneWay": 44.4, "asymmetric": true },
+    { "year": 2005, "label": "DVB-S2 · 8PSK · 58.8 Mb/s per transponder", "oneWay": 58.8, "asymmetric": true },
+    { "year": 2019, "label": "Starlink · one terminal · over 150 Mb/s down", "oneWay": 150, "asymmetric": true }
+  ],
+  "mentalModel": "A microwave mirror in the sky: a GEO transponder simply retransmits whatever an earth station beams up, so the link is one uplink, one downlink and about 250 ms of light travel. A LEO constellation replaces the mirror with a mesh that hands your terminal from satellite to satellite.",
+  "whyInvented": "Transoceanic traffic had exactly one path — undersea cable, and not much of it. Telstar (1962) proved an active relay in space worked; Early Bird / Intelsat I (launched April 1965) made it a business with 240 simultaneous voice circuits across the Atlantic.",
+  "coreTradeoff": "One hop reaching a third of the planet buys coverage nothing wired can match, paid for with propagation delay (about 240-280 ms per GEO round trip), rain fade at Ku and Ka bands, and spectrum that every terminal in the beam shares.",
+  "aiAngle": "When a sensor field or training site sits beyond fiber, this is the link left — and its modern form is engineered like a terrestrial network: DVB-S2 LDPC codes near the Shannon limit, spot beams that reuse spectrum, and LEO laser meshes routing packets in orbit.",
+  "solved": "Put telecom on moving platforms and in places with no cable: ships, aircraft, remote villages, ocean buoys.",
+  "changed": "Made broadcast the default topology: one transponder floods a third of the globe, and every terminal in the beam hears it.",
+  "aged": "Very well: the mirror got smarter — one DVB-S2 transponder now carries what Early Bird needed 240 separate circuits for, and LEO constellations undercut GEO latency twentyfold.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Earth-to-space at C (6/4 GHz), Ku (14/12 GHz) and Ka (30/20 GHz); rain fade worsens with frequency, so Ka links hold rain margins, uplink power control and adaptive coding. Early Bird relayed analog FM; modern carriers are QPSK/8PSK DVB-S2, and high-throughput satellites split the footprint into spot beams that reuse the same spectrum." },
+    "framing": { "approach": "Fixed-length words", "summary": "DVB satellite links carry MPEG-2 transport packets: fixed 188-byte units, each opening with a sync byte and identified by a PID, wrapped by DVB-S2 in BCH+LDPC-coded frames of 64,800 or 16,200 bits. Early transponders carried bare FM carriers with no frames at all." },
+    "topology": { "approach": "Star / tree", "summary": "A GEO bent pipe is a broadcast star: earth stations up, everything in the beam down; VSAT networks make it explicit with one hub and thousands of small dishes. Iridium (commercial in 1998) and Starlink instead route through space: inter-satellite links — microwave on Iridium, lasers on Starlink since late 2020 — form a mesh that hands a live connection from satellite to satellite." },
+    "access": { "approach": "Channelized (FDMA)", "summary": "Early transponders were carved into FDMA carriers, one per earth station; SCPC still sells per-carrier bandwidth. Intelsat later time-shared whole transponders with TDMA, and modern VSAT returns are MF-TDMA — assigned timeslots on a shared carrier — while the forward direction is pure TDM broadcast under DVB." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Nothing negotiates: you point the dish (azimuth, elevation, skew) and configure frequency, symbol rate and polarization; DVB's Service Information tables then tell the receiver which streams ride each transponder. Starlink's terminal does the pointing itself with a phased array and joins through its own logon." },
+    "flow": { "approach": "None", "summary": "The link has no flow control, and TCP feels the physics directly: a 250 ms GEO round trip makes the bandwidth-delay product several default windows deep, which is why satellite ISPs ship performance-enhancing proxies that split the connection — and why LEO's 25-35 ms changed the game." },
+    "error": { "approach": "FEC + CRC", "summary": "DVB-S concatenated Reed-Solomon RS(204,188) with a convolutional/Viterbi inner code; DVB-S2 replaced both with LDPC plus BCH, working within about a decibel of the Shannon limit, and a CRC-8 guards the baseband header. The terminal corrects in-flight; anything beyond that is gone, and TCP resends end to end." },
+    "timing": { "approach": "No guarantees", "summary": "The medium adds a fixed propagation floor: 35,786 km up and down at light speed, roughly 240-280 ms per bent-pipe round trip. Voice over one hop is usable; a VSAT call that crosses the satellite twice sits near 550 ms and teeters. LEO shells cut the floor to tens of milliseconds." },
+    "tunneling": { "approach": "Tunneling", "summary": "DVB carries IP by encapsulating it in Multi-Protocol Encapsulation sections inside the MPEG transport stream, with the return path tunneled to the hub gateway. Starlink terminates its own radio protocol at the dish and hands plain Ethernet to the customer." },
+    "software": { "approach": "Media framework", "summary": "A DVB receiver is driven like a tuner device: the Linux DVB API exposes /dev/dvb adapters whose frontend ioctls set frequency, symbol rate and FEC, while applications read filtered transport-stream PIDs. Starlink ships a controller app that steers and updates its phased array." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "title": "The GEO bent pipe: one uplink, one mirror, one downlink",
+    "nodes": [
+      { "label": "Uplink earth station", "sub": "6/14/30 GHz carrier" },
+      { "label": "GEO satellite", "sub": "bent pipe at 35,786 km" },
+      { "label": "Home VSAT", "sub": "60-100 cm dish, ~250 ms round trip" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No dish needed: the constellations are public tracking data, the round trip is arithmetic, and Windows already knows what a satellite modem class looks like.",
+    "steps": [
+      { "os": "windows", "title": "Check for a Mobile Broadband modem", "cmd": "netsh mbn show interfaces", "expect": "On a machine with an MBN cellular module you would see interface names and subscriber details. Here the answer is `Mobile Broadband Service (wwansvc) is not running.` — Windows reserves this stack for cellular modems; a satellite terminal instead presents itself as ordinary Ethernet." },
+      { "os": "any", "title": "Watch the constellation move", "do": "Open https://www.n2yo.com, browse the Starlink group, and pick one satellite to follow.", "expect": "Live position with altitude near 550 km and speed near 7.6 km/s, plus a footprint map — the reason a Starlink terminal needs beam steering and satellite handoffs at all." },
+      { "os": "any", "title": "Do the round-trip arithmetic", "do": "Take the GEO altitude, 35,786 km, and divide a round trip by the speed of light, 299,792 km/s.", "expect": "About 239 ms just for the radio; real bent-pipe links measure 240-280 ms, and every TCP window calculation over satellite starts from that number." }
+    ]
+  },
+  "prompts": [
+    "Why does TCP underperform over GEO, and how do performance-enhancing proxies fix it without touching the end hosts?",
+    "Compare bent-pipe GEO, VSAT star networks and Starlink's laser mesh as routing architectures.",
+    "DVB-S2's LDPC codes work near the Shannon limit — what does rain fade do to that margin, and how does ACM respond?"
+  ],
+  "related": ["cellular", "wimax", "nbiot", "lora"],
+  "references": [
+    { "label": "DVB-S2 — Wikipedia (EN 302 307, 2005, modulation and capacity table)", "url": "https://en.wikipedia.org/wiki/DVB-S2" },
+    { "label": "Satellite Internet access — Wikipedia (GEO latency, rain fade, VSAT)", "url": "https://en.wikipedia.org/wiki/Satellite_Internet_access" },
+    { "label": "Starlink — Wikipedia (launch dates, beta speeds, laser links)", "url": "https://en.wikipedia.org/wiki/Starlink" }
+  ]
+}

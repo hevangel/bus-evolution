@@ -1,0 +1,70 @@
+{
+  "id": "nubus",
+  "name": "NuBus",
+  "short": "NuBus",
+  "family": "parallel",
+  "lineage": "nubus",
+  "core": false,
+  "year": 1984,
+  "status": "obsolete",
+  "statusNote": "Retired when Apple moved the Macintosh to PCI in 1995",
+  "type": "Synchronous shared parallel bus",
+  "width": "32-bit @ 10 MHz",
+  "pins": "96 pins on a DIN 41612 3-row connector: multiplexed AD0-AD31, START and ACK, TM0/TM1, 4 hardwired slot-ID pins, four open-collector ARB arbitration lines plus RQST, optional parity, and power.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 320, "peakOneWay": 640, "note": "Whole shared bus, one transaction at a time; line rate = 10 MHz x 32 bits (NuBus90 block transfers ran 20 MHz)" },
+  "versions": [
+    { "year": 1984, "label": "NuBus · 32-bit @ 10 MHz (Mac II in 1987)", "oneWay": 320 },
+    { "year": 1992, "label": "NuBus90 · 20 MHz block transfers (Quadra/Workgroup Server)", "oneWay": 640 }
+  ],
+  "mentalModel": "The slot itself tells the card who it is — no jumpers, no central arbiter, and clean 32-bit multiplexed address/data lines.",
+  "whyInvented": "MIT and Texas Instruments (later Apple for the Macintosh II) wanted a CPU-independent workstation bus with true plug-and-play and fair arbitration.",
+  "coreTradeoff": "Cleaner architecture and zero jumpers, in exchange for a more expensive connector and a much smaller card market than the x86 PC world.",
+  "aiAngle": "Geographic addressing plus self-describing ROMs became the exact mental model behind modern plug-and-play device discovery.",
+  "solved": "Eliminated jumper switches with automatic card identification and fair bus arbitration.",
+  "changed": "Introduced early plug-and-play concepts and geographic slot addressing.",
+  "aged": "Moderately well: it powered Macintosh II through Quadra systems for eight years, then lost to PCI on cost.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "32 multiplexed AD lines with TTL single-ended signalling, sampled on the 10 MHz clock; the arbitration lines are open-collector wired-OR so several masters can compete at once." },
+    "framing": { "approach": "Control-line handshake", "summary": "Every transaction is two clocked phases: the master drives a transaction code and address during START, and the slave responds with ACK on the next cycle. TM0/TM1 say read, write or acknowledge status." },
+    "topology": { "approach": "Multidrop", "summary": "A 96-pin card slot is one tap on a shared backplane; slot positions map to fixed blocks of address space, so the bus is also the address map." },
+    "access": { "approach": "Wired-AND priority", "summary": "Contending masters put their slot IDs on the 4 open-collector ARB lines simultaneously; a master that sees a higher ID than its own backs off, and rotation among winners prevents starvation — no arbiter chip exists." },
+    "discovery": { "approach": "Slot ID & ROM", "summary": "Four ID pins are strapped differently on every slot, so a card learns its address from where it is plugged in; a declaration ROM at a fixed offset in its slot space then describes the card to the host." },
+    "flow": { "approach": "None", "summary": "Transfers are fixed two-cycle transactions with no wait states or credits. Slow devices are expected to buffer with their own FIFOs and DMA rather than stretch the bus." },
+    "error": { "approach": "Parity", "summary": "An optional parity bit covers the AD bus; TM status codes also report timeouts and failed transfers, and the ACK codes can signal an error condition instead of data." },
+    "timing": { "approach": "Common clock", "summary": "One 10 MHz bus clock is distributed to every slot, per IEEE 1196; NuBus90 added a doubled 20 MHz clock for block transfers in later Macs." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "An 8-bit transaction code in the START phase selects read, write, sync or interrupt operations; everything the bus carries is one of those tagged cycles." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Each card's registers live in its own fixed 16 MB slot-space block; the Macintosh Slot Manager walks declaration ROMs and hands drivers their base addresses." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "Slot ID from the connector, identity from a ROM",
+    "ends": ["CPU (supervisor)", "Slot E end"],
+    "label": "NuBus · AD[31:0] · START/ACK · TM0/TM1 · ARB[3:0] · RQST · 10 MHz",
+    "nodes": [
+      { "label": "Slot 9", "sub": "Ethernet" },
+      { "label": "Slot C", "sub": "video card" },
+      { "label": "Slot D", "sub": "empty" },
+      { "label": "Slot E", "sub": "empty" }
+    ]
+  },
+  "tryIt": {
+    "intro": "NuBus hardware is collector territory now, but its two big ideas — geographic addressing and self-describing ROMs — are one lspci away.",
+    "steps": [
+      { "os": "any", "title": "See the connector", "do": "Read Wikipedia's NuBus article; its photographs show the 96-pin DIN connector and cards whose only 'address selection' is the slot they sit in.", "expect": "No jumpers anywhere: the slot wiring supplies 4 ID bits, and a small ROM on each card tells the host what it is." },
+      { "os": "linux", "title": "The idea that won", "cmd": "lspci -nn", "expect": "One line per function such as `00:02.0 VGA compatible controller ... [10de:2684]` — PCI's geographic enumeration and BARs are NuBus's slot-ID idea in every modern PC." }
+    ]
+  },
+  "prompts": [
+    "How does distributed open-collector arbitration prevent starvation without a central arbiter?",
+    "What ideas from NuBus directly survived into PCI?"
+  ],
+  "related": ["pci", "mca", "eisa", "isa16"],
+  "references": [
+    { "label": "NuBus — Wikipedia", "url": "https://en.wikipedia.org/wiki/NuBus" }
+  ]
+}

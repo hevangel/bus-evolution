@@ -1,0 +1,74 @@
+{
+  "id": "onewire",
+  "name": "1-Wire (Dallas Semiconductor / Maxim)",
+  "short": "1-Wire",
+  "family": "board",
+  "core": false,
+  "year": 1990,
+  "status": "niche",
+  "statusNote": "Still shipping in temperature sensing, battery packs, keys and secure authenticators",
+  "type": "Single-wire, open-drain, master-driven multidrop bus",
+  "width": "1 data line + ground",
+  "pins": "One open-drain data line (DQ) pulled up by a resistor, plus ground. With parasitic power that is the whole interface: each device charges a small capacitor (about 800 pF) from the line to power itself, and the master switches a strong pull-up during long operations such as a temperature conversion.",
+  "domains": ["board", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0163, "peakOneWay": 0.0163, "note": "Standard speed, one bit per time slot: every slot takes at least 60 µs plus 1 µs recovery, which is where 16.3 kb/s comes from. Overdrive mode (entered with the Overdrive Skip ROM command) shrinks the slots for roughly a tenfold rate, about 163 kb/s, but it is rarely used and the year it first shipped could not be pinned to a source. Year convention: the iButton introduction year" },
+  "versions": [
+    { "year": 1990, "label": "standard speed · 16.3 kb/s", "oneWay": 0.0163 }
+  ],
+  "mentalModel": "A party line where the clock is hidden in the pulse widths: the master pulls the one line low for a short or a long moment, and every device on the wire knows whether that was a 1, a 0, or the start of a transaction.",
+  "whyInvented": "Dallas Semiconductor wanted to read and power small data modules through a single contact — literally a steel-canned iButton touched to a reader — so a two-conductor, self-clocking bus with a unique ID burned into every device was worth the speed it gave up.",
+  "coreTradeoff": "One wire carries power, clock and data for a whole chain of devices, in exchange for microsecond-timed bit banging, about 16 kb/s, and a serial search that walks a binary tree to find every device.",
+  "aiAngle": "1-Wire still shows up in server hardware you will otherwise never think about: DS18B20 temperature probes in racks and 3D-printer beds, battery-pack fuel gauges, and SHA-1/SHA-2 secure authenticator chips that validate a consumable before the host will talk to it.",
+  "solved": "Gave every device on one wire a factory-burned 64-bit identity, so discovery needed no address straps.",
+  "changed": "Made power delivery, clocking and data share a single open-drain line with a presence pulse.",
+  "aged": "Very well: the 1990 devices still work on the same wire, though nothing ever got much faster.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "DQ is open drain with a pull-up: devices can only pull low, so the bus is a wired-AND. Parasite-powered devices steal their supply from the line through an internal capacitor, which is why a temperature conversion needs the master's strong pull-up." },
+    "framing": { "approach": "Start & stop bits", "summary": "The line idles high. Every bit is a time slot that begins when the master pulls low: a short low reads as 1, a full-slot low as 0, and a 480 µs low is a reset pulse after which each slave answers with its own presence pulse." },
+    "topology": { "approach": "Multidrop", "summary": "Any number of devices hang off the one line, told apart by a 64-bit ROM ID: 8-bit family code (0x28 for DS18B20, 0x01 for the DS2401 serial number, 0x2D for the DS2431 EEPROM), 48-bit serial and an 8-bit CRC." },
+    "access": { "approach": "Master–slave", "summary": "The master starts every time slot and slaves never contend. Devices are separated by the Search ROM walk: each slave answers every bit and its complement, so the master can follow one branch of the binary tree at a time until every ROM ID is read." },
+    "discovery": { "approach": "Software ID registers", "summary": "There is no address strapping or enumeration protocol beyond Search ROM; the ROM ID itself is the answer, and the family code byte tells the host which driver to load." },
+    "flow": { "approach": "None", "summary": "A slave answers within the slot or not at all; there is no ready line and no retry mechanism, so the master repeats a read when a CRC fails." },
+    "error": { "approach": "Checksum", "summary": "Every ROM ID ends in an 8-bit CRC, and scratchpad reads append a CRC-8 over the data. Detection only: the master re-reads rather than retransmits." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "There is no clock line; the pulse widths are the protocol. Slots are 60-120 µs with 1 µs recovery, which a CPU can bit-bang, but overdrive needs sub-microsecond precision, so precise timers or bridge chips like the DS2490 replace GPIO toggling." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Each transaction opens with a ROM command — Skip ROM for a single-device line, Match ROM for one of many, Search ROM to walk the tree — and the function commands that follow address registers inside the chosen device." },
+    "software": { "approach": "Bit-banged GPIO", "summary": "Most hosts bit-bang GPIO with microsecond-timed pulses; Linux does this with the `w1-gpio` driver and exposes every device under `/sys/bus/w1`, while bridge chips such as the DS2490 offload the timing to hardware." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "Reset, presence, and three kinds of time slot on DQ",
+    "cells": ["Idle", "Reset", "Presence", "W1", "W0", "Rd", "Idle"],
+    "signals": [
+      { "name": "DQ", "bits": [1, 0, 0, 1, 0, 1, 1] }
+    ],
+    "marks": [
+      { "at": 1, "label": "Reset: master holds DQ low for at least 480 µs" },
+      { "at": 2, "label": "Presence: every slave pulls low in reply" },
+      { "at": 3, "label": "Write 1: short low, line recovers inside the slot" },
+      { "at": 4, "label": "Write 0: DQ stays low for the whole 60-120 µs slot" },
+      { "at": 5, "label": "Read: master taps low, samples the slave's bit 15 µs in" }
+    ],
+    "notes": ["One bit per slot, at least 60 µs plus 1 µs recovery each, gives about 16.3 kb/s in standard speed."]
+  },
+  "tryIt": {
+    "intro": "1-Wire needs either a real adapter or a Raspberry Pi with a resistor, so start by confirming that this PC has neither.",
+    "steps": [
+      { "os": "windows", "title": "Check for a 1-Wire adapter", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match '1-Wire|iButton|DS2490'", "expect": "Nothing matches on an ordinary PC — this desktop prints only the empty table headers. A Maxim/Analog Devices DS9490R USB adapter appears here once its DS2490 driver is installed; without the driver Windows flags it as an unknown USB device." },
+      { "os": "linux", "title": "Read a DS18B20 through the kernel's w1 subsystem", "cmd": "cat /sys/bus/w1/devices/28-*/w1_slave", "expect": "On a Raspberry Pi with `dtoverlay=w1-gpio` in its config.txt and a DS18B20 on GPIO4 through a 4.7 kΩ pull-up, each sensor appears as a `28-` directory named for its ROM ID, and this prints two lines like `a2 01 4b 46 7f ff 0e 10 d8 : crc=d8 YES` then the same bytes plus `t=20250` — milli-degrees Celsius. Without sensors attached the devices directory stays empty. (Quoted from the kernel and Raspberry Pi documentation; not runnable on this machine's WSL, which has no w1 subsystem.)" }
+    ]
+  },
+  "prompts": [
+    "How does the Search ROM binary-tree walk enumerate devices that all share one wire, and what limits how long the chain can be?",
+    "Compare 1-Wire time slots with I²C clock stretching and UART start/stop bits: which costs the host the most software effort?",
+    "Why does parasite power make the strong pull-up mandatory during a DS18B20 conversion, and how do you detect when it is missing?"
+  ],
+  "related": ["i2c", "uart", "smbus"],
+  "references": [
+    { "label": "1-Wire — Wikipedia", "url": "https://en.wikipedia.org/wiki/1-Wire" },
+    { "label": "Interface Museum: the iButton", "url": "https://interfacemuseum.com/exhibits/ibutton" }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "i2s",
+  "name": "I²S (Inter-IC Sound)",
+  "short": "I²S",
+  "family": "board",
+  "lineage": "i2s",
+  "core": false,
+  "year": 1986,
+  "status": "current",
+  "statusNote": "Inside every SoC with audio, between CPU and codec chip",
+  "type": "Synchronous serial sample stream with separate word select",
+  "width": "3 wires; one sample word per slot, MSB first",
+  "pins": "Three signals: SCK (continuous serial clock, also called BCLK), WS (word select, also called LRCLK, 50% duty), and SD (serial data). Plus ground. The device that generates SCK and WS is the master.",
+  "domains": ["chip", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1.4112, "peakOneWay": 12.288, "note": "Data rate = sample rate x word size x channels. The spec sets no maximum; 12.288 Mb/s is 8-channel TDM at 48 kHz with 32-bit words." },
+  "versions": [
+    { "year": 1986, "label": "Philips original · CD-era stereo 44.1 kHz 16-bit = 1.411 Mb/s", "oneWay": 1.4112 },
+    { "year": 1996, "label": "Revised June 1996 · systems now stream HD audio and TDM, e.g. 12.288 Mb/s", "oneWay": 12.288 }
+  ],
+  "mentalModel": "A conveyor belt that never stops: the clock and the left/right toggle run continuously forever, and a sample word rides past once per slot whether or not the audio is playing.",
+  "whyInvented": "Philips made CD players and needed to move digital audio between the decoder chip and the DAC without the jitter and glue logic of parallel sample buses, and without cannibalizing I²C, which is too slow for real-time audio.",
+  "coreTradeoff": "Continuous clocks mean zero protocol overhead and deterministic latency, in exchange for burning clock cycles on silence and carrying no addressing, no commands and no error check at all.",
+  "aiAngle": "Text-to-speech and voice-assistant pipelines end at an I²S DAC or start at an I²S MEMS microphone; audio front ends on AI development boards are wired exactly as Philips drew them in 1986.",
+  "solved": "Replaced parallel sample buses and vendor-specific audio links with one three-wire standard between decoder and DAC.",
+  "changed": "Made digital audio a continuous stream with the channel identity carried by the level of a word-select line rather than by any header.",
+  "aged": "Fully: the 1996 revision changed almost nothing, and the same three wires still feed every codec chip. TDM modes extended the two-slot frame to 8 or 16 slots for multichannel.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Three push-pull CMOS lines on the same board. SCK runs at sample rate x bits per frame (e.g. 48 kHz x 64 = 3.072 MHz); WS toggles at the sample rate. Data changes on the falling SCK edge and is sampled on rising." },
+    "framing": { "approach": "Fixed-length words", "summary": "There are no headers or delimiters: WS low means left sample, WS high means right sample, and every slot is a fixed-width word sent MSB first, truncated or zero-padded as needed." },
+    "topology": { "approach": "Point-to-point", "summary": "One master and one slave per link, typically SoC to codec. Multiple sinks can listen in parallel, and TDM mode lets several codecs share one SD line by taking fixed slots." },
+    "access": { "approach": "None (point-to-point)", "summary": "The master owns both clocks and only one device drives SD. There is nothing to arbitrate; the stream never stops." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Nothing identifies the codec: sample width, slot map and master/slave roles are set by software (a device-tree binding and an ASoC machine driver on Linux) from the board schematic." },
+    "flow": { "approach": "None", "summary": "No backpressure exists. A codec that misses its slot simply drops that sample; correctness depends on both sides deriving their clocks from the same source (often a shared crystal) rather than on any handshake." },
+    "error": { "approach": "None", "summary": "A wrong bit becomes a click, which human ears detect better than any checksum. I²S carries no CRC, parity or ACK, and audio dropped in real time cannot be retransmitted." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The essence of I²S: exactly one sample slot is delivered every 1/sample-rate seconds, forever. Clocks run during silence so that latency and phase are constant." },
+    "tunneling": { "approach": "Time-division", "summary": "Stereo multiplexes two channels by WS phase; TDM variants replace the L/R toggle with a short frame sync and pack 2 to 16 fixed slots on one SD line for multichannel and voice arrays." },
+    "software": { "approach": "Media framework", "summary": "ALSA (or an RTOS audio stack) opens a PCM device, sets rate and width, and streams; the SoC's I²S controller and a codec driver negotiate the clock plan. Userspace never sees the three wires." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "I²S: word select toggles one clock before the MSB",
+    "cells": ["Idle", "WS low", "B31", "B30", "B29", "B28", "B27", "B26", "B25", "B24", "B23", "More"],
+    "signals": [
+      { "name": "SCK", "bits": [0, "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk"] },
+      { "name": "WS", "bits": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+      { "name": "SD", "bits": [0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0] }
+    ],
+    "marks": [
+      { "at": 1, "label": "WS switches one SCK period before the data" },
+      { "at": 2, "label": "MSB (B31) begins here, delayed one clock from the WS edge" },
+      { "at": 11, "label": "Left channel: WS low. WS high carries the right sample the same way" }
+    ],
+    "notes": ["LSB-justified variants align the MSB with the WS edge instead of delaying it; I²S controllers usually support all three alignments."]
+  },
+  "tryIt": {
+    "intro": "On a PC the I²S link is buried inside the codec path, but ALSA exposes the audio devices it feeds, and the wire itself is easy to capture on any dev board.",
+    "steps": [
+      { "os": "linux", "title": "List the audio cards ALSA sees", "cmd": "cat /proc/asound/cards", "expect": "One numbered block per card, for example `0 [PCH]: HDA-Intel - HDA Intel PCH`. On a desktop these are HDA or USB; on SoC boards they are the I²S-connected codecs." },
+      { "os": "linux", "title": "See the PCM devices behind a card", "cmd": "aplay -l", "expect": "Playback device rows like `device 0: ALC257 Analog [ALC257 Analog]` - install alsa-utils if it is missing. Each row is a stream the OS can route toward an I²S controller." },
+      { "os": "any", "title": "Capture the wire", "do": "On any dev board with a codec, clip a logic analyzer onto SCK, WS and SD while playing audio.", "expect": "SCK and WS run continuously even during silence, WS toggling at the sample rate (48 kHz), with bursts of MSB-first sample words on SD." }
+    ]
+  },
+  "prompts": [
+    "Why does I²S delay the data one clock after the WS edge, and how do LSB-justified and DSP/TDM modes differ?",
+    "What breaks when the SoC and codec each use their own crystal for I²S clocks, and how do real designs avoid it?",
+    "Compare carrying audio over I²S versus USB audio class: where does the clock live in each?"
+  ],
+  "related": ["midi", "hdmi", "spi"],
+  "references": [
+    { "label": "I²S bus specification (UM11732) — NXP, the original Philips document", "url": "https://www.nxp.com/docs/en/user-manual/UM11732.pdf" },
+    { "label": "I²S — Wikipedia", "url": "https://en.wikipedia.org/wiki/I2S" }
+  ]
+}

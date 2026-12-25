@@ -1,0 +1,72 @@
+{
+  "id": "pcie1",
+  "name": "PCIe 1.0",
+  "short": "PCIe 1.0",
+  "family": "pcie",
+  "lineage": "pc-slot",
+  "core": false,
+  "year": 2003,
+  "status": "legacy",
+  "statusNote": "Works in every PCIe slot since; devices long gone from new designs",
+  "type": "Point-to-point serial fabric (NRZ, 8b/10b)",
+  "width": "2.5 GT/s per lane; x1 to x16",
+  "pins": "36 (x1), 64 (x4), 98 (x8), 164 (x16) — 4 signal pins per lane (TX+/-, RX+/-) plus reference clock, sideband and power.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 40000, "peakOneWay": 40000, "note": "x16 slot, one direction, at the 2.5 GT/s line rate; about 32 Gb/s of that is payload after 8b/10b" },
+  "versions": [
+    { "year": 2003, "label": "PCIe 1.0 · 2.5 GT/s · x16 line rate", "oneWay": 40000 }
+  ],
+  "mentalModel": "A miniature switched network inside your PC that pretends to be a 1992 PCI bus so operating systems did not have to be rewritten.",
+  "whyInvented": "Parallel buses hit a physical wall from clock skew. Serial differential pairs with embedded clocks broke through to multi-Gbit/s speeds.",
+  "coreTradeoff": "20% of the line rate lost to 8b/10b coding and added SerDes complexity, in exchange for DC balance, clean clock recovery and per-lane scalability.",
+  "aiAngle": "The blueprint for nearly every high-speed interconnect in modern AI servers: layered packets, credit flow control and SerDes lanes.",
+  "solved": "Killed parallel clock skew and shared-bus contention by moving to switched point-to-point serial links.",
+  "changed": "Replaced shared parallel PCI/AGP with differential serial lanes while keeping the PCI software model intact.",
+  "aged": "Extremely well: the architecture it set is still in use 20+ years later.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "x1 to x16 lanes of low-voltage differential pairs at 2.5 Gbaud NRZ with 8b/10b coding; the receiver recovers timing from the transitions and lane order is fixed by training." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "TLPs are wrapped by physical-layer tokens: STP opens a packet, END closes it, and SKP ordered sets absorb clock-rate differences between the two ends." },
+    "topology": { "approach": "Switched fabric", "summary": "A root complex owns the tree; switches fan links out to endpoints, and every link is a private point-to-point pair of unidirectional lane groups." },
+    "access": { "approach": "Switched fabric", "summary": "No shared medium to arbitrate: each link serves one pair of ports, and a switch arbitrates among its ports per virtual channel while credits keep buffers from overflowing." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "The same 256-byte configuration space as PCI, extended to 4 KB, walked bus by bus through bridge headers; link training settles lane width and polarity before enumeration." },
+    "flow": { "approach": "Credits", "summary": "Each receiver advertises buffer credits per virtual channel in DLLPs; a transmitter may send only what credits allow, so buffers can never overflow." },
+    "error": { "approach": "CRC + retransmit", "summary": "Every TLP carries a 32-bit LCRC; the receiver ACKs or NAKs each sequence number and a bad packet is replayed from the transmitter's stored copy. Optional ECRC and AER report errors to software." },
+    "timing": { "approach": "Embedded clock", "summary": "No clock wire: each lane recovers timing from the 8b/10b-coded transitions itself, and 8b/10b guarantees enough transitions to keep the CDR locked." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Fmt/Type fields make memory, I/O, configuration and message TLPs share one link; traffic classes and requester IDs tag streams for priority and routing." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Unchanged from PCI: BARs map device registers into memory space, interrupts arrive as MSI messages, and drivers see a normal PCI device." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "The three-layer PCIe stack, unchanged since 2003",
+    "stacks": [
+      {
+        "name": "PCIe stack",
+        "layers": [
+          { "label": "Transaction layer — TLPs", "sub": "memory, I/O, config, messages" },
+          { "label": "Data link — DLLPs, LCRC, replay", "sub": "credits + ACK/NAK" },
+          { "label": "Physical — 8b/10b, lane training", "sub": "2.5 Gbaud per lane" }
+        ]
+      }
+    ]
+  },
+  "tryIt": {
+    "intro": "Every PCIe generation speaks the same software protocol, so a modern PC is a live demo of PCIe 1.0's architecture.",
+    "steps": [
+      { "os": "windows", "title": "Walk the fabric by BDF", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*' | ForEach-Object { [pscustomobject]@{ Name = $_.FriendlyName; Id = $_.InstanceId; Where = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_LocationInfo).Data } }", "expect": "Each row shows a location like `PCI bus 1, device 0, function 0` — the BDF enumeration PCIe 1.0 inherited from PCI and still uses." },
+      { "os": "linux", "title": "Read what the link negotiated", "cmd": "lspci -vv -s 00:01.0", "expect": "`LnkCap` and `LnkSta` lines show the width and speed training settled; a 2003-era card still reports `Speed 2.5GT/s` here." }
+    ]
+  },
+  "prompts": [
+    "Why did PCIe 1.0 give up 20% of raw bandwidth to 8b/10b encoding?",
+    "Why did PCIe keep the 3-layer stack (TLP, DLLP, Physical) instead of flattening it?"
+  ],
+  "related": ["pcie2", "pci", "agp", "pcix", "ucie"],
+  "references": [
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" },
+    { "label": "PCI Express — Wikipedia", "url": "https://en.wikipedia.org/wiki/PCI_Express" }
+  ]
+}

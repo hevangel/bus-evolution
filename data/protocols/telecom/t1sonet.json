@@ -1,0 +1,83 @@
+{
+  "id": "t1sonet",
+  "name": "T1, E1 and SONET/SDH",
+  "short": "T1/E1/SONET",
+  "family": "telecom",
+  "lineage": "t1sonet",
+  "core": false,
+  "year": 1962,
+  "status": "legacy",
+  "statusNote": "T1/E1 linger in private lines and legacy backhaul; SONET rings are yielding to Ethernet and OTN",
+  "type": "Serial, synchronous, byte-interleaved time-division multiplexed circuits",
+  "width": "193 bits per T1 frame; 810 bytes per STS-1 frame; 64 kb/s per DS0 channel",
+  "pins": "T1 uses an RJ48C modular jack on 100 Ω twisted pair (pins 1-2 receive, 4-5 transmit); E1 uses RJ45 on 120 Ω balanced pair or BNC on 75 Ω coax. SONET/SDH terminates on duplex LC/SC fiber connectors at OC-n rates.",
+  "domains": ["wan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "ring",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 1.544, "peakOneWay": 39813.12, "note": "One T1 line at 1.544 Mb/s (E1: 2.048 Mb/s); the peak is one OC-768/STM-256 wavelength at 39.8 Gb/s. All rates are per direction." },
+  "versions": [
+    { "year": 1962, "label": "T1 · Bell System · 24 channels · 1.544 Mb/s", "oneWay": 1.544 },
+    { "year": 1972, "label": "E1 · CCITT G.732 · 32 timeslots · 2.048 Mb/s", "oneWay": 2.048 },
+    { "year": 1988, "label": "SONET/SDH · ANSI T1.105, CCITT G.707-709 · OC-1 51.84 Mb/s", "oneWay": 51.84 },
+    { "year": 1999, "label": "OC-192 / STM-64 · 9.953 Gb/s", "oneWay": 9953.28 },
+    { "year": 2002, "label": "OC-768 / STM-256 · 39.8 Gb/s", "oneWay": 39813.12 }
+  ],
+  "mentalModel": "The telephone network's assembly line: slice every voice call into 8-bit bytes every 125 microseconds, stack 24 or 30 of them into a T1/E1 frame, then multiplex those into ever larger synchronous frames that all start on the tick - a clockwork hierarchy of time slots.",
+  "whyInvented": "Bell Labs wanted many voice calls on one pair instead of one call per pair; digitizing 24 channels at 8 bits every 125 µs produced the 1.544 Mb/s T1 line, in service from 1962. Decades later the asynchronous (plesiochronous) hierarchy had become unmanageable to split and cross-connect, so Bellcore's synchronous design became SONET (ANSI T1.105, 1988) and its worldwide twin SDH (CCITT G.707-G.709, 1988-89). Intermediate steps such as OC-3/STM-1 (155.52 Mb/s), OC-12 (622.08 Mb/s) and OC-48 (2.488 Gb/s) filled the ladder through the 1990s.",
+  "coreTradeoff": "Perfectly interleaved low-jitter circuits with ring protection that switches in about 50 ms, paid for with rigid network-wide clocking, heavy overhead accounting, and capacities that now look tiny next to one Ethernet lambda.",
+  "aiAngle": "OTN, SONET's successor, is still what carriers put under long-haul Ethernet - a '400G wavelength' a cloud provider buys today is SONET's grandchild. Reading an OTN frame starts with the section/line/path discipline invented here.",
+  "solved": "Turned the telephone network's one-call-per-wire plant into multiplexed digital circuits scalable from a T1 to a 40 Gb/s wavelength.",
+  "changed": "Made the whole network synchronous: byte-aligned frames every 125 µs, with pointers letting a payload float inside the frame instead of relying on bit stuffing.",
+  "aged": "Retired gracefully: Ethernet and OTN took every new build, but T1/E1 survive in legacy private lines and backhaul corners.",
+  "problems": {
+    "physical": { "approach": "Multi-level (PAM)", "summary": "T1/E1 lines use bipolar line codes - AMI, where ones alternate +V and -V around a zero level, and B8ZS, which substitutes a deliberate violation pattern for runs of eight zeros to keep clocks alive on ESF lines. SONET sends NRZ as light pulses on fiber. Every rate in the hierarchy derives from 8,000 frames per second." },
+    "framing": { "approach": "Fixed-length words", "summary": "The frame is fixed and repeats exactly 8,000 times a second: T1 = 193 bits (24 x 8 + 1 framing bit) every 125 µs; E1 = 32 x 8 bits with TS0 carrying alignment; STS-1 = 810 bytes. Receivers hunt the framing pattern to align, and ESF adds a CRC-6 over 24-frame superframes to police it." },
+    "topology": { "approach": "Ring", "summary": "T1/E1 spans are point-to-point, but SONET's iconic shape is the **ring of add-drop multiplexers**: UPSR sends duplicate copies both ways around, BLSR reroutes the long way on protection fibers, and a fiber cut switches in about 50 ms. Linear chains and meshes exist too." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "Every channel owns fixed time slots - there is no contention to arbitrate. A channel bank or ADM inserts bytes into slots on the network clock, and that is the whole access mechanism." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Provisioning is administrative: which DS0 rides in which timeslot is configured on the ADM or digital cross-connect. Overhead bytes report alarms (AIS, RDI) and carry management data links; nothing negotiates capabilities." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Capacity is the circuit: a DS0 is 64 kb/s forever, and slots exist whether or not data is ready, so overflow is impossible by construction. Idle slots are filled per the line code's rules (hence B8ZS)." },
+    "error": { "approach": "Parity", "summary": "Bit-interleaved parity (BIP-8) counts errored bits at section, line and path layers so faults can be localized to a span; T1 ESF adds CRC-6. Alarms (LOS, AIS, RDI) signal failures upward, and recovery means switching to the protection path, not retransmitting." },
+    "timing": { "approach": "Common clock", "summary": "The hierarchy lives on a network-wide clock traceable to a primary reference (stratum 1); every byte position is meaningful only because everyone shares the tick. SONET's H1/H2/H3 **pointers** absorb residual offsets between synchronous islands - the trick that made add-drop cheap." },
+    "tunneling": { "approach": "Time-division", "summary": "The payload is the multiplexer: 24 or 32 DS0s per primary rate, then SONET's synchronous payload envelopes carry arbitrary lower-rate circuits (and later ATM cells and Ethernet) inside higher-rate frames, located by pointers rather than fixed position." },
+    "software": { "approach": "Application library", "summary": "These are managed, not programmed: craft interfaces and element managers (TL1, SNMP) provision circuits. To a router, a T1 CSU/DSU is a serial interface whose counters and alarms you read with `show controllers t1`." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "Two frames that both repeat every 125 microseconds",
+    "rows": [
+      {
+        "name": "T1 frame · 193 bits · 24 voice channels digitized at 8 kHz",
+        "fields": [
+          { "label": "24 x DS0", "size": "24 x 8 bits", "w": 192, "role": "data" },
+          { "label": "Framing bit", "size": "1 bit", "w": 1, "role": "timing" }
+        ]
+      },
+      {
+        "name": "STS-1 / OC-1 frame · 810 bytes · 90 columns x 9 rows",
+        "fields": [
+          { "label": "Transport overhead", "size": "27 B: section + line + pointers", "w": 27, "role": "control" },
+          { "label": "Path overhead", "size": "9 B", "w": 9, "role": "control" },
+          { "label": "Payload envelope", "size": "774 B incl. fixed stuffing", "w": 774, "role": "data" }
+        ]
+      }
+    ],
+    "notes": ["STS-1 row 4 carries the H1/H2/H3 pointers that locate the payload inside the synchronous payload envelope. E1: 32 timeslots, TS0 for framing, TS16 for signaling, 2.048 Mb/s."]
+  },
+  "tryIt": {
+    "intro": "TDM circuits are gone from most desks, but the frame formats sit in free ITU recommendations, and what replaced them is plugged into your PC right now.",
+    "steps": [
+      { "os": "any", "title": "Read the SDH frame from the source", "do": "Download ITU-T G.707 (ITU recommendations are free to download from itu.int) and find the STM-1 frame structure section.", "expect": "The 270 x 9 byte frame drawing with regenerator-section overhead, multiplex-section overhead, the pointer row and the VC-4 payload - SONET's STS frame with different overhead names." },
+      { "os": "windows", "title": "Meet the technology that displaced SONET", "cmd": "Get-NetAdapter | Select-Object Name, InterfaceDescription, LinkSpeed", "expect": "Rows such as `Ethernet 10 Gbps Up` - the Ethernet ports that now carry the traffic SONET rings once did, over the same fiber." },
+      { "os": "linux", "title": "The same question from Linux", "cmd": "ip -br link", "expect": "One line per interface with its state; the ports that would once have been SONET handoffs present as ordinary `eth`/`en` interfaces." }
+    ]
+  },
+  "prompts": ["Why did SONET pointers replace the bit-stuffing of the plesiochronous hierarchy?", "What does the 50 ms protection-switching target buy a carrier, and how is it measured?", "Trace one phone call's bytes from a DS0 to an OC-48 wavelength - where does each overhead layer check them?"],
+  "related": ["ethernet", "cellular", "tcp", "atm", "x25", "dsl"],
+  "references": [
+    { "label": "Synchronous optical networking (SONET/SDH) - Wikipedia", "url": "https://en.wikipedia.org/wiki/Synchronous_optical_networking" },
+    { "label": "ITU-T G.707 (SDH network node interface)", "url": "https://www.itu.int/rec/T-REC-G.707" },
+    { "label": "RFC 3592: SONET/SDH managed objects (cites ANSI T1.105-1988)", "url": "https://www.rfc-editor.org/info/rfc3592" }
+  ]
+}

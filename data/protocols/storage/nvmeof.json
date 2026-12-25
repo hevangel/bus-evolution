@@ -1,0 +1,98 @@
+{
+  "id": "nvmeof",
+  "name": "NVMe over Fabrics",
+  "short": "NVMe-oF",
+  "family": "storage",
+  "lineage": "nvmeof",
+  "core": false,
+  "year": 2016,
+  "status": "current",
+  "statusNote": "NVMe/TCP dominates new deployments; RDMA and Fibre Channel carry the enterprise SAN share",
+  "type": "The NVMe queue-and-doorbell model transported over TCP, RDMA or Fibre Channel",
+  "width": "64-byte commands and 16-byte completions carried as fabric capsules; up to 64K queues of 64K commands",
+  "pins": "No connector of its own: Ethernet NICs for NVMe/TCP (port 4420) and NVMe/RDMA, FC HBAs and fibre for NVMe/FC. The 'device' is a subsystem with an NQN name at the end of the network.",
+  "domains": ["storage", "lan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 100000, "peakOneWay": 800000, "note": "Fastest fabric port rate available in the year named, one direction: 100 Gb/s RDMA NICs when NVMe-oF 1.0 shipped (2016), 200 Gb/s ConnectX-6 ports when NVMe/TCP arrived in NVMe-oF 1.1 (2019), 400 Gb/s ConnectX-7 (2021), 800 Gb/s ConnectX-8 (2024). Years are product and spec availability." },
+  "versions": [
+    { "year": 2016, "label": "NVMe-oF 1.0 (RDMA) · 100 Gb/s ports", "oneWay": 100000 },
+    { "year": 2019, "label": "NVMe-oF 1.1 adds TCP · 200 Gb/s ports", "oneWay": 200000 },
+    { "year": 2021, "label": "ConnectX-7 · 400 Gb/s ports", "oneWay": 400000 },
+    { "year": 2024, "label": "ConnectX-8 · 800 Gb/s ports", "oneWay": 800000 }
+  ],
+  "mentalModel": "Your NVMe queue pairs, mailed across a network: the same 64-byte commands and 16-byte completions, wrapped in TCP segments or RDMA capsules, so a controller in rack 40 fills your block layer's queues as if it were plugged into a PCIe slot.",
+  "whyInvented": "All-flash arrays hit the protocol wall: SCSI's command overhead and single-deep queues wasted the flash. NVMe over PCIe fixed it locally in 2011, and in 2016 NVMe-oF stretched the same queue model across a fabric so every host could talk NVMe to shared SSDs.",
+  "coreTradeoff": "The storage command set runs at fabric distance with no SCSI translation layer, paid for in network discipline: a congested fabric adds latency to every completion, and the discovery, naming and security that PCIe never needed all arrive with the network.",
+  "aiAngle": "Checkpoint and dataset streaming into GPU clusters fronts on NVMe-oF: parallel NVMe/TCP mounts give each training job tens of GB/s without SCSI's queue limits, and GPUDirect Storage pulls from NVMe-oF targets straight into HBM.",
+  "solved": "Removed the SCSI bottleneck between hosts and shared flash: NVMe queues run end to end at fabric distance.",
+  "changed": "Made a remote block device an NVMe subsystem with a name (NQN) instead of a cable: discovery, namespaces and queue pairs became network objects.",
+  "aged": "Well and fast: TCP turned out to be the winning transport, and the 2.x specs folded fabrics into the base document; the PCIe illusion holds — to software, a TCP-attached namespace is just another NVMe disk.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "NVMe defines no PHY: NVMe/TCP rides any standard Ethernet NIC, NVMe/RDMA rides RoCE or InfiniBand lanes, NVMe/FC rides Fibre Channel over fiber. The capsules are indifferent; the fabric's speed is the speed." },
+    "framing": { "approach": "Preamble & length", "summary": "Every NVMe/TCP capsule opens with an 8-byte PDU header — type (IC_REQ/IC_RESP, command, response, H2C/C2H data, R2T), flags, header and payload lengths — and optionally 4-byte CRC32C header and data digests. The RDMA transports wrap the same capsules in Send/Recv messages." },
+    "topology": { "approach": "Switched fabric", "summary": "Hosts and subsystems meet through an IP network or FC fabric; each host-subsystem pair runs one admin queue plus N I/O queue pairs, and each queue pair is one TCP connection or one RDMA QP. The switches between are ordinary ones." },
+    "access": { "approach": "None (point-to-point)", "summary": "One connection per queue pair means no arbitration at the protocol level; bandwidth contention is the network's, handled by TCP congestion control or RoCE's DCQCN. Multipath I/O spreads load across controllers and paths." },
+    "discovery": { "approach": "Network protocols", "summary": "A host connects to the discovery controller (well-known NQN nqn.2014-08.org.example:discovery) on port 4420 and reads a log page of subsystem NQNs, transport addresses and ports; then it connects to each subsystem by NQN, presenting its own host NQN." },
+    "flow": { "approach": "Credits", "summary": "The host never has more commands outstanding than the queue depth and the controller's MAXCMD. RDMA transports add receiver-ready credit flow control per connection, and the TCP transport's ready-to-transfer (R2T) PDUs let a slow controller throttle the host's data." },
+    "error": { "approach": "CRC + retransmit", "summary": "Optional CRC32C digests catch corrupt capsules — a bad one tears the connection down for a clean reconnect; TCP retransmits below, and RDMA's reliable transport retransmits by packet sequence number. Commands end with NVMe status codes, so software sees the same errors as on PCIe." },
+    "timing": { "approach": "No guarantees", "summary": "No latency bounds exist; the fabric adds microseconds to milliseconds depending on hops. Completion queues let the host poll instead of taking interrupts, which keeps tail latency dominated by the fabric rather than the stack." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Every capsule carries its queue ID and command ID, and each queue pair owns its own connection, so thousands of in-flight commands interleave on the wire without confusion; namespace IDs select which of the subsystem's namespaces each command addresses." },
+    "software": { "approach": "Command queue (storage)", "summary": "The block layer builds submission queue entries exactly as for a local NVMe drive; the fabric driver swaps the doorbell MMIO write for a TCP send or an RDMA Send and delivers completions back. Get-Disk on Windows or lsblk on Linux cannot tell the drive is in another rack." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "NVMe/TCP capsules: a command, its data, and the completion",
+    "rows": [
+      {
+        "name": "Command capsule · PDU type 0x02 (0x03 with inline data)",
+        "fields": [
+          { "label": "Common header: type, flags, hlen, pdo, plen", "size": "8 B", "w": 2, "role": "control" },
+          { "label": "NVMe command", "size": "64 B", "w": 6, "role": "control" },
+          { "label": "Inline data", "size": "0-n B", "w": 4, "role": "data" },
+          { "label": "Header + data digest (CRC32C)", "size": "4 B + 4 B", "w": 1, "role": "error" }
+        ]
+      },
+      {
+        "name": "Response capsule · PDU type 0x06",
+        "fields": [
+          { "label": "Common header", "size": "8 B", "w": 2, "role": "control" },
+          { "label": "Completion queue entry", "size": "16 B", "w": 3, "role": "control" },
+          { "label": "Header digest", "size": "4 B", "w": 1, "role": "error" }
+        ]
+      },
+      {
+        "name": "Data transfer PDUs",
+        "fields": [
+          { "label": "Host to controller: H2C data (0x04), granted by R2T (0x09)", "size": "8 B + data", "w": 5, "role": "data" },
+          { "label": "Controller to host: C2H data (0x05)", "size": "8 B + data", "w": 5, "role": "data" },
+          { "label": "Digests (optional)", "size": "4 B each", "w": 1, "role": "error" }
+        ]
+      }
+    ],
+    "notes": [
+      "The admin queue pair and every I/O queue pair is its own TCP connection (or RDMA QP). Header and data digests are negotiated in the IC_REQ/IC_RESP exchange that opens each connection."
+    ]
+  },
+  "tryIt": {
+    "intro": "A fabrics setup needs a network plus a target, but the local half is visible on any machine: bus types tell you which disks are native NVMe, and Linux reports how every NVMe controller is attached.",
+    "steps": [
+      { "os": "windows", "title": "List disks by bus type", "cmd": "Get-PhysicalDisk | Select-Object FriendlyName, BusType, MediaType, @{n='GB';e={[math]::Round($_.Size/1GB)}}", "expect": "One row per disk. This machine shows `BusType NVMe` for the WD_BLACK SN850X and WDS100T1X0E M.2 drives, `SATA` for the spinners and SATA SSDs, and `USB` for the WD Elements enclosures — no fabric attachment is present, and that is exactly the column that would name one." },
+      { "os": "windows", "title": "The same question from the disk layer", "cmd": "Get-Disk | Select-Object FriendlyName, BusType, PartitionStyle, @{n='GB';e={[math]::Round($_.Size/1GB)}}", "expect": "The disk view of the same hardware: `WD_BLACK SN850X 4000GB  NVMe  GPT`, SATA disks with MBR or GPT, USB disks. A fabric-attached namespace would appear here as a disk indistinguishable in shape from the local ones." },
+      { "os": "linux", "title": "Ask Linux how each NVMe controller is attached", "cmd": "cat /sys/class/nvme/nvme*/transport", "expect": "One line per NVMe controller: `pcie` for a drive plugged into the machine. An NVMe-oF controller would print `tcp`, `rdma` or `fc` instead, and to the rest of Linux it looks like any other NVMe disk. The `nvme list-subsys` command from the `nvme-cli` package shows the same thing with more detail." },
+      { "os": "any", "title": "Read the capsule format from the source", "do": "Download the NVM Express TCP Transport specification from nvmexpress.org (free, no registration) and find the PDU and capsule header figures.", "expect": "The 8-byte common capsule header and the command, data and response capsules with their optional digest fields — the whole wire format a TCP capture of port 4420 would show." }
+    ]
+  },
+  "prompts": [
+    "Trace one 4 KB write over NVMe/TCP: command capsule, R2T, H2C data, response — what would a capture on port 4420 show?",
+    "Why does one queue pair equal one TCP connection, and what does that cost at 64K queues?",
+    "What does NVMe-oF drop compared with iSCSI, and why did that matter for all-flash arrays?"
+  ],
+  "related": ["nvme", "roce", "infiniband", "fchannel"],
+  "references": [
+    { "label": "NVMe over Fabrics specifications — NVM Express", "url": "https://nvmexpress.org/specification/nvme-of-specification" },
+    { "label": "NVMe over TCP — Wikipedia", "url": "https://en.wikipedia.org/wiki/NVMe_over_TCP" }
+  ]
+}

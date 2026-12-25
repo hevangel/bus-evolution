@@ -1,0 +1,81 @@
+{
+  "id": "ddr",
+  "name": "DDR SDRAM interface",
+  "short": "DDR",
+  "family": "board",
+  "lineage": "ddr",
+  "core": false,
+  "year": 2000,
+  "status": "current",
+  "statusNote": "Main memory in every PC, server and laptop as DIMMs, and soldered on boards",
+  "type": "Source-synchronous parallel memory bus, double data rate",
+  "width": "64-bit data channel (DDR5: 2 x 32-bit subchannels); 8-bit bursts per data pin",
+  "pins": "A UDIMM has 288 pins (DDR4/DDR5): 64 DQ data lines with 8 differential DQS strobes (one per byte lane), differential CK/CK#, a fly-by-routed CA bus with CA parity (DDR4+), ALERT#, chip selects, ODT control, I2C/SMBus to the SPD EEPROM and power. DDR5 moves PMIC and CA parity onto the module.",
+  "domains": ["chassis", "board"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 12800, "peakOneWay": 563200, "note": "One 64-bit channel, at each generation's launch transfer rate (DDR-200, DDR2-400, DDR3-800, DDR4-1600, DDR5-3200), then the fastest grade JEDEC has defined for DDR5. Every generation later roughly doubled its launch rate: DDR-400, DDR2-1066, DDR3-2133, DDR4-3200." },
+  "versions": [
+    { "year": 2000, "label": "DDR (JESD79) · DDR-200 launch grade · 1.6 GB/s", "oneWay": 12800 },
+    { "year": 2003, "label": "DDR2 (JESD79-2) · DDR2-400 · 3.2 GB/s", "oneWay": 25600 },
+    { "year": 2007, "label": "DDR3 (JESD79-3) · DDR3-800 · 6.4 GB/s", "oneWay": 51200 },
+    { "year": 2012, "label": "DDR4 (JESD79-4) · DDR4-1600 · 12.8 GB/s", "oneWay": 102400 },
+    { "year": 2020, "label": "DDR5 (JESD79-5) · DDR5-3200 · 25.6 GB/s", "oneWay": 204800 },
+    { "year": 2024, "label": "DDR5 (JESD79-5C) · DDR5-8800 · 70.4 GB/s", "oneWay": 563200 }
+  ],
+  "mentalModel": "A memory that expects to be micromanaged: the controller issues activate, read, write and precharge commands like a warehouse clerk moving pallets between shelves, while data rides a strobe that travels with it.",
+  "whyInvented": "SDRAM transferred only on rising clock edges, and memory bandwidth was falling behind CPUs. Tapping both edges doubled the rate on the same pins - the cheap way to keep up before anyone was willing to change sockets.",
+  "coreTradeoff": "Each generation buys higher data rates with lower voltage and tighter timing margins, paid for in training: write leveling, read training and DQS alignment must be re-tuned at every boot.",
+  "aiAngle": "HBM is DDR's logic, miniaturized: same activate/read/write commands, same strobes, stacked in silicon. And every GPU driver's performance model starts from how many bytes per second a DDR channel can actually deliver.",
+  "solved": "Kept the parallel memory bus alive by doubling transfer rate per pin, generation after generation, without abandoning the command model.",
+  "changed": "Made data transfer on both clock edges (double data rate) and moved the sampling reference into a per-byte strobe sent alongside the data.",
+  "aged": "Extremely well: five generations, each backward-incompatible in wiring but conceptually identical. DDR5 is now standard; the DRAM command model survives inside HBM.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "64 single-ended DQ lines referenced to VREF, plus 8 differential DQS strobes. Voltages fell from 2.5 V (DDR) to 1.1 V (DDR5) and termination moved on die (ODT), which is what lets 3200-6400 MT/s survive a DIMM socket." },
+    "framing": { "approach": "Fixed-length words", "summary": "Every read or write is a fixed burst length (BL8) of 8 bits per data pin, qualified by the CAS command on the CA bus. Commands themselves are fixed-width words: ACT, RD, WR, PRE, REF." },
+    "topology": { "approach": "Multidrop", "summary": "A channel is shared by all DIMM slots; ranks are chip-selected. DDR4/DDR5 route command/address fly-by past each chip so it arrives staggered, and train for it. DDR5 splits a DIMM into two independent 32-bit subchannels." },
+    "access": { "approach": "Master–slave", "summary": "The memory controller issues every command; the DRAM never speaks first and has no way to. Bank groups let the controller interleave access to spread electrical load." },
+    "discovery": { "approach": "Software ID registers", "summary": "At boot the BIOS reads the module's SPD EEPROM over I2C/SMBus - capacities, timings, allowed rates - then programs the controller's mode registers. Memory training then calibrates DQS alignment per byte lane." },
+    "flow": { "approach": "None", "summary": "There is no backpressure at all. The controller guarantees correctness by scheduling: timing parameters (tRCD, tRP, tRFC) and refresh intervals are hard promises it must keep, not negotiations." },
+    "error": { "approach": "ECC", "summary": "Registered server DIMMs widen the bus to 72 bits and correct single-bit errors per word; DDR5 adds on-die ECC inside the DRAM. Client DIMMs usually carry no ECC, so bit rot in a laptop is silent." },
+    "timing": { "approach": "Embedded clock", "summary": "A differential CK/CK# clocks the command bus, but data is strobed by DQS travelling the same path as its byte lane, edge-aligned by training (write leveling). Fly-by CA arrivals are corrected per DIMM at startup." },
+    "tunneling": { "approach": "None", "summary": "One purpose: cache-line reads and writes against physical addresses. Nothing else rides the bus; even SPD access uses I2C sideband, not the DDR channel." },
+    "software": { "approach": "Memory-mapped registers", "summary": "DRAM becomes flat physical address space; the memory controller is programmed once at boot (timings, refresh, training results) and afterwards only page tables matter. Tools read the same SPD data on a running system." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "A DDR read: strobe and data travel together, sampled on both edges",
+    "cells": ["Activate", "tRCD", "Read", "Burst", "B0", "B1", "B2", "B3", "B4", "B5", "B6", "B7"],
+    "signals": [
+      { "name": "CK", "bits": ["clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk"] },
+      { "name": "DQS", "bits": [0, 0, 0, 0, "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk"] },
+      { "name": "DQ (one lane)", "bits": [0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1] }
+    ],
+    "marks": [
+      { "at": 0, "label": "ACT opens the row; tRCD later, RD names the column" },
+      { "at": 4, "label": "DQS preamble, then data aligned to DQS - not to CK" },
+      { "at": 11, "label": "BL8: eight CK cycles. Each cell hides two data bits, one per edge" }
+    ],
+    "notes": ["DQS is routed like its byte lane and phase-trained at boot; fly-by C/A wiring staggers each DIMM's command arrival, corrected by write leveling."]
+  },
+  "tryIt": {
+    "intro": "Your own DIMMs will tell you their generation and rate. The SMBIOS memory type code is the quickest tell: 26 is DDR4, 34 is DDR5.",
+    "steps": [
+      { "os": "windows", "title": "Read generation and configured speed", "cmd": "Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, ConfiguredClockSpeed, SMBIOSMemoryType", "expect": "Rows like `34359738368  3200  26` - 32 GB sticks running DDR4-3200 (SMBIOSMemoryType 26). A value of 34 means DDR5." },
+      { "os": "linux", "title": "The same data from DMI tables", "cmd": "sudo dmidecode -t 17 | grep -E 'Type:|Speed:'", "expect": "Lines like `Type: DDR4` and `Speed: 3200 MT/s` per module - dmidecode is in the standard repositories if missing." },
+      { "os": "any", "title": "Compute the channel rate", "do": "Multiply the MT/s rate by 8 bytes: 3200 MT/s = 25.6 GB/s per 64-bit channel. Compare with your CPU's advertised memory bandwidth and note the gap - that gap is channels, not pin rate.", "expect": "A dual-channel DDR4-3200 desktop computes to 51.2 GB/s, close to the vendor's advertised figure; single-channel halves it." }
+    ]
+  },
+  "prompts": [
+    "Why does the memory controller train DQS alignment per byte lane at every boot, and what happens if training fails?",
+    "Why did DDR5 split the 64-bit channel into two 32-bit subchannels?",
+    "How does DDR4 fly-by command routing change the design compared with DDR3's tapped command bus?"
+  ],
+  "related": ["hbm", "fsb", "ufs", "gddr", "lpddr", "rdram"],
+  "references": [
+    { "label": "JEDEC JESD79 DDR SDRAM standards", "url": "https://www.jedec.org/" },
+    { "label": "DDR SDRAM — Wikipedia", "url": "https://en.wikipedia.org/wiki/DDR_SDRAM" }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "id": "wimax",
+  "name": "WiMAX (IEEE 802.16)",
+  "short": "WiMAX",
+  "family": "wireless",
+  "lineage": "wimax",
+  "core": false,
+  "year": 2004,
+  "status": "obsolete",
+  "statusNote": "Networks shut down — Sprint's, the largest, in November 2015; some fixed-wireless and testbed gear survives",
+  "type": "Metropolitan broadband wireless: OFDM and OFDMA point-to-multipoint",
+  "width": "One OFDM/OFDMA channel per sector, 1.75 to 20 MHz",
+  "pins": "A fixed CPE has one or two antennas, a 100Base-TX or GbE port into the customer's LAN and a power feed. Laptop radios such as the Intel 6250 were mini-PCIe cards with two antennas that Windows drove as mobile-broadband devices.",
+  "domains": ["wan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "star",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 70, "peakOneWay": 120, "note": "Peak PHY rate to one subscriber station in the widest common channel: 802.16-2004 OFDM, 64-QAM 3/4 in a 20 MHz channel with 1/8 guard gives about 70 Mb/s as introduced; 802.16m lifts the downlink to 120 Mb/s in a 20 MHz TDD channel with 4x2 MIMO. Mobile WiMAX certified profiles capped channels at 10 MHz (about 63 Mb/s downlink with 2x2 MIMO), so the mobile figure never beat the fixed one. Year convention: year the IEEE amendment was published." },
+  "versions": [
+    { "year": 2004, "label": "802.16-2004 OFDM · 70 Mb/s", "oneWay": 70 },
+    { "year": 2011, "label": "802.16m (WiMAX 2) · 120 Mb/s", "oneWay": 120 }
+  ],
+  "mentalModel": "Cable internet over the air: a big tower, a dish on the roof, and a frame that slices time into downlink and uplink bursts the way DOCSIS slices coax.",
+  "whyInvented": "Rural and last-mile broadband needed a wireless alternative to trenching cable, and proprietary fixed-wireless systems had fragmented the field. IEEE 802.16 standardized the PHY and MAC, and the WiMAX Forum certified profiles so equipment from different vendors would interoperate.",
+  "coreTradeoff": "City-scale coverage and telephone-grade QoS classes without laying cable, bought with base-station economics only carriers could fund, and a standard so heavy that cheap chipsets arrived late — just in time to lose to LTE.",
+  "aiAngle": "WiMAX lost the market but wrote the playbook: the scalable OFDMA, MIMO, HARQ and QoS-flow machinery it standardized is what LTE and 5G NR now run. Reading 802.16 is a cheap way to understand the radio that carries AI-era traffic to cell towers.",
+  "solved": "Standardized non-line-of-sight metropolitan broadband wireless with carrier-grade QoS after a decade of incompatible proprietary systems.",
+  "changed": "Proved scalable OFDMA with MIMO could serve mobile broadband across 1.25 to 20 MHz channels.",
+  "aged": "Badly as a network, fondly as a design: Sprint shut the largest one in 2015, but LTE and 5G run its ideas.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Fixed WiMAX: OFDM with 256 subcarriers in 1.75 to 20 MHz channels, adaptive from BPSK to 64-QAM, in licensed 2-11 GHz and license-exempt bands. Mobile WiMAX: scalable OFDMA with 128 to 2048 subcarriers and MIMO, mostly 2.3, 2.5 and 3.5 GHz, TDD." },
+    "framing": { "approach": "Preamble & length", "summary": "Every TDD frame, typically 5 ms, opens with a preamble and FCH, then DL-MAP and UL-MAP messages that give each burst's offset, length and profile. The maps are the frame: a station that misses them owns nothing else in it." },
+    "topology": { "approach": "Star / tree", "summary": "Point-to-multipoint from one base station, each subscriber station reached through its own connection IDs. The ASN gateway links many base stations into the operator's core network." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "The base station grants every uplink burst through the UL-MAP; stations request bandwidth by piggybacking on traffic or by polling. Downlink bursts are broadcast to the cell, and each station picks out the ones its CIDs name." },
+    "discovery": { "approach": "Network protocols", "summary": "A station scans for the downlink, syncs, and does initial ranging to correct its timing offset and power; then capability negotiation, registration, and DSx messages create service flows with their QoS parameters." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Five service classes tell the scheduler what to grant: UGS gets fixed grants every frame, rtPS is polled on a schedule, nrtPS polls when capacity is spare, ErtPS blends the two for voice with silence suppression, and BE takes leftovers." },
+    "error": { "approach": "CRC + retransmit", "summary": "Each connection can run ARQ with retransmittable blocks, optional per service flow. 802.16e adds MAC-layer HARQ with soft combining, which is what keeps a channel usable at vehicular speed." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "UGS exists for exactly this: a voice call is granted a slot in every frame without asking, so its latency is bounded by frame length, not contention. TDD's configurable DL:UL split, 29:18 in the mobile profile, tunes capacity to traffic." },
+    "tunneling": { "approach": "Tunneling", "summary": "On the air a 16-bit connection ID names each service flow; in the network, GRE tunnels carry those flows from each base station through the ASN gateway to the core, where authentication and mobility live." },
+    "software": { "approach": "Kernel network stack", "summary": "A CPE is a router: the air interface ends behind its NAT and the customer's machines see only Ethernet. Laptop cards such as Intel's 6150 and 6250 appeared as mobile-broadband miniports driven by the OS network stack." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "One 5 ms TDD frame: downlink, gap, uplink",
+    "cells": ["pre+FCH", "DL-MAP", "UL-MAP", "DL burst", "DL burst", "TTG", "UL burst", "UL burst", "ranging", "RTG"],
+    "signals": [
+      { "name": "Base station transmits", "bits": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0] },
+      { "name": "Subscriber transmits", "bits": [0, 0, 0, 0, 0, 0, 1, 1, 1, 0] }
+    ],
+    "marks": [
+      { "at": 1, "label": "DL-MAP and UL-MAP name every burst, its length and its profile" },
+      { "at": 5, "label": "TTG: both sides flip direction" },
+      { "at": 8, "label": "Ranging burst: each station corrects its timing and power" }
+    ],
+    "notes": ["The mobile profile splits the frame 29:18 between downlink and uplink; the ratio is configurable per cell. Fixed deployments could also use FDD."]
+  },
+  "tryIt": {
+    "intro": "No WiMAX adapter ships in anything anymore, but Windows still knows how mobile-broadband hardware presents itself, and the standard's whole history is one amendments table long.",
+    "steps": [
+      { "os": "windows", "title": "Look for a WiMAX-capable adapter", "cmd": "Get-NetAdapter | Format-Table Name, InterfaceDescription, Status, LinkSpeed", "expect": "This machine lists `Intel(R) Wi-Fi 6 AX200 160MHz`, an `Intel(R) Ethernet Controller`, Bluetooth and a pile of virtual tunnels — no WiMAX radio. A 2010 laptop with an `Intel Centrino Advanced-N + WiMAX 6250` would have listed one here, and Windows would have managed it as a mobile-broadband interface." },
+      { "os": "any", "title": "Read the amendment timeline", "do": "Open the Wikipedia article on IEEE 802.16 and walk the amendments table from the 2001 original to 802.16m.", "expect": "You will find the 10-66 GHz line-of-sight origin, 802.16e-2005's scalable OFDMA from `1.25 MHz to 20 MHz` with up to `2048` subcarriers, and 802.16m's IMT-Advanced target of `100 Mbit/s` mobile and `1 Gbit/s` fixed, approved in March 2011." }
+    ]
+  },
+  "prompts": [
+    "Both WiMAX and LTE use OFDMA, MIMO and HARQ. What did LTE do differently at the ecosystem level to win by 2010?",
+    "Why does TDD suit asymmetric broadband better than FDD, and what does the DL:UL split cost a voice-heavy cell?",
+    "Compare WiMAX's five QoS service classes with LTE's QCI bearers: what survived into 5G?"
+  ],
+  "related": ["wifi", "cellular", "nbiot", "satellite"],
+  "references": [
+    { "label": "IEEE 802.16 — Wikipedia", "url": "https://en.wikipedia.org/wiki/IEEE_802.16" },
+    { "label": "WiMAX — Wikipedia", "url": "https://en.wikipedia.org/wiki/WiMAX" }
+  ]
+}

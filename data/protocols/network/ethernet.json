@@ -1,0 +1,98 @@
+{
+  "id": "ethernet",
+  "name": "Ethernet",
+  "short": "Ethernet",
+  "family": "network",
+  "lineage": "ethernet",
+  "core": true,
+  "year": 1980,
+  "status": "current",
+  "statusNote": "The default wire of every LAN, data center and AI cluster",
+  "type": "Framed, address-based link layer over switched point-to-point serial links",
+  "width": "1 serial medium per link; the MAC frame is variable length, 64 to 1518 bytes (jumbo to ~9000)",
+  "pins": "RJ45 jacks on twisted pair (2 pairs at 10/100 Mb/s, all 4 at 1G+), SFP/QSFP/OSFP cages for fiber and direct-attach copper. 10BASE5 used thick coax with vampire taps and an AUI drop cable; 10BASE2 used thin coax with BNC T-connectors.",
+  "domains": ["lan", "wan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 10, "peakOneWay": 1600000, "note": "Line rate of one link in one direction; coax and hub-era versions ran half duplex, switched twisted pair and fiber run full duplex. Single-lane 25G (802.3by-2016) and 50G (802.3cd-2018) variants sit between the 10G and 40G/100G tiers. Payload is a few percent below line rate after coding overhead." },
+  "versions": [
+    { "year": 1980, "label": "DIX Ethernet · 10 Mb/s coax · CSMA/CD", "oneWay": 10, "duplex": "half" },
+    { "year": 1983, "label": "IEEE 802.3 · 10BASE5 (10BASE2 thin coax in 1985)", "oneWay": 10, "duplex": "half" },
+    { "year": 1990, "label": "802.3i · 10BASE-T twisted pair star", "oneWay": 10, "duplex": "half" },
+    { "year": 1995, "label": "802.3u · 100BASE-TX Fast Ethernet", "oneWay": 100, "duplex": "half" },
+    { "year": 1997, "label": "802.3x · switched full duplex + PAUSE frames", "oneWay": 100, "duplex": "full" },
+    { "year": 1999, "label": "802.3ab · 1000BASE-T over Cat 5", "oneWay": 1000, "duplex": "full" },
+    { "year": 2002, "label": "802.3ae · 10GBASE-R, 64b/66b coding", "oneWay": 10000, "duplex": "full" },
+    { "year": 2010, "label": "802.3ba · 40G and 100G", "oneWay": 100000, "duplex": "full" },
+    { "year": 2017, "label": "802.3bs · 200G/400G on 50G PAM4 lanes + RS-FEC", "oneWay": 400000, "duplex": "full" },
+    { "year": 2024, "label": "802.3df · 800 Gigabit Ethernet", "oneWay": 800000, "duplex": "full" },
+    { "year": 2026, "label": "802.3dj · 1.6 Tb/s on 200G PAM4 lanes", "oneWay": 1600000, "duplex": "full" }
+  ],
+  "mentalModel": "A frame with a destination address that switches forward hop by hop. Born as everyone shouting on one coax, reborn in the late 1990s as millions of private point-to-point links, each 10 or 100 times faster than the last.",
+  "whyInvented": "Xerox PARC's Alto workstations shared a laser printer and each other's disks. Metcalfe and Boggs built the Experimental Alto Ethernet in 1973; DEC, Intel and Xerox productized it in 1980 because minicomputer networks were a mess of vendor-specific links.",
+  "coreTradeoff": "Best-effort delivery with no bandwidth or latency guarantee, bought with enormous cheapness: a technology that scales by factor-of-ten jumps while the frame format from 1980 stays byte-identical.",
+  "aiAngle": "AI clusters live on Ethernet twice: InfiniBand-style RoCE fabrics and scale-out storage are both Ethernet under the hood, and every GPU node also has 1–10 Gb/s of it for control. Reading a training-cluster topology means reading EtherTypes, VLANs and priority tags.",
+  "solved": "Turned a printer-sharing coax into the one link layer that spans 1 Mb/s homes and 1.6 Tb/s AI backbones.",
+  "changed": "Introduced carrier sense with collision detection (CSMA/CD): listen, transmit, and back off a random time when two stations collide.",
+  "aged": "Very well: the coax medium and CSMA/CD died, but the 1980 frame format, addresses and checksum are unchanged through 1.6 Tb/s.",
+  "problems": {
+    "physical": { "approach": "Multi-level (PAM)", "summary": "Started as baseband Manchester coding on shared coax. Since 1995 it has been multilevel: 100BASE-TX uses 4B/5B over MLT-3, 1000BASE-T uses PAM5 on all four pairs, 10G–100G lanes are differential NRZ with 64b/66b coding, and 50G-per-lane speeds (400G/800G/1.6T) use PAM4 with Reed-Solomon FEC. Twisted pair today, fiber in data centers." },
+    "framing": { "approach": "Preamble & length", "summary": "Seven preamble bytes plus the SFD byte train the receiver's clock, then the frame: 6-byte destination and source MAC addresses, a Type/Length field, 46–1500 bytes of payload and a 4-byte CRC-32 FCS. Frames shorter than 64 bytes are padding; 12 bytes of silence (the interframe gap) separate frames." },
+    "topology": { "approach": "Switched fabric", "summary": "Coax was a multidrop bus; 10BASE-T put a repeater hub at the center of a star; since the late 1990s switches join point-to-point links and learn which port holds which 48-bit MAC address. Modern data centers are trees and leaf-spine fabrics of such switches." },
+    "access": { "approach": "CSMA/CD", "summary": "On shared coax and hubs, a station listened, transmitted, and stopped on collision, backing off a random multiple of the 512-bit slot time. On switched full-duplex links there is nothing to arbitrate — each link serves exactly one pair. The shared-medium era is gone but the name stuck." },
+    "discovery": { "approach": "Auto-negotiation", "summary": "Since 100BASE-TX the two PHYs exchange code words in fast link pulses and settle on the highest common speed, duplex mode and flow control. Before that you set the speed and duplex by hand, and mismatches silently strangled throughput. IP and VLAN addresses come from higher layers (DHCP, LLDP)." },
+    "flow": { "approach": "PAUSE frames", "summary": "802.3x defined a MAC control frame that asks the far end to stop sending for a number of quanta. Most LANs leave it off and let TCP pace the traffic; data centers add priority flow control (802.1Qbb) so a congested class pauses selectively — which is what RoCE depends on." },
+    "error": { "approach": "CRC (detect only)", "summary": "The FCS is a CRC-32 over the frame. A bad frame is dropped; recovery is somebody else's problem (usually TCP's retransmission). At 200G+ the PAM4 lanes add Reed-Solomon FEC ahead of the MAC to repair symbol errors on the fly." },
+    "timing": { "approach": "Embedded clock", "summary": "Every PHY recovers the sender's clock from data transitions — Manchester, 4B/5B, 64b/66b and scramblers exist to guarantee enough edges. There is no latency or bandwidth promise; when one is needed, TSN (802.1Qbv gates over synced clocks) is bolted on top." },
+    "tunneling": { "approach": "Tagged frames", "summary": "The 802.1Q header after the source address carries a VLAN id and three priority bits; the priority bits are how AVB/TSN stream classes mark themselves. QinQ stacking, MAC-in-MAC (802.1ah) and MPLS over EtherType all ride the same trick." },
+    "software": { "approach": "Descriptor rings", "summary": "The driver fills memory with descriptors pointing at packet buffers and rings the NIC's doorbell; the NIC DMAs frames in and out and raises interrupts. Modern NICs add receive-side scaling queues so several CPUs take packets in parallel." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The Ethernet II frame (unchanged since 1980) and the 802.1Q tag TSN rides in",
+    "rows": [
+      {
+        "name": "Ethernet II frame",
+        "fields": [
+          { "label": "Preamble + SFD (8 B)", "size": "8 B", "w": 2, "role": "timing" },
+          { "label": "Destination MAC", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "Source MAC", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "EtherType (0x0800 IP, 0x0806 ARP)", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Payload 46–1500 B", "size": "46–1500 B", "w": 6, "role": "data" },
+          { "label": "FCS CRC-32", "size": "4 B", "w": 1, "role": "error" }
+        ]
+      },
+      {
+        "name": "With an 802.1Q tag after the source address",
+        "fields": [
+          { "label": "TPID 0x8100", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "PCP priority (3 b) + DEI + VLAN id", "size": "2 B", "w": 2, "role": "control" },
+          { "label": "Original EtherType", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Payload", "size": "46–1500 B", "w": 6, "role": "data" }
+        ]
+      }
+    ],
+    "notes": ["The preamble, SFD, FCS and the 12-byte interframe gap are added and stripped by the NIC; software never sees them. In an 802.3 (not DIX) frame the Type/Length field carries a length and an 802.2 LLC header follows."]
+  },
+  "tryIt": {
+    "intro": "Ethernet is the easiest protocol to inspect because every PC has a port. The NIC hides the preamble, FCS and interframe gap — anything from the destination address up is what software sees.",
+    "steps": [
+      { "os": "windows", "title": "Show speed and duplex of every port", "cmd": "Get-NetAdapter -Physical | Select-Object Name, LinkSpeed, FullDuplex", "expect": "One row per NIC, for example `Ethernet  1 Gbps  True` — FullDuplex True means a switched full-duplex link with no collisions possible." },
+      { "os": "linux", "title": "Show the negotiated link parameters", "cmd": "ethtool eth0", "expect": "`Speed: 1000Mb/s`, `Duplex: Full`, `Link detected: yes` plus the capabilities each end advertised during auto-negotiation. Replace `eth0` with your interface name from `ip link`." },
+      { "os": "linux", "title": "Check whether PAUSE flow control is on", "cmd": "ethtool -a eth0", "expect": "`RX: On / TX: On` (or Off) — the 802.3x pause settings auto-negotiated with the switch." },
+      { "os": "any", "title": "Watch real frames in Wireshark", "do": "Start a capture on your active interface, browse one web page, then filter with `arp || dns`.", "expect": "Frames showing destination MAC, source MAC, EtherType and payload. Note what is missing: the preamble, FCS and interframe gap never reach software because the NIC adds and strips them in hardware." }
+    ]
+  },
+  "prompts": [
+    "Why did switched full duplex kill CSMA/CD, and what does the slot time still govern today?",
+    "Compare Ethernet's 802.1Q priority bits with InfiniBand's virtual lanes for lossless traffic.",
+    "What does 64b/66b coding buy over 8b/10b at 10G, and why did PAM4 plus RS-FEC become the answer at 200G per lane?"
+  ],
+  "related": ["tsn", "tcp", "tokenring", "infiniband", "aloha", "roce"],
+  "references": [
+    { "label": "IEEE 802.3 Ethernet Working Group", "url": "https://www.ieee802.org/3/" },
+    { "label": "Ethernet frame — Wikipedia", "url": "https://en.wikipedia.org/wiki/Ethernet_frame" }
+  ]
+}

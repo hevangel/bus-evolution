@@ -1,0 +1,70 @@
+{
+  "id": "agp",
+  "name": "AGP (Accelerated Graphics Port)",
+  "short": "AGP",
+  "family": "parallel",
+  "lineage": "agp",
+  "core": false,
+  "year": 1997,
+  "status": "obsolete",
+  "statusNote": "Replaced by PCIe x16 slots from about 2004",
+  "type": "Point-to-point parallel graphics link",
+  "width": "32-bit, 66 MHz base clock, pumped 1x-8x",
+  "pins": "124 pins (132 with the Pro power extension): PCI-derived AD/C/BE lines plus PIPE#, SBA0-SBA7 sideband address lines, ST[2:0] status, differential AD_STB strobes and a keyed slot so a 3.3 V card cannot enter a 1.5 V socket.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 2133, "peakOneWay": 17067, "note": "One point-to-point link, one transfer at a time; line rate = 66 MHz x 32 bits x transfer multiplier (1x-8x)" },
+  "versions": [
+    { "year": 1997, "label": "AGP 1.0 · 1x · 266 MB/s", "oneWay": 2133 },
+    { "year": 1998, "label": "AGP 2.0 · 4x · 1066 MB/s", "oneWay": 8533 },
+    { "year": 2002, "label": "AGP 3.0 · 8x · 2133 MB/s", "oneWay": 17067 }
+  ],
+  "mentalModel": "A dedicated lane built solely for the graphics card, so 3D texture fetches stop queuing behind sound cards and hard drives on shared PCI.",
+  "whyInvented": "3D games were saturating the 133 MB/s shared PCI bus. AGP let the GPU pipeline many requests and stream textures directly out of system RAM.",
+  "coreTradeoff": "Optimal for exactly one graphics card and nothing else — which forced motherboards to keep both AGP and PCI slots.",
+  "aiAngle": "AGP's GART (Graphics Address Remapping Table) was an early form of scatter-gather virtual memory for accelerators — the ancestor of the modern IOMMU and of GPU unified memory.",
+  "solved": "3D GPUs were saturating shared PCI bandwidth while competing with disk and network traffic.",
+  "changed": "Gave the graphics card a dedicated pipelined port to system memory, with the GART translating virtual texture addresses.",
+  "aged": "As designed: it served for about seven years, until PCIe replaced both AGP and PCI.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "32 single-ended data lines at a 66 MHz base clock; the 2x/4x/8x modes move 2, 4 or 8 transfers per clock, timed by differential source-synchronous strobes (AD_STB) sent with the data." },
+    "framing": { "approach": "Control-line handshake", "summary": "Non-pipelined operations use PCI-style FRAME#/IRDY#/TRDY# cycles; pipelined AGP operations are requested on PIPE# or via the SBA port and tracked with ST[2:0] status codes that report queue state." },
+    "topology": { "approach": "Point-to-point", "summary": "Exactly two ends: the core-logic (Northbridge) port and one graphics card behind a dedicated PCI-to-AGP bridge — no other device may join the link." },
+    "access": { "approach": "None (point-to-point)", "summary": "There is nothing to arbitrate on the AGP link itself: one card owns the port. Pipelined requests from the card are simply queued; the PCI side behind the bridge keeps its own arbitration." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "The card appears as device 0 on its dedicated PCI-to-AGP bridge and enumerates with ordinary PCI configuration reads; an AGP capability block states supported rates, sideband addressing and request-queue depth." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "Pipelined requests queue to a depth set in the capability registers, the core logic throttles the card through its buffer status, and each data phase still moves only when both sides are ready." },
+    "error": { "approach": "Parity", "summary": "Inherited PCI's PAR/PERR#/SERR# scheme unchanged: one even-parity bit over the data lines, with errors reported upward rather than repaired." },
+    "timing": { "approach": "Common clock", "summary": "All signals sample on a 66 MHz clock derived from the system clock; the pumped modes use forwarded differential strobes so data can run at 266-533 MT/s without a faster shared clock." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Command and status encodings carry memory reads, writes and flushes; with sideband addressing the core logic streams addresses to the card on 8 SBA lines so the AD bus carries data continuously." },
+    "software": { "approach": "Memory-mapped registers", "summary": "The driver programs the card through BARs and fills the GART table in main memory, so the card fetches scattered texture pages as if memory were contiguous." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One card, one port, pipelined requests",
+    "left": { "label": "Core logic (Northbridge)", "sub": "GART + AGP port" },
+    "right": { "label": "Graphics card", "sub": "device 0.0 behind the bridge" },
+    "wires": [
+      { "label": "AD[31:0] + C/BE#[3:0]", "dir": "both", "note": "data and addresses, 266-533 MT/s under strobes" },
+      { "label": "SBA[7:0] address stream", "dir": "right" },
+      { "label": "PIPE#/REQ#/GNT#/ST[2:0]", "dir": "both" }
+    ]
+  },
+  "tryIt": {
+    "intro": "AGP slots are gone, but its two signature ideas — PCI-style enumeration and a dedicated accelerator port — are on every current machine.",
+    "steps": [
+      { "os": "windows", "title": "The card still enumerates like PCI", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*' | ForEach-Object { [pscustomobject]@{ Name = $_.FriendlyName; Id = $_.InstanceId; Where = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_LocationInfo).Data } }", "expect": "The GPU shows a location like `PCI bus 1, device 0, function 0` — exactly where an AGP card sat behind its bridge, using plain PCI configuration space." },
+      { "os": "linux", "title": "See the bridge that hosted it", "cmd": "lspci | grep -i bridge", "expect": "Lines such as `00:01.0 PCI bridge: Intel Corporation ...` — the AGP slot of 1998 lived behind exactly this kind of bridge." }
+    ]
+  },
+  "prompts": [
+    "Why did AGP introduce Sideband Addressing instead of keeping PCI's multiplexed phases?",
+    "How does AGP's GART conceptually relate to modern IOMMU / GPU unified virtual memory?"
+  ],
+  "related": ["pci", "vlb", "pcie1", "pcix"],
+  "references": [
+    { "label": "AGP — Wikipedia", "url": "https://en.wikipedia.org/wiki/AGP" }
+  ]
+}

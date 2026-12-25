@@ -1,0 +1,83 @@
+{
+  "id": "mbus",
+  "name": "M-Bus (EN 13757 metering bus)",
+  "short": "M-Bus",
+  "family": "field",
+  "lineage": "mbus",
+  "core": false,
+  "year": 2002,
+  "status": "current",
+  "statusNote": "Standard wiring for heat, water and energy submetering in Europe; Wireless M-Bus serves battery meters",
+  "type": "Two-wire current-modulated bus for meter reading, with an 868/169 MHz radio variant",
+  "width": "2 wires (bus), polarity free for slaves",
+  "pins": "No connector is standardised: the master drives the bus at 36 V nominal (24 V for a space), slaves tap in through a diode bridge and a series resistor so a shorted meter cannot kill the segment. About 250 unit loads of 1.5 mA per master segment.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper", "wireless"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0096, "peakOneWay": 0.1, "note": "One M-Bus segment, one direction. Wired: the master may run 300 to 9600 bit/s (2400 bit/s is common) — the ladder uses the top speed. Wireless M-Bus: the T and C modes at 868 MHz carry 100 kb/s; S mode runs 32.768 kb/s for battery meters, R mode is the repeater mode, and N mode at 169 MHz was added in 2013; radio frames are AES-encrypted. Year = first edition of each standard part (EN 13757-2 in 2002, EN 13757-4 in 2005); the wired bus itself was designed in the early 1990s by Horst Ziegler with Texas Instruments and Techem." },
+  "versions": [
+    { "year": 2002, "label": "EN 13757-2 · 9600 bit/s", "oneWay": 0.0096 },
+    { "year": 2005, "label": "Wireless M-Bus (EN 13757-4) · 100 kb/s", "oneWay": 0.1 }
+  ],
+  "mentalModel": "A party line for meters that doubles as their power supply: the master's 36 V feeds every slave, slaves answer by drawing extra current, and a `0x68`...`0x16` envelope frames the numbers you bill on.",
+  "whyInvented": "Utility companies wanted to read water, heat and electricity meters without entering homes, and meters sit in basements or run on batteries. Horst Ziegler of the University of Paderborn, with Texas Instruments Deutschland and Techem, designed a two-wire bus around 1992 that both powers the slaves and reads them; it later became EN 13757-2 and -3.",
+  "coreTradeoff": "Bus power and a simple two-wire installation reaching every meter in a building, in exchange for 9600 bit/s, about 250 unit loads per segment and a poll-and-answer rhythm that reads the whole segment in seconds.",
+  "aiAngle": "Submetering and smart-metering backends still ingest M-Bus and Wireless M-Bus telegrams — DIF/VIF records and AES-encrypted radio frames get decoded by open-source libraries inside billing and analytics pipelines. Recognising a `0x68` frame in a hex dump is still a useful debugging skill.",
+  "solved": "Gave every utility meter one two-wire bus that powers the meters and reads them all from one master.",
+  "changed": "Made meter data self-describing: a DIF/VIF pair tags each value with its function and engineering unit, so a telegram explains what its numbers mean.",
+  "aged": "Very well: the same `0x68` telegrams still run in basements, now joined by an encrypted radio variant.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "The master signals by voltage: 36 V is mark (1), about 24 V is space (0). Slaves signal by current: idle they draw at most 1.5 mA (mark); for a 0 they draw 11-20 mA more. Current modulation is why slaves can be bus-powered and why the master needs a large supply budget." },
+    "framing": { "approach": "Start & stop bits", "summary": "Each byte is an 8E1 UART character (start, 8 data, even parity, stop). Telegrams sit in IEC 60870-5 FT1.2 envelopes: a short frame `0x10 C A CS 0x16`, or a long frame `0x68 L L 0x68 C A CI data CS 0x16`, with the length byte sent twice as a guard. A lone `0xE5` acknowledges." },
+    "topology": { "approach": "Multidrop", "summary": "One twisted pair threads through the building; slaves connect through a diode bridge (either polarity) and a 430 ohm series resistor so a shorted meter cannot kill the bus. A segment carries about 250 unit loads of 1.5 mA; repeaters extend the reach beyond the 350 m nominal." },
+    "access": { "approach": "Master–slave", "summary": "The master polls each primary address 1-250 in turn and reads the reply; slaves never speak unprompted, though a slave can set the ACD bit to demand a priority read. Address 0xFD reaches slaves by secondary addressing instead." },
+    "discovery": { "approach": "Fixed addresses", "summary": "Each meter carries a primary address 1-250 set at installation. For devices whose address is unknown, secondary addressing interrogates by an 8-byte identity — manufacturer code, serial number, version — and the master narrows candidates until one answers." },
+    "flow": { "approach": "None", "summary": "One telegram out, one answer back; a master that got no reply repeats with the FCB (frame count bit) flipped. There is no window or credit — a meter read is a single exchange, and silence for 330 bit periods plus 50 ms means failure." },
+    "error": { "approach": "Checksum", "summary": "The FT1.2 checksum is the sum of control, address, CI and data bytes modulo 256, and each byte carries even parity. A slave answers only telegrams that match its address and pass the checksum; anything else gets silence, which the master reads as an error." },
+    "timing": { "approach": "No guarantees", "summary": "Reads happen on a schedule — hourly, daily, monthly — and the bus is quiet between polls. Load-profile data at 15-minute intervals still fits easily at 2400 bit/s, because nothing competes for the medium." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "In the variable data structure every record opens with DIF and VIF codes that tag the value: function (instantaneous, cumulative, maximum), data type and engineering unit (m³, kWh, litres). One telegram is a little self-describing database." },
+    "software": { "approach": "Port I/O", "summary": "The master typically hangs off a serial or USB port (or an IP gateway), and open-source stacks such as libmbus decode frames byte by byte. EN 13757-3 defines which CI codes select the fixed or variable application structure." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "FT1.2 long frame and one variable data record",
+    "rows": [
+      { "name": "Long frame", "fields": [
+        { "label": "Start 0x68", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "Length L, L again", "size": "2 B", "w": 1, "role": "control" },
+        { "label": "0x68 again", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "C (control code)", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "A (address 1-250)", "size": "1 B", "w": 1, "role": "addr" },
+        { "label": "CI (data type)", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "Payload ≤252 B", "size": "L-3 B", "w": 4, "role": "data" },
+        { "label": "Checksum", "size": "1 B", "w": 1, "role": "error" },
+        { "label": "Stop 0x16", "size": "1 B", "w": 1, "role": "control" }
+      ] },
+      { "name": "Variable record", "fields": [
+        { "label": "DIF (type, function)", "size": "1+ B", "w": 1, "role": "control" },
+        { "label": "VIF (unit)", "size": "1+ B", "w": 1, "role": "control" },
+        { "label": "Value (often BCD)", "size": "1-12 B", "w": 3, "role": "data" }
+      ] }
+    ],
+    "notes": ["The fixed data structure is the same envelope with C, A, CI and four BCD value bytes. Address 0xFD selects by secondary identity instead."]
+  },
+  "tryIt": {
+    "intro": "M-Bus hardware is a rack in a basement, but the protocol is fully documented on free pages, and its frames are short enough to read by eye.",
+    "steps": [
+      { "os": "any", "title": "Read the physical-layer rules", "do": "Open m-bus.com, the M-Bus Organization site, and read its physical-layer and telegram-format pages.", "expect": "You will find the 36 V mark / 24 V space voltage signalling, the 1.5 mA unit load, the 11-20 mA space current, the 300-9600 bit/s rates and the `0x68`...`0x16` FT1.2 envelopes." },
+      { "os": "any", "title": "Compare the four telegram types", "do": "Open the Meter-Bus page on Wikipedia and find the packet types table.", "expect": "Four types: acknowledgement `0xE5`, short frame `0x10 C A CS 0x16`, long frame `0x68 L L 0x68 C A CI data CS 0x16` and control frame — with the C-field bits (FCB, ACD, DFC) spelled out bit by bit." }
+    ]
+  },
+  "prompts": [
+    "Why does a meter answer by drawing more current instead of by driving a voltage, and what does that cost the master?",
+    "How do DIF and VIF codes make an M-Bus telegram self-describing, compared with a fixed register map like Modbus?",
+    "Wireless M-Bus replaced the wire with 868 MHz radios and AES. Which metering requirements made encryption essential there?"
+  ],
+  "related": ["hart", "iolink", "rs485", "lora"],
+  "references": [
+    { "label": "Meter-Bus — Wikipedia", "url": "https://en.wikipedia.org/wiki/Meter-Bus" },
+    { "label": "M-Bus Organization", "url": "https://www.m-bus.com/" }
+  ]
+}

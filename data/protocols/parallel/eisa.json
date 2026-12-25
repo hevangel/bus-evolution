@@ -1,0 +1,68 @@
+{
+  "id": "eisa",
+  "name": "EISA (Extended ISA)",
+  "short": "EISA",
+  "family": "parallel",
+  "core": false,
+  "year": 1988,
+  "status": "obsolete",
+  "statusNote": "Extinct; a few late server boards shipped with it into the mid-1990s",
+  "type": "Synchronous shared parallel bus",
+  "width": "32-bit @ 8.33 MHz",
+  "pins": "198 contacts in a double-depth edge connector: the upper row is a complete 16-bit ISA slot, the lower row adds D16-D31, LA17-LA31, EXRDY, MSBURST#/SLBURST# and per-slot configuration lines.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 267, "peakOneWay": 267, "note": "Whole shared bus, one transaction at a time; line rate = 8.33 MHz x 32 bits (33 MB/s in burst mode)" },
+  "versions": [
+    { "year": 1988, "label": "EISA 1.0 · 32-bit @ 8.33 MHz · 33 MB/s", "oneWay": 267 }
+  ],
+  "mentalModel": "An industry coalition's compatibility hack: keep old ISA cards working in the top half of the slot while adding 32-bit burst power underneath.",
+  "whyInvented": "The 'Gang of Nine' PC clone makers refused to pay IBM's MCA licensing fees and needed a royalty-free 32-bit bus for servers.",
+  "coreTradeoff": "Kept ISA compatibility and avoided royalties, but inherited ISA's fixed 8.33 MHz clock ceiling, which capped bandwidth from day one.",
+  "aiAngle": "A case study in consortium-driven defensive standards: useful bridge technology while waiting for a clean-sheet redesign (which arrived as PCI).",
+  "solved": "Delivered 32-bit burst transfers and software auto-configuration without paying IBM's MCA royalties.",
+  "changed": "Used a double-height connector that stayed backward-compatible with ISA cards.",
+  "aged": "Reasonably: a few years in servers, then erased by PCI, which offered more bandwidth at similar cost.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "Single-ended TTL on 198 contacts; the lower connector rows add the second data word, extended address lines and burst control, with a keyslot that prevents ISA cards from touching them." },
+    "framing": { "approach": "Control-line handshake", "summary": "Each cycle has a START phase and a CMD phase; MSBURST#/SLBURST# negotiate burst streams that move a word per clock, while legacy cards see plain ISA cycles." },
+    "topology": { "approach": "Multidrop", "summary": "One shared bus on the motherboard with up to about eight slots; each slot also owns a private configuration I/O range keyed by slot number." },
+    "access": { "approach": "Central arbiter", "summary": "A central arbiter rotates priority among the CPU, the DMA controllers and EISA bus masters, in mixed modes that keep ISA-style DMA alive alongside 32-bit masters." },
+    "discovery": { "approach": "Software ID registers", "summary": "Each slot decodes a private block at I/O 0xC00-0xCFF (offset by slot number) containing a 32-bit product ID; the EISA Configuration Utility reads it and records the chosen IRQ/DMA/memory setup in NVRAM." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "EXRDY stretches cycles for slow cards, exactly as IOCHRDY does on ISA; cards that negotiate burst mode instead stream without ready delays." },
+    "error": { "approach": "None", "summary": "No parity or CRC on bus data. A bus timeout aborts stuck cycles, and the inherited ISA IOCHCK# line still raises an NMI for gross failures." },
+    "timing": { "approach": "Common clock", "summary": "A fixed 8.33 MHz clock, chosen so ISA cards keep working; the 32-bit burst mode moves a word every clock within that one speed." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Per-slot AEN lines, M/-IO and the slot-keyed configuration ranges distinguish CPU, DMA, ISA and EISA traffic sharing the same wires." },
+    "software": { "approach": "Port I/O", "summary": "Devices live in the same x86 I/O-port space as ISA cards, with slot-specific configuration ranges on top; transfers use DMA or bus mastering as before." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "ISA above, 32-bit burst below",
+    "ends": ["CPU + EISA bridge/arbiter", "Bus end"],
+    "label": "EISA · D[31:0] · LA[31:0] · START/CMD · MSBURST#/SLBURST# · EXRDY · 8.33 MHz",
+    "nodes": [
+      { "label": "Slot 1", "sub": "ISA card" },
+      { "label": "Slot 2", "sub": "EISA SCSI" },
+      { "label": "Slot 3", "sub": "EISA Ethernet" },
+      { "label": "Slot 4", "sub": "ISA card" }
+    ]
+  },
+  "tryIt": {
+    "intro": "EISA hardware is gone, but the double-depth slot trick and its configuration model are worth seeing once.",
+    "steps": [
+      { "os": "any", "title": "See the slot", "do": "Open the photographs on Wikipedia's EISA article: a double-depth connector whose offset keyslot lets an ISA card rest on the upper contacts only.", "expect": "An ISA card physically cannot reach the 32-bit rows — backward compatibility enforced by plastic." },
+      { "os": "linux", "title": "The style it automated", "cmd": "sudo cat /proc/ioports", "expect": "Named I/O ranges such as `0cf8-0cff : PCI conf1`; the EISA Configuration Utility was the first mass-market version of what PCI enumeration does automatically." }
+    ]
+  },
+  "prompts": [
+    "How did EISA's double-depth connector physically prevent shorts from legacy ISA cards?",
+    "Why couldn't EISA scale to keep up with 1990s graphics and CPU speeds?"
+  ],
+  "related": ["isa16", "mca", "vlb", "pci"],
+  "references": [
+    { "label": "EISA — Wikipedia", "url": "https://en.wikipedia.org/wiki/EISA" }
+  ]
+}

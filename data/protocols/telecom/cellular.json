@@ -1,0 +1,92 @@
+{
+  "id": "cellular",
+  "name": "Cellular (1G to 5G)",
+  "short": "Cellular",
+  "family": "telecom",
+  "lineage": "cellular",
+  "core": false,
+  "year": 1979,
+  "status": "current",
+  "statusNote": "The only protocol family here that ships in billions of devices; 5G keeps adding releases while 2G/3G shut down",
+  "type": "Licensed-spectrum radio with a base-station-scheduled air interface (FM, TDMA, CDMA, then OFDMA)",
+  "width": "One radio carrier per cell, shared by many devices; LTE subframe 1 ms, NR slots from 1 ms down",
+  "pins": "No pins - the air interface is licensed spectrum. The device side is antennas plus a SIM/eSIM that authenticates to the operator; towers discipline their timing from GNSS or network references.",
+  "domains": ["wan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "star",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 0.01, "peakOneWay": 20000, "note": "The 1G entry is the 10 kb/s FSK control channel (voice was analog FM); the peak is 5G's IMT-2020 requirement of 20 Gb/s downlink. These are headline figures - a 5G user-experienced rate is specified as 100 Mbit/s at the 5th percentile." },
+  "versions": [
+    { "year": 1979, "label": "1G · NTT Tokyo 1979, NMT 1981, AMPS 1983 · analog FM voice, 10 kb/s FSK control", "oneWay": 0.01 },
+    { "year": 1991, "label": "2G GSM · TDMA, GMSK · 13 kb/s speech / 9.6 kb/s data", "oneWay": 0.013 },
+    { "year": 2000, "label": "2.5G GPRS · packet data · 171.2 kb/s theoretical", "oneWay": 0.1712 },
+    { "year": 2001, "label": "3G W-CDMA (NTT DoCoMo FOMA, Oct 2001) · 384 kb/s", "oneWay": 0.384 },
+    { "year": 2002, "label": "cdma2000 1xEV-DO (SK Telecom, Jan 2002) · 2.4 Mb/s", "oneWay": 2.4576 },
+    { "year": 2006, "label": "3.5G HSPA · 14.4 Mb/s down, 5.76 up", "oneWay": 14.4 },
+    { "year": 2009, "label": "4G LTE (TeliaSonera, Dec 2009) · OFDMA · up to 300 Mb/s down (4x4, 20 MHz)", "oneWay": 300 },
+    { "year": 2013, "label": "LTE-Advanced · carrier aggregation, MIMO · 1 Gb/s class", "oneWay": 1000 },
+    { "year": 2019, "label": "5G NR · large-scale launches 2019 (Rel-15 frozen 2018) · 20 Gb/s requirement", "oneWay": 20000 }
+  ],
+  "mentalModel": "A radio schedule run by the tower: the operator owns licensed spectrum, the base station decides every millisecond who transmits to whom, and each generation swaps the trick - analog FM, TDMA slots, CDMA spreading, then OFDMA subcarriers - while handover keeps the connection alive as you drive.",
+  "whyInvented": "Car telephones were trunk-bound: one high-power transmitter per city and a handful of channels. Bell Labs' cellular idea - many low-power towers reusing frequencies - needed towers to hand calls off cleanly, so the first commercial systems (NTT in Tokyo 1979, NMT 1981, AMPS 1983) built handover into the network itself.",
+  "coreTradeoff": "Mobility with coverage for everyone on scarce licensed spectrum, paid for with heavy infrastructure, operator control of every scheduled transmission, and headline rates that only a stationary user beside the tower ever sees.",
+  "aiAngle": "Field AI - drones, cameras, vehicles - connects through LTE/NR modules whose throughput collapses with signal quality; knowing that the base station, not your device, schedules every uplink explains most 'works in the lab, fails in the field' stories.",
+  "solved": "Turned one-city car telephones into pocket service that survives driving at highway speed across hundreds of cells.",
+  "changed": "Made handover a network protocol and put the base station in charge of the air-interface schedule, generation after generation.",
+  "aged": "Relentlessly forward: roughly a 10-100x headline-rate jump per decade; 1G's towers are museum pieces but the cellular idea - cells, handover, licensed scheduling - is intact in 5G.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Voice began as analog FM in 25-30 kHz channels; 2G used GMSK on TDMA carriers; 3G spread users over 5 MHz W-CDMA (or 1.25 MHz IS-95/cdma2000) channels; 4G/5G send OFDMA subcarriers - LTE 15 kHz, NR scalable 15-960 kHz. Bands run from sub-1 GHz to FR2 millimeter wave above 24 GHz." },
+    "framing": { "approach": "Preamble & length", "summary": "Every generation frames the air: GSM frames of 8 slots, LTE subframes of 1 ms (two slots of 7 OFDM symbols), NR slots scaled by numerology. Reference signals (GSM training sequences, LTE DMRS, NR SSB) are the preamble that lets the receiver lock before the scheduled block." },
+    "topology": { "approach": "Star / tree", "summary": "Every device in a cell talks to one base station (star); base stations aggregate into controllers and the core (tree); and cells overlap in a honeycomb so **handover** simply moves a device's star membership. Direct device-to-device exists only as sidelink exceptions." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "The base station owns both directions: downlink OFDMA grants per subframe, uplink SC-FDMA grants after a scheduling request. Contention appears only at initial access (a random-access preamble), and 3G's CDMA instead let all users share the same time and frequency under spreading codes." },
+    "discovery": { "approach": "Network protocols", "summary": "The device hunts the strongest cell, decodes its broadcasts (GSM BCCH, LTE MIB/SIB, NR SSB), then registers, authenticates against the SIM (AKA), and negotiates capabilities - voice codecs, band combinations, features - before any user data flows." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "The scheduler never grants more than the bearer's QoS allows, HARQ retransmissions and RLC acknowledgements repair residual errors, and admission control refuses a new bearer rather than overbooking the cell." },
+    "error": { "approach": "FEC + CRC", "summary": "Turbo codes (3G/4G) and LDPC/polar codes (5G) repair most errors on the fly, a CRC tails every transport block, and HARQ soft-combines the retransmissions that still fail. Rate adaptation trades throughput to hold the residual error rate near zero." },
+    "timing": { "approach": "Time-synchronized", "summary": "Cells run on network-synchronized clocks (GNSS disciplining is common at towers) so frames, handovers and interference coordination line up. The system promises latency classes - 5G's URLLC targets about 1 ms - rather than raw bandwidth." },
+    "tunneling": { "approach": "Time-division", "summary": "The air interface is one shared pipe sliced per user per millisecond. Bearers with QoS flows divide it further, 5G network slicing partitions whole virtual networks, and voice rides as ordinary IP packets (VoLTE) instead of a dedicated channel." },
+    "software": { "approach": "Kernel network stack", "summary": "To the OS the modem is a network interface: `netsh mbn` on Windows or ModemManager (`mmcli`) on Linux expose signal, bearer and technology; above that it is ordinary TCP/IP, with the modem firmware handling the air schedule invisibly." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "What a bit crosses on the air interface: LTE vs 5G NR",
+    "stacks": [
+      {
+        "name": "LTE (2009)",
+        "layers": [
+          { "label": "PDCP", "sub": "ciphering, ROHC header compression" },
+          { "label": "RLC", "sub": "segmentation, ARQ retransmit" },
+          { "label": "MAC", "sub": "HARQ, per-subframe scheduling" },
+          { "label": "PHY", "sub": "OFDMA down / SC-FDMA up, resource blocks" }
+        ]
+      },
+      {
+        "name": "5G NR (2019)",
+        "layers": [
+          { "label": "SDAP", "sub": "QoS flow to bearer mapping (new)" },
+          { "label": "PDCP", "sub": "ciphering, header compression" },
+          { "label": "RLC", "sub": "segmentation (ARQ moved down)" },
+          { "label": "MAC", "sub": "HARQ, scheduling" },
+          { "label": "PHY", "sub": "scalable OFDMA numerology 15-960 kHz" }
+        ]
+      }
+    ],
+    "note": "Above both stacks sits plain IP: 4G removed circuit switching, so even voice is IP packets. The PHY grants are the base station's schedule."
+  },
+  "tryIt": {
+    "intro": "Cellular hardware is in your pocket and often in your laptop, and both major OSes expose the modem.",
+    "steps": [
+      { "os": "windows", "title": "Ask Windows about the mobile broadband modem", "cmd": "netsh mbn show interfaces", "expect": "On a laptop with a WWAN modem, a block of fields for the interface; otherwise a message that no MBN interface exists in the system, or `Mobile Broadband Service (wwansvc) is not running` when the service is disabled." },
+      { "os": "linux", "title": "Ask Linux about the modem", "cmd": "mmcli -L", "expect": "With ModemManager installed, either `No modems were found` or a modem object path such as `/org/freedesktop/ModemManager1/Modem/0`." },
+      { "os": "linux", "title": "Inspect signal and technology", "cmd": "mmcli -m any", "expect": "State, signal quality in percent and dBm, and the access technology in lines like `state: connected` and `signal quality: 72% (recent)`." },
+      { "os": "any", "title": "The same view on any phone", "do": "Open Settings > About phone > SIM status (Android) or Field Test mode (iPhone) on any handset.", "expect": "The radio technology (LTE, NR, 5G) and signal values in dBm - the same scheduler-level facts your PC sees, on the network's terms." }
+    ]
+  },
+  "prompts": ["Why does the network schedule the uplink too, instead of letting phones contend for the air?", "Compare hard handover in GSM with make-before-break handover in LTE: what does each cost?", "Why are 5G's 20 Gb/s peak rates almost never measured, and what does 'user-experienced 100 Mbit/s' actually promise?"],
+  "related": ["t1sonet", "wifi", "ethernet", "wimax", "satellite", "nbiot"],
+  "references": [
+    { "label": "ITU-R M.2410: IMT-2020 minimum requirements (20 Gbit/s peak, 100 Mbit/s user-experienced)", "url": "https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-M.2410-2017-PDF-E.pdf" },
+    { "label": "3GPP (LTE Release 8 through 5G NR)", "url": "https://www.3gpp.org/" },
+    { "label": "5G NR - Wikipedia", "url": "https://en.wikipedia.org/wiki/5G_NR" }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "nbiot",
+  "name": "NB-IoT (LTE Cat-NB)",
+  "short": "NB-IoT",
+  "family": "wireless",
+  "lineage": "nbiot",
+  "core": false,
+  "year": 2016,
+  "status": "current",
+  "statusNote": "Deployed by carriers worldwide on LTE bands; Rel-14 Cat-NB2 modules shipping",
+  "type": "Narrowband cellular radio derived from LTE, on licensed spectrum",
+  "width": "One carrier of 180 kHz (12 subcarriers x 15 kHz), half-duplex",
+  "pins": "A soldered-down cellular module (LGA or M.2 package) with one antenna port, a USIM or eSIM interface, and a UART or USB link to the host MCU. No user-visible pins; the antenna is often just a PCB trace.",
+  "domains": ["wan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "star",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.026, "peakOneWay": 0.127, "note": "Downlink peak rate to one device: UE category NB1 at 26 kb/s and NB2 at 127 kb/s, both half-duplex; the multi-tone SC-FDMA uplink is faster, 66 and 159 kb/s. Year convention: the 3GPP release freeze — Release 13 in June 2016, Release 14 in 2017. One 180 kHz carrier per cell, shared by every device in it." },
+  "versions": [
+    { "year": 2016, "label": "Cat-NB1 (Release 13) · 26 kb/s DL", "oneWay": 0.026 },
+    { "year": 2017, "label": "Cat-NB2 (Release 14) · 127 kb/s DL", "oneWay": 0.127 }
+  ],
+  "mentalModel": "A shrunk-down LTE: take one resource block, strip out the speed, and spend the freed link budget on repeating everything until a basement meter finally hears it.",
+  "whyInvented": "Cellular operators watched Sigfox and LoRa claim the meter-and-tracker market and wanted that business on licensed spectrum. 3GPP answered with a 180 kHz slice of LTE that a cheap module can carry into basements and power for years from one battery.",
+  "coreTradeoff": "Carrier-grade coverage, security and an operator-owned spectrum, paid for in tens of kilobits, seconds of latency, and packets repeated up to 2048 times to escape a basement.",
+  "aiAngle": "NB-IoT is what carriers offer when a fleet must outlive proprietary networks. Choosing it over LoRaWAN is a link-budget-versus-battery-versus-spectrum-owner decision, and the repetition arithmetic on this page is how you do it.",
+  "solved": "Gave operators a 3GPP route into deep-indoor IoT without forklifting their LTE networks.",
+  "changed": "Made coverage a knob: a cellular standard that trades speed for 20 dB of link budget by pure repetition.",
+  "aged": "Well, but slowly: networks run worldwide and Release 14 fixed the weak spots, though LoRaWAN and LTE-M took much of the market.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Downlink OFDMA on one 180 kHz carrier — 12 subcarriers of 15 kHz — deployed in-band inside an LTE channel, in a guard band, or standalone on refarmed GSM spectrum. Uplink SC-FDMA, single-tone at 3.75 or 15 kHz spacing or multi-tone; 23 dBm; half-duplex FDD, so it never transmits and receives at once." },
+    "framing": { "approach": "Preamble & length", "summary": "Everything is scheduled: the NPDCCH control channel announces which subframes carry a transport block and how many repetitions to expect. Devices never transmit data without a grant; their only unsolicited transmission is an NPRACH preamble." },
+    "topology": { "approach": "Star / tree", "summary": "One eNodeB, many devices: an ordinary cellular cell with no device-to-device mode. Stationary meters camp on one cell for years; mobility support exists but is not the point." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "The eNodeB grants every transmission, so the 180 kHz carrier runs collision-free. Contention appears only once, in the NPRACH preamble a device sends when it first needs service, at a power ramp the cell can distinguish." },
+    "discovery": { "approach": "Network protocols", "summary": "Attach like any LTE device: cell selection, EPS attach authenticated by the USIM, then a bearer for data. There is no join protocol of the device's own; the operator's SIM provisioning plays that role." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "HARQ retransmits failed blocks with soft combining, and RLC acknowledged mode retries above it. Cat-NB2's optional second HARQ process is what lifts transport blocks to 2536 bits and the downlink to 127 kb/s." },
+    "error": { "approach": "CRC + retransmit", "summary": "Every transport block carries a CRC; HARQ and RLC retransmit what fails. For deep coverage the tool is repetition — up to 2048 repeats downlink and 128 uplink — each repetition buying about 10·log10(N) dB until the coupling loss reaches 164 dB." },
+    "timing": { "approach": "No guarantees", "summary": "No latency service: the design point is 1.6 to 10 s per exchange, and deep-coverage repetitions stretch it further. eDRX pages every few minutes to a few hours; PSM can leave a device unreachable for days — the expiry timer tops out near 413 days." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "IP or non-IP data rides an EPS bearer from the device to the operator's IoT platform; Release 14's NIDD can carry raw payloads with no device IP stack at all. The 180 kHz radio is only the first hop of a tunneled pipeline." },
+    "software": { "approach": "Application library", "summary": "The host MCU talks AT commands or a vendor SDK to the modem, typically sending UDP or CoAP rather than TCP. Firmware updates, key handling and the protocol stack stay modem-side; a battery meter spends most of its life in PSM." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One device, one eNodeB, one 180 kHz carrier",
+    "left": { "label": "NB-IoT device", "sub": "23 dBm, one receive chain, half-duplex" },
+    "right": { "label": "eNodeB", "sub": "180 kHz of an LTE site, scheduled" },
+    "wires": [
+      { "label": "NPDSCH downlink, OFDMA: 12 x 15 kHz subcarriers", "dir": "left", "note": "up to 2048 repetitions" },
+      { "label": "NPUSCH uplink, SC-FDMA: one tone or multi-tone", "dir": "right", "note": "up to 128 repetitions" },
+      { "label": "NPRACH: random-access preamble when the device needs service", "dir": "right" },
+      { "label": "NPDCCH: every burst is announced, sized and granted", "dir": "left" }
+    ]
+  },
+  "tryIt": {
+    "intro": "NB-IoT needs a SIM and a carrier, which no desk PC has — but Windows has carried the mobile-broadband plumbing for such modems for years, and you can check whether yours would light up.",
+    "steps": [
+      { "os": "windows", "title": "Check for a mobile-broadband interface", "cmd": "netsh mbn show interfaces", "expect": "On this PC it prints exactly: `Mobile Broadband Service (wwansvc) is not running.` — no cellular hardware, so the service never started. On a machine with an NB-IoT or LTE-M module the service lists each interface with its state and home provider." },
+      { "os": "any", "title": "Feel the repetition budget", "do": "In a spreadsheet, compute the gain of N repetitions as =10*LOG10(N) for N = 1, 2, 4, 16, 64, 128 and 2048.", "expect": "128 repetitions buy `21 dB` and 2048 buy `33.1 dB`. The standard's coverage-enhancement levels stop at `20 dB` (CE2), which is the roughly 20 dB over ordinary LTE that puts the maximum coupling loss at about 164 dB." }
+    ]
+  },
+  "prompts": [
+    "NB-IoT and LoRa both reach basements with repetition, not speed. Why can a licensed 180 kHz carrier afford 2048 repeats while a 1 percent duty-cycle band cannot?",
+    "Compare PSM and eDRX with LoRaWAN class A sleep: who wakes the device in each, and what does that cost?",
+    "What did Release 14 change for Cat-NB2, and why do most meters still ship as Cat-NB1?"
+  ],
+  "related": ["lora", "zigbee", "cellular", "satellite"],
+  "references": [
+    { "label": "NB-IoT — Wikipedia", "url": "https://en.wikipedia.org/wiki/NB-IoT" },
+    { "label": "NB-IoT: from PHY to applications (review)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6603562" }
+  ]
+}

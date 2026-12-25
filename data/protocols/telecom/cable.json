@@ -1,0 +1,77 @@
+{
+  "id": "cable",
+  "name": "Cable modems and DOCSIS",
+  "short": "DOCSIS",
+  "family": "telecom",
+  "lineage": "cable",
+  "core": false,
+  "year": 1997,
+  "status": "current",
+  "statusNote": "DOCSIS 3.1 is the deployed mainstream; 4.0 rollouts began displacing it from 2023",
+  "type": "Shared-media QAM and OFDM channels on a cable-TV tree-and-branch plant",
+  "width": "Downstream: 6 or 8 MHz RF channels (64/256-QAM) or OFDM blocks up to 192 MHz. Upstream: TDMA minislots, later OFDMA",
+  "pins": "F-connector on 75 ohm coax into the modem; Ethernet or Wi-Fi out to the home. Upstream sits below the TV bands (5-42 MHz in the classic low split), downstream above them; the plant is fiber trunks to optical nodes with coax trees below.",
+  "domains": ["wan"],
+  "signaling": "analog",
+  "media": ["copper", "fiber"],
+  "topology": "star",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 38, "peakOneWay": 10000, "note": "Peak downstream rate for the configuration named per version: DOCSIS 1.0's single 256-QAM 6 MHz channel (about 38 Mb/s usable, shared by every modem on the channel); 3.0's spec maximum of 32 such channels bonded to one modem (about 1.2 Gb/s); DOCSIS 3.1 quotes CableLabs' capability figure for one downstream service group — sold tiers run lower. Years are CableLabs spec releases: 1997, 2006 and 2013. DOCSIS 4.0 (2019) keeps the 10 Gb/s downstream and lifts the upstream to 6 Gb/s, so it adds no rung here." },
+  "versions": [
+    { "year": 1997, "label": "DOCSIS 1.0 · 38 Mb/s on one 256-QAM channel", "oneWay": 38, "asymmetric": true },
+    { "year": 2006, "label": "DOCSIS 3.0 · 32 x 38 Mb/s bonded, about 1.2 Gb/s", "oneWay": 1216, "asymmetric": true },
+    { "year": 2013, "label": "DOCSIS 3.1 · OFDM + LDPC · up to 10 Gb/s", "oneWay": 10000, "asymmetric": true }
+  ],
+  "mentalModel": "Broadcast TV with a return lane: every modem on the node hears the CMTS downstream like a TV channel, and talks back only when the CMTS hands it minislots from a schedule called a MAP.",
+  "whyInvented": "The coax tree already reached most homes in cable markets with dozens of TV channels. In 1997 CableLabs defined how to park 64/256-QAM data channels in spare spectrum and let a whole neighbourhood share them, so the cable plant could answer the phone company's DSL.",
+  "coreTradeoff": "A shared tree costs little per subscriber and carries broadcast beautifully, but every modem on the node divides the same spectrum, and the upstream must be scheduled against reflections and ingress noise on a plant built for one-way television.",
+  "aiAngle": "DOCSIS is a working case study in scheduler-driven shared media: request-and-grant minislot scheduling like a cellular uplink, service flows like QoS classes, and the 4.0 upstream build-out shows what it costs to make an asymmetric broadcast plant symmetric.",
+  "solved": "Turned one-way cable TV trees into broadband data networks that now carry gigabit tiers over the same coax.",
+  "changed": "Made the upstream a scheduled, grant-based TDMA channel: modems request, the CMTS answers with a MAP of minislot grants, and nobody transmits without one.",
+  "aged": "Very well: the same tree-and-branch plant now carries OFDM and LDPC instead of QAM, and DOCSIS 4.0 pushes the spectrum toward 1.8 GHz; its ceiling was always the neighbours, not the wire.",
+  "problems": {
+    "physical": { "approach": "Modulated analog channel", "summary": "Downstream channels are QAM in 6 MHz (NTSC) or 8 MHz (PAL) slots inside the TV spectrum: 64-QAM moves about 27 Mb/s and 256-QAM about 38 Mb/s usable per channel. DOCSIS 3.1 replaced them with OFDM blocks up to 192 MHz at up to 4096-QAM; the RF itself rides analog optical fiber to the node." },
+    "framing": { "approach": "Preamble & length", "summary": "DOCSIS MAC frames open with a frame-control byte and a length field and close with a header checksum; in 1.0-3.0 they were packetized into 188-byte MPEG-2 transport stream slots, which is why a data channel looks like a TV channel to a spectrum analyzer. 3.1's OFDM frames are self-describing." },
+    "topology": { "approach": "Star / tree", "summary": "CMTS at the headend, fiber trunks out to optical nodes serving a few hundred to about a thousand homes, then coax trees of amplifiers and taps below. Every modem on a node shares its spectrum; operators budget capacity per service group, not per wire." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "Upstream time is minislots. A modem with data sends a request in a contention minislot, backing off exponentially on collision, and the CMTS answers in a broadcast MAP that assigns data grants, request opportunities and maintenance slots per station ID. Nothing transmits without a grant." },
+    "discovery": { "approach": "Network protocols", "summary": "On power-up a modem ranges (RNG-REQ/RNG-RSP fixes its timing offset and transmit level), then DHCP for its address and TFTP server, pulls its TLV config file by TFTP (rates, class of service, privacy), registers with the CMTS, and finally authenticates BPI+ with X.509 certificates." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Upstream overflow cannot happen: the CMTS grants only what each service flow's parameters allow. Downstream is shaped per service flow at the CMTS (DOCSIS 1.1 added the QoS machinery), and unsolicited grant service hands a voice modem its slots unasked." },
+    "error": { "approach": "FEC + CRC", "summary": "Downstream 1.0-3.0 wrapped the MPEG-TS stream in Reed-Solomon (204/188) with interleaving; MAC frames carry a header checksum. 3.1 moved to LDPC plus BCH, which is what lets 4096-QAM survive on coax. Errored frames are dropped; TCP retransmits above." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The CMTS timestamps the plant and modems hold a common clock via periodic ranging. Unsolicited grant service (UGS) gives a voice modem fixed-size grants at fixed intervals, so digitized voice never waits out a contention round — isochronous by construction." },
+    "tunneling": { "approach": "Tunneling", "summary": "The modem is a bridge: Ethernet frames arrive at the DOCSIS MAC, are classified into service flows, and ride as MAC payload to the CMTS, which hands them to the operator's IP network. Later versions add L2VPN and MPLS-aware forwarding on top." },
+    "software": { "approach": "Kernel network stack", "summary": "Your PC sees an ordinary Ethernet NIC; the modem's own CPU runs the DOCSIS MAC, ranging and BPI+, and is provisioned and monitored over SNMPv3 (its status page at 192.168.100.1 lists the channels). The CMTS is a router with a scheduler on every upstream port." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "title": "Hybrid fibre-coax: one CMTS port, one shared spectrum per node",
+    "root": { "label": "CMTS · headend", "sub": "owns the MAPs and the spectrum", "children": [
+      { "label": "Optical node · ~500 homes", "sub": "analog RF on fiber, coax below", "children": [
+        { "label": "Tap · 8-16 homes", "sub": "every modem shares this node" },
+        { "label": "Tap · 8-16 homes" },
+        { "label": "Amplifier leg", "sub": "the cascade ends the reach" }
+      ] },
+      { "label": "Optical node · ~500 homes", "children": [
+        { "label": "Tap · 8-16 homes" }
+      ] }
+    ] }
+  },
+  "tryIt": {
+    "intro": "The cable modem is a bridge, so your PC never sees DOCSIS — but the modem itself publishes its plant statistics on a little web server, and your adapter list tells the story of the bridge.",
+    "steps": [
+      { "os": "windows", "title": "Show the adapter the modem bridges to", "cmd": "Get-NetAdapter | Select-Object Name, InterfaceDescription, LinkSpeed, Status", "expect": "One row per NIC. On a cable subscriber's machine the coax side never appears: the modem hands over plain Ethernet, exactly like this machine's `Ethernet  Intel(R) Ethernet Controller (3) I225-V  2.5 Gbps  Up`. Windows has no DOCSIS adapter class." },
+      { "os": "any", "title": "Read the plant from the modem's status page", "do": "Browse to http://192.168.100.1 — the default status address on most cable modems — and open the downstream/upstream pages.", "expect": "A table of locked channels: a 3.0 modem shows 8 to 32 entries such as `256QAM, 6 MHz, SNR 38 dB, power 0 dBmV`; a 3.1 modem adds one wide OFDM entry among the QAM channels. Upstream lists the modulation and channel width the CMTS granted." },
+      { "os": "any", "title": "See 3.0 versus 3.1 side by side", "do": "Open Rohde & Schwarz's DOCSIS technology page (https://www.rohde-schwarz.com/us/technologies/cable_tv/docsis/docsis-technology/docsis_technology_55513.html) and read the DOCSIS 3.0 versus 3.1 parameter table.", "expect": "The generational change in one table: SC-QAM in 6/8 MHz slots versus OFDM up to 192 MHz downstream and 96 MHz upstream, 256-QAM versus 4096-QAM, Reed-Solomon versus LDPC plus BCH, and the spectrum extensions toward 1218 and 1794 MHz." }
+    ]
+  },
+  "prompts": [
+    "Walk through one upstream burst: request minislot, collision, exponential backoff, MAP grant. Where does the latency come from?",
+    "Why does DOCSIS 3.1 need LDPC where 3.0 survived with Reed-Solomon, and what does 4096-QAM demand from the plant?",
+    "Compare the CMTS's MAP with a cellular base station's uplink scheduler — what does each optimize, and for whom?"
+  ],
+  "related": ["dsl", "pon", "ethernet", "t1sonet"],
+  "references": [
+    { "label": "DOCSIS — Wikipedia", "url": "https://en.wikipedia.org/wiki/DOCSIS" },
+    { "label": "DOCSIS 4.0 Technology — CableLabs", "url": "https://www.cablelabs.com/technologies/docsis-4-0-technology" },
+    { "label": "DOCSIS technology — Rohde & Schwarz", "url": "https://www.rohde-schwarz.com/us/technologies/cable_tv/docsis/docsis-technology/docsis_technology_55513.html" }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "zigbee",
+  "name": "Zigbee (IEEE 802.15.4)",
+  "short": "Zigbee",
+  "family": "wireless",
+  "core": false,
+  "year": 2004,
+  "status": "current",
+  "statusNote": "Millions of smart-home and industrial devices; Zigbee 3.0 and Green Power keep it current",
+  "type": "Low-rate mesh radio on the IEEE 802.15.4 PHY and MAC",
+  "width": "One radio per device, one 2 MHz channel at a time",
+  "pins": "No connector: the 802.15.4 radio is a block inside a system-on-chip with a single-ended 50 ohm antenna port (a balun on some parts), power and a few GPIO. Modules expose the antenna pad, plus UART/SPI and GPIO pins for a host MCU.",
+  "domains": ["peripheral", "lan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "mesh",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.25, "peakOneWay": 0.25, "note": "One 2 MHz O-QPSK channel at 250 kb/s, the only rate Zigbee has ever used (IEEE 802.15.4-2003). Year convention: the Zigbee specification ratified in December 2004; the 802.15.4 PHY beneath it was published in 2003. Slower side modes in prose only: BPSK at 20 kb/s on 868.3 MHz (one channel) and 40 kb/s across ten 915 MHz channels." },
+  "versions": [
+    { "year": 2004, "label": "Zigbee 1.0 on IEEE 802.15.4 · 250 kb/s", "oneWay": 0.25 }
+  ],
+  "mentalModel": "A low-rate little sibling of Wi-Fi that builds a self-healing mesh out of mains-powered routers, so battery sensors can sleep for years and still be one hop from home.",
+  "whyInvented": "Home and building control needed hundreds of tiny devices on battery budgets measured in microamps. Wi-Fi could not sleep that deeply and wired buses could not cross rooms, so IEEE 802.15.4 designed a radio that talks rarely, briefly, and slowly.",
+  "coreTradeoff": "Years of battery life and self-forming mesh resilience, paid for in 250 kb/s, tens of metres per hop, and latency that grows with every router a packet has to pass.",
+  "aiAngle": "Zigbee is still the biggest installed base in smart homes, and Matter bridges have to talk to it. Its 802.15.4 radio is also what Thread runs on, so the PHY you learn here underlies both stacks.",
+  "solved": "Gave battery-powered sensors a standard radio with mesh routing and years of sleep.",
+  "changed": "Made multi-hop mesh networking a standard feature of a 250 kb/s sensor radio.",
+  "aged": "Very well: the same 2003 radio at 250 kb/s still ships in new products, with Zigbee 3.0 cleaning up the application layer above it.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "O-QPSK with DSSS at 2.4 GHz: 16 channels spaced 5 MHz apart (11 to 26), 250 kb/s each, typically 0 to 20 dBm of output power. Sub-GHz alternatives trade rate for range: BPSK at 20 kb/s on 868.3 MHz in Europe and 40 kb/s in the 915 MHz band in the Americas." },
+    "framing": { "approach": "Preamble & length", "summary": "The PHY syncs on a 4-byte preamble and a start-of-frame delimiter, then a length byte; frames are at most 127 bytes. The MAC header adds frame control, a sequence number, PAN ID and short addresses, and a 2-byte CRC closes the frame." },
+    "topology": { "approach": "Mesh", "summary": "Mains-powered routers forward for each other and find routes on demand, so the network extends itself one powered device at a time. The coordinator forms the network and holds the security keys." },
+    "access": { "approach": "CSMA/CA", "summary": "Before transmitting, the radio listens and waits a random backoff drawn from a contention window, doubling the window when the channel stays busy. Beacon networks use a slotted version aligned to the superframe; acknowledgements and guaranteed time slots skip contention." },
+    "discovery": { "approach": "Network protocols", "summary": "A router with join permitted announces itself; the joining device receives a 16-bit network address (handed out by its parent in classic Zigbee, drawn at random in Zigbee Pro), then discovers services by walking endpoints and clusters. Zigbee 3.0 adds install codes so keys can travel out of band." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "A data frame can request a MAC acknowledgement, which the receiver sends 12 symbol periods (about 192 µs at 2.4 GHz) after the frame; the sender retries macMaxFrameRetries times (default 3) if none arrives. Sleeping end devices just transmit when they wake." },
+    "error": { "approach": "CRC + retransmit", "summary": "A 16-bit ITU-T CRC covers the MAC frame. There is no forward error correction; the fix is the MAC acknowledgement and its retries, and the network layer can repair a route when a router disappears." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "In beacon mode the coordinator frames time into a superframe of 16 slots between beacons, from 15.36 ms to 251.65 s long, and can reserve up to 7 guaranteed time slots for low-latency traffic; everything else contends during the active period." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "A frame is addressed by 16-bit network address plus an endpoint number (1 to 240) and a cluster ID, so one radio serves many application objects. Binding tables map one device's output clusters to another's input clusters." },
+    "software": { "approach": "Application library", "summary": "A Zigbee SoC runs the whole stack in firmware; product code calls the Zigbee Cluster Library API to report a temperature or set a light level, with the radio registers and routing tables invisible below it." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "An IEEE 802.15.4 data frame, at most 127 bytes",
+    "rows": [
+      { "name": "PHY + MAC frame", "fields": [
+        { "label": "Preamble + SFD + length", "size": "6 B", "w": 1.6, "role": "control" },
+        { "label": "Frame control", "size": "2 B", "w": 1.2, "role": "control" },
+        { "label": "Seq", "size": "1 B", "w": 0.6, "role": "id" },
+        { "label": "Dest PAN + addr", "size": "4 B", "w": 1.4, "role": "addr" },
+        { "label": "Src addr", "size": "2 B", "w": 1.1, "role": "addr" },
+        { "label": "Zigbee NWK + APS payload", "size": "~110 B max", "w": 2.6, "role": "data" },
+        { "label": "FCS-16", "size": "2 B", "w": 0.9, "role": "error" }
+      ] }
+    ],
+    "notes": ["The Zigbee network layer above adds its own frame control, 16-bit destination and source network addresses and a hop radius; the application layer adds endpoint and cluster IDs."]
+  },
+  "tryIt": {
+    "intro": "Zigbee hides inside the 2.4 GHz band next to Wi-Fi. You can see both sides from an ordinary PC: which channel Wi-Fi occupies, and what real 802.15.4 frames look like.",
+    "steps": [
+      { "os": "windows", "title": "See what your PC's radio is doing in the 2.4 GHz band", "cmd": "netsh wlan show interfaces", "expect": "On an idle radio the output stops at `State : disconnected` and `Radio status : Hardware On / Software On`, as on this machine. Once associated, extra lines appear such as `Channel : 36`. Wi-Fi channels 1 to 11 crowd the same band as Zigbee channels 11 to 26, which is why Zigbee designs pick 15, 20, 25 or 26 to sit between Wi-Fi networks." },
+      { "os": "any", "title": "Dissect real 802.15.4 frames", "do": "Download `ieee802154-association-data.pcap.gz` from the Wireshark SampleCaptures page (also linked from wireshark.org/resources) and open it in Wireshark. A second file there, `zigbee-join-authenticate.pcap.gz`, shows two devices joining and authenticating.", "expect": "Wireshark dissects each frame as `IEEE 802.15.4`. Expand the Frame Control, PAN ID and the 16-bit short source and destination addresses, and find the association request/response pair followed by data frames." }
+    ]
+  },
+  "prompts": [
+    "Why does a Zigbee mesh need mains-powered routers at all, and what happens to routes when one is unplugged?",
+    "Compare Zigbee's slotted CSMA/CA and guaranteed time slots with Wi-Fi's listen-before-talk and EDCA priorities.",
+    "Thread runs on the same radio as Zigbee. What did Thread keep from IEEE 802.15.4 and what did it replace above the MAC?"
+  ],
+  "related": ["wifi", "bluetooth", "lora", "aloha"],
+  "references": [
+    { "label": "Zigbee — Wikipedia", "url": "https://en.wikipedia.org/wiki/Zigbee" },
+    { "label": "IEEE 802.15.4 — Wikipedia", "url": "https://en.wikipedia.org/wiki/IEEE_802.15.4" }
+  ]
+}

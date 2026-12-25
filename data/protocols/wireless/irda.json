@@ -1,0 +1,74 @@
+{
+  "id": "irda",
+  "name": "IrDA (infrared serial links)",
+  "short": "IrDA",
+  "family": "wireless",
+  "lineage": "irda",
+  "core": false,
+  "year": 1994,
+  "status": "obsolete",
+  "statusNote": "Gone from phones and laptops since about 2010; plain-infrared remotes live on, but they skip the IrDA stack",
+  "type": "Half-duplex infrared serial link, 115.2 kb/s to 16 Mb/s, line of sight",
+  "width": "One infrared bit stream, half-duplex",
+  "pins": "No connector: an IR LED and photodiode pair behind a dark plastic window at about 875 nm (the spec says 850-900 nm). In laptops the SIR transceiver hung off the serial UART; the FIR/VFIR rates needed a dedicated controller with DMA.",
+  "domains": ["peripheral"],
+  "signaling": "optical",
+  "media": ["wireless"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.1152, "peakOneWay": 16, "note": "One link, one direction at a time. Years are when the physical-layer rate was released: IrDA 1.0 (June 1994) set SIR at 9.6-115.2 kb/s; IrDA 1.1 (October 1995) added MIR at 1.152 and FIR at 4 Mb/s; the 16 Mb/s VFIR mode was approved in 1999 and folded into IrDA 1.4 (2001). A 100 Mb/s UFIR mode was specified in 2006 (96 Mb/s net by IrDA's own figure) and almost nothing ever shipped with it." },
+  "versions": [
+    { "year": 1994, "label": "IrDA 1.0 · SIR · 115.2 kb/s", "oneWay": 0.1152 },
+    { "year": 1995, "label": "IrDA 1.1 · FIR · 4 Mb/s", "oneWay": 4 },
+    { "year": 1999, "label": "VFIR · 16 Mb/s", "oneWay": 16 }
+  ],
+  "mentalModel": "A UART that took off its wires: bytes go out exactly as a serial port would send them, except that every 0 is a flash of infrared light and the two devices must see each other through a 30-degree cone across a desk.",
+  "whyInvented": "In 1993 every laptop, PDA and printer wanted a cable-free serial link and each vendor had its own infrared scheme; HP, IBM and about fifty others formed the Infrared Data Association, and IrDA 1.0 shipped in June 1994 so any two devices could discover each other and negotiate one link.",
+  "coreTradeoff": "No licences, no interference and no wall-crossing — infrared light dies at the door — paid for with line of sight, a metre or two of range, and a link a coffee cup between the ports kills.",
+  "aiAngle": "Mostly historical, but it remains the cleanest small example of a layered short-range stack — physical, IrLAP, IrLMP, Tiny TP, then applications — and of a protocol family that lost to a radio that did not need pointing; worth studying before you bless any new short-range design.",
+  "solved": "Replaced the null-modem serial cable between laptops, PDAs, cameras and printers with a point-and-shoot link.",
+  "changed": "Standardised discovery, link negotiation and object beaming on top of a plain serial byte stream, so two strangers' devices needed no configuration.",
+  "aged": "Badly: Bluetooth took the cone-free niche from about 2000, phones dropped their IrDA windows by 2010, and the point-and-shoot role is Wi-Fi Direct's now; remote controls still blink in the same band, but without the stack.",
+  "problems": {
+    "physical": { "approach": "Optical", "summary": "An LED at about 875 nm shines through a cone of at least ±15 degrees — the 30-degree cone — with a 2 m standard range (0.2-0.3 m for IrDA 1.2's low-power class); 5-60 cm is the practical sweet spot. A 0 is a pulse of light (3/16 of the bit time in SIR), a 1 is darkness, so the LED idles dark and survives on coin-cell power." },
+    "framing": { "approach": "Flags & escaping", "summary": "IrLAP is HDLC: a 0x7E flag opens and closes every frame, bit stuffing keeps that pattern out of the payload, and the header names the 7-bit station address (0xFF broadcasts during discovery). SIR still wraps plain UART bytes inside those frames." },
+    "topology": { "approach": "Point-to-point", "summary": "One primary, one connected secondary at a time. Before connecting, the primary's XID sweep can list several stations sitting in the cone, and addressing lets a primary poll several secondaries in turn — but the 30-degree cone makes every real use a two-device affair." },
+    "access": { "approach": "Polling", "summary": "The primary owns the link: it discovers with XID frames, connects to one station, then polls. A secondary transmits only when polled, and negotiated turnaround times (10 ms minimum by default, up to 5 s) keep the half-duplex parties from talking over each other." },
+    "discovery": { "approach": "Network protocols", "summary": "Discovery is a protocol service: the primary broadcasts XID discovery slots, each station answers with its nickname, and after connecting, IrLMP's IAS database answers small directory queries — which service sits on which LSAP — so an application looks up `IrDA:IrOBEX` and gets back an `IrDA:TinyTP:LsapSel` value instead of hardcoding one." },
+    "flow": { "approach": "Credits", "summary": "Tiny TP grants each connection a credit window: a sender may push one data PDU per credit and the receiver grants more with its next packet, so a fast laptop never drowns a slow organiser." },
+    "error": { "approach": "CRC + retransmit", "summary": "Every IrLAP frame ends in a CRC-16 (CRC-32 at FIR 4 Mb/s and above), and the primary retransmits anything it does not receive an acknowledgement for, up to a negotiated N2 limit, before tearing the link down." },
+    "timing": { "approach": "No guarantees", "summary": "Best effort, with negotiated turnaround times and no reserved bandwidth: a print job queues behind a file transfer like any other packet. SIR's bit timing comes from the UART's own oscillator, good to a few percent." },
+    "tunneling": { "approach": "Tunneling", "summary": "IrCOMM carries a whole serial or parallel port as IrLMP payload, so applications written for a COM port worked unchanged; IrOBEX packages objects — vCard contacts, vCalendar entries, files — with a PUT/GET vocabulary borrowed from HTTP, which is what beaming a contact actually was." },
+    "software": { "approach": "Kernel network stack", "summary": "Windows and Linux exposed IrDA as a network protocol: applications opened sockets in the AF_IRDA family over the in-box stack while IrCOMM created virtual COM ports. Windows 10 removed that stack (irda.sys is gone from System32\\drivers); recent builds offer IrDA only as an optional feature." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "SIR carries a UART byte: 0x55 at 115.2 kb/s",
+    "cells": ["Idle", "START", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "STOP", "Idle"],
+    "signals": [
+      { "name": "IR LED (1 = dark, 0 = flash)", "bits": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1] }
+    ],
+    "marks": [
+      { "at": 1, "label": "START bit: a flash of infrared light lasting 3/16 of a bit" },
+      { "at": 10.5, "label": "STOP: the line returns to darkness" }
+    ],
+    "notes": ["0x55 = 01010101, sent LSB first: only the zeros become light, so the LED is dark most of the time and the power budget survives.", "At 4 Mb/s the UART byte disappears: FIR frames packets with a 32-bit CRC, and 16 Mb/s VFIR adds HHH(1,13) run-length-limited coding."]
+  },
+  "tryIt": {
+    "intro": "The first step needs only a phone and a TV remote; the second shows what a machine without infrared reports, including the driver Windows no longer ships.",
+    "steps": [
+      { "os": "any", "title": "See the infrared LED with a phone camera", "do": "Point any TV remote control at the phone's front camera, press and hold a button, and watch the LED tip of the remote on the phone's screen.", "expect": "The LED, invisible to your eye, flickers pale purple-white on the camera preview: most front cameras barely filter the near-infrared, so the pulses show. A remote runs at about 940 nm — the same band IrDA formalised at 875 nm — but with no IrLAP, IrLMP or anything above it." },
+      { "os": "windows", "title": "Look for infrared hardware and its missing driver", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'Infrared|IrDA'", "expect": "Empty on a desktop without an IR port — this Windows 11 machine returns no rows, and `C:\\Windows\\System32\\drivers\\irda.sys` does not exist either. Windows 10 removed the in-box IrDA stack that Windows 8.1 still had; recent builds offer it only as an optional feature, so an old USB IrDA adapter usually needs vendor drivers." }
+    ]
+  },
+  "prompts": [
+    "Why does a short light pulse per zero make an LED-driven serial link practical at 115.2 kb/s — and what does HHH(1,13) change at 16 Mb/s?",
+    "Compare IrLAP's primary/secondary polling with Bluetooth's piconet: which fixed what, and at what cost?",
+    "Why did line of sight lose to radios that need none, even though IrDA's 16 Mb/s beat early Bluetooth's 721 kb/s more than twentyfold?"
+  ],
+  "related": ["nfc", "bluetooth", "uart", "usb"],
+  "references": [
+    { "label": "IrDA — Wikipedia", "url": "https://en.wikipedia.org/wiki/IrDA" },
+    { "label": "Microsoft Q&A: the IrDA stack on Windows 10", "url": "https://learn.microsoft.com/en-us/answers/questions/3233955/windows-10-irda-stack" }
+  ]
+}

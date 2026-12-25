@@ -1,0 +1,93 @@
+{
+  "id": "infiniband",
+  "name": "InfiniBand",
+  "short": "InfiniBand",
+  "family": "network",
+  "lineage": "infiniband",
+  "core": true,
+  "year": 2000,
+  "status": "current",
+  "statusNote": "The default interconnect of top supercomputers and large AI training clusters (as hardware, plus RoCE on Ethernet)",
+  "type": "Switched fabric of point-to-point serial links with in-kernel-bypass RDMA and a subnet manager",
+  "width": "4 lanes per standard port (1x, 4x, 8x, 12x exist); messages segmented into packets with payload up to the negotiated MTU, 256–4096 B",
+  "pins": "QSFP-style cages (CX4/SFF-8470 through SDR–QDR, QSFP+ from FDR on) carrying 4 differential lane pairs each way; passive copper DACs to a few meters, optical or active copper beyond. Host and target ends are channel adapters (HCAs/TCAs) rather than NICs.",
+  "domains": ["chassis", "lan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 10000, "peakOneWay": 800000, "note": "Line rate of one standard 4x port in one direction (SDR–QDR pay 20% to 8b/10b coding; FDR onward pay ~3% to 64b/66b). 8x and 12x ports multiply this; AI pods commonly use 8x NDR (400G) or 4x XDR (800G) per GPU." },
+  "versions": [
+    { "year": 2000, "label": "IBA 1.0 · SDR · 2.5 Gb/s/lane · 4x = 10 Gb/s", "oneWay": 10000 },
+    { "year": 2004, "label": "DDR · 5 Gb/s/lane · 4x = 20", "oneWay": 20000 },
+    { "year": 2007, "label": "QDR · 10 Gb/s/lane · 4x = 40", "oneWay": 40000 },
+    { "year": 2011, "label": "FDR · 14 Gb/s/lane, 64b/66b · 4x = 56", "oneWay": 56000 },
+    { "year": 2014, "label": "EDR · 25 Gb/s/lane · 4x = 100", "oneWay": 100000 },
+    { "year": 2017, "label": "HDR · 50 Gb/s PAM4 lanes · 4x = 200", "oneWay": 200000 },
+    { "year": 2021, "label": "NDR · 100 Gb/s PAM4 lanes · 4x = 400 (Quantum-2)", "oneWay": 400000 },
+    { "year": 2023, "label": "XDR · 200 Gb/s lanes · 4x = 800 (IBTA spec; hardware 2024–25)", "oneWay": 800000 }
+  ],
+  "mentalModel": "A LAN rebuilt as a data-center backplane: one subnet manager knows every HCA and switch, hands out LIDs, and programs the forwarding tables, while applications skip the kernel entirely and let hardware place bytes straight into a peer's memory.",
+  "whyInvented": "Future I/O (Compaq/HP/IBM) and Intel's SIO were both trying to replace PCI's shared I/O model in 1999; the two camps merged into the InfiniBand Trade Association that August, and the 1.0 spec followed in October 2000 — a system-area network where memory, not messages, is the unit.",
+  "coreTradeoff": "Microsecond latency with kernel bypass and lossless credit-based links, paid for in cost and rigidity: InfiniBand switches and HCAs are proprietary-priced and the lossless behavior (like RoCE's) depends on careful configuration.",
+  "aiAngle": "It moves the bytes in most big AI clusters: GPU-direct RDMA into HBM over 400/800G NDR/XDR links, with NCCL all-reduce riding thousands of queue pairs. Reading a training-cluster spec means reading HDR/NDR port counts and cable plans.",
+  "solved": "Gave clusters a network that lets user code move data machine-to-machine without any kernel or copy in the path.",
+  "changed": "Introduced RDMA verbs as the programming interface: post a work request to a queue pair, and the hardware reads or writes the far machine's registered memory directly.",
+  "aged": "Well: the 2000 fabric model is intact; the same transports now also run over Ethernet as RoCE, and each generation has doubled per-lane rate roughly on schedule.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Differential pair lanes: 2.5–25 Gb/s per lane NRZ (SDR through EDR, first with 8b/10b, then 64b/66b), then PAM4 multi-level signaling from HDR's 50 Gb/s lanes onward. Each standard port is four lanes; a cable is one port of each end, nothing shared." },
+    "framing": { "approach": "Fixed-length words", "summary": "A message is chopped into packets no longer than the path's negotiated MTU (256 to 4096 B), and the transport opcode in the base transport header says whether more packets follow. The local route header at the front carries VL, service level and destination LID." },
+    "topology": { "approach": "Switched fabric", "summary": "HCAs plug into switches, switches into bigger fabrics, and routers join subnets across wide areas. Every channel adapter and switch port gets a 16-bit LID from the subnet manager, and switches forward by exact LID match — no broadcast, no learning." },
+    "access": { "approach": "None (point-to-point)", "summary": "Each link serves exactly one neighbor pair, so contention exists only inside switch crossbars and HCA ports. QoS comes from virtual-lane arbitration tables weighting VLs per port; the medium itself never arbitrates." },
+    "discovery": { "approach": "Network protocols", "summary": "The Subnet Manager sweeps every port with management datagrams on VL15 at boot, assigns LIDs, computes loop-free forwarding tables and downloads them into switches. End nodes discover their SM via a directed route handshake; a new SM election runs when the master dies." },
+    "flow": { "approach": "Credits", "summary": "Two levels: link-level buffer credits per virtual lane make the fabric lossless, and the RC transport's PSN acknowledgements plus receiver-not-ready replies throttle end-to-end. A sender posts only what credits and remote posted receive buffers allow." },
+    "error": { "approach": "CRC + retransmit", "summary": "Invariant and variant CRCs cover every packet; the RC transport retransmits from its saved copies when a PSN goes missing. There is no link-level FEC in classic IB — the rates stayed conservative enough that retry is cheap." },
+    "timing": { "approach": "No guarantees", "summary": "Nothing promises a latency bound, but the design delivers: hardware transport, credit-based links and switch cut-through put round trips near a microsecond. VL service levels shape bandwidth shares but are not deadlines — for real deadlines, clusters oversubscribe less." },
+    "tunneling": { "approach": "Virtual channels", "summary": "16 virtual lanes (15 data plus VL15 for management) share every physical link with independent credit pools, so one congested class cannot block another. IPoIB tunnels IP packets as datagram payloads, and RoCE (below) carries the whole transport across Ethernet." },
+    "software": { "approach": "Kernel bypass (RDMA)", "summary": "User code registers memory regions, builds queue pairs and completion queues, and posts work requests straight to the HCA through the verbs library — no syscalls on the data path. The kernel only sets up the fabric once; reads, writes and atomics complete without it." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "A native InfiniBand packet, and the same transport wearing Ethernet (RoCEv2)",
+    "rows": [
+      {
+        "name": "Native IBA transport packet",
+        "fields": [
+          { "label": "LRH: VL, service level, DLID/SLID", "size": "8 B", "w": 2, "role": "addr" },
+          { "label": "BTH: opcode, destination QP, PSN", "size": "12 B", "w": 2, "role": "control" },
+          { "label": "Payload (RDMA headers + data)", "size": "0–4096 B", "w": 5, "role": "data" },
+          { "label": "ICRC + VCRC", "size": "8 B", "w": 1, "role": "error" }
+        ]
+      },
+      {
+        "name": "RoCEv2 (RDMA over Converged Ethernet, UDP port 4791)",
+        "fields": [
+          { "label": "Ethernet header", "size": "14 B", "w": 1, "role": "addr" },
+          { "label": "IP header", "size": "20 B", "w": 1, "role": "addr" },
+          { "label": "UDP (4791)", "size": "8 B", "w": 1, "role": "control" },
+          { "label": "BTH + payload + ICRC (identical to native)", "size": "12 B + data", "w": 5, "role": "data" }
+        ]
+      }
+    ],
+    "notes": ["RoCEv2 replaces LRH routing with IP and needs a lossless Ethernet: priority flow control (802.1Qbb) to stop drops and ECN/DCQCN to keep queues honest. That configuration burden is the price of running verbs on commodity switches."]
+  },
+  "tryIt": {
+    "intro": "You can exercise real RDMA verbs without any InfiniBand hardware: Soft-RoCE (the kernel's rxe module) runs the full verbs stack over an ordinary NIC.",
+    "steps": [
+      { "os": "linux", "title": "Install the RDMA user-space tools", "cmd": "sudo apt install rdma-core infiniband-diags libibverbs-utils", "expect": "The verbs library, `rdma` tool and diagnostics install (Fedora: `sudo dnf install rdma-core infiniband-diags libibverbs-utils`)." },
+      { "os": "linux", "title": "Create a Soft-RoCE device on your normal NIC", "cmd": "sudo rdma link add rxe0 type rxe netdev $(ip -o -4 route show default | awk '{print $5; exit}')", "expect": "A new RDMA device named `rxe0` bound to the interface your default route uses — no extra hardware." },
+      { "os": "linux", "title": "Verify the device the way a cluster admin would", "cmd": "ibv_devinfo -d rxe0", "expect": "`transport: IB`, `link_layer: Ethernet`, one port in `PORT_ACTIVE` — same output shape you would get from `ibstat` on a real HCA." },
+      { "os": "linux", "title": "Run an RDMA transfer, kernel bypass and all", "cmd": "ibv_rc_pingpong -d rxe0 -g 0", "expect": "It prints a `local address` line and waits; run the same command in a second terminal with this machine's IP as the argument, and both sides print transfer statistics and exit." }
+    ]
+  },
+  "prompts": [
+    "What exactly does the subnet manager program, and what breaks if two HCAs get the same LID?",
+    "Compare InfiniBand's per-VL credits with RoCEv2's dependence on PFC and ECN — where does each scheme lose packets?",
+    "Why do NCCL all-reduces prefer RDMA WRITE over send/recv, and how does GPUDirect change what crosses the PCIe bus?"
+  ],
+  "related": ["ethernet", "tcp", "nvlink", "cxl", "roce", "nvmeof"],
+  "references": [
+    { "label": "InfiniBand Trade Association", "url": "https://www.infinibandta.org/" },
+    { "label": "InfiniBand — Wikipedia", "url": "https://en.wikipedia.org/wiki/InfiniBand" }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "id": "usb",
+  "name": "USB (Universal Serial Bus)",
+  "short": "USB",
+  "family": "serial",
+  "lineage": "usb",
+  "core": true,
+  "year": 1996,
+  "status": "current",
+  "statusNote": "Everywhere; USB4 (2019) tunnels PCIe and DisplayPort - see the Thunderbolt entry",
+  "type": "Host-scheduled serial bus with hubs and self-describing devices",
+  "width": "1 differential pair (D+/D-) shared both ways to 2.0; 2 pairs per direction from 3.0",
+  "pins": "Type A/B, mini and micro carry 4 wires: VBUS 5 V, D-, D+, GND. USB-C has 24 pins adding SuperSpeed pairs and sideband; USB 3.2 Gen 2x2 needs the full-featured C cable to use both 10 Gb/s lanes.",
+  "domains": ["peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "star",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 12, "peakOneWay": 20000, "note": "One cable host to device. 3.2 Gen 2x2 (2017) uses two 10 Gb/s lanes in a USB-C plug; earlier rates are one lane, and pre-3.0 is half duplex on one shared pair." },
+  "versions": [
+    { "year": 1996, "label": "1.0 · full speed · 12 Mb/s", "oneWay": 12, "duplex": "half" },
+    { "year": 2000, "label": "2.0 · high speed · 480 Mb/s", "oneWay": 480, "duplex": "half" },
+    { "year": 2008, "label": "3.0 · SuperSpeed · 5 Gb/s", "oneWay": 5000, "duplex": "full" },
+    { "year": 2013, "label": "3.1 · SuperSpeed+ · 10 Gb/s", "oneWay": 10000, "duplex": "full" },
+    { "year": 2017, "label": "3.2 · Gen 2x2 · 20 Gb/s", "oneWay": 20000, "duplex": "full" }
+  ],
+  "mentalModel": "A host with a megaphone: every millisecond it announces addresses and invites replies, devices never speak uninvited, hubs just pass traffic, and everything - mice, disks, cameras - hangs off one tiered star.",
+  "whyInvented": "By 1994 a PC had a serial port, a parallel port, PS/2, a game port and proprietary keyboard plugs, each with its own connector, IRQ and driver. Seven companies specified one hot-pluggable bus that would self-describe its devices and power them from the cable.",
+  "coreTradeoff": "One connector that enumerates, powers and drives almost anything, in exchange for host-scheduled bandwidth - never a peer link - and about five meters of cable per hop.",
+  "aiAngle": "The serial bridges, MCU debug links and cameras on your lab bench are USB, and xHCI's transfer rings are the clearest working example of descriptor-plus-doorbell I/O before NVMe. USB4 tunnels PCIe and DisplayPort wholesale; the tb entry continues this story.",
+  "solved": "Replaced the serial/parallel/PS/2/game-port pile with one connector that enumerates, powers and drives almost anything.",
+  "changed": "Made every transfer host-scheduled: 1 ms frames and CRC-checked tokens, plus four service classes - control, bulk, interrupt, isochronous - instead of one wire per purpose.",
+  "aged": "Very well: 1.0 devices still run on modern ports, each generation added rates and lanes without dropping the enumeration model, and USB4 tunnels other buses wholesale.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "One D+/D- twisted pair for both directions: 3.3 V at low/full speed, 400 mV at high speed, NRZI coded with bit stuffing. SuperSpeed adds two twisted pairs per direction at 5 and 10 Gb/s with 8b/10b, then 128b/132b coding and its own clock recovery." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Every packet opens with an 8-bit SYNC pattern and a PID - a 4-bit code sent twice, once inverted - and ends with an EOP of two SE0 bits. Token packets name device address, endpoint and direction; data and handshake packets follow in sequence." },
+    "topology": { "approach": "Star / tree", "summary": "A tiered star: the host's root hub sits at the top, hubs nest up to five deep, and 7-bit addressing gives up to 127 addressable devices. Hubs forward packets upstream or downstream and never alter them." },
+    "access": { "approach": "Master–slave", "summary": "Only the host starts transactions: it splits each frame (1 ms at full speed, 125 µs microframes at high speed) among scheduled tokens. A device transmits only when an IN token invites it; its only spontaneous act is remote wakeup." },
+    "discovery": { "approach": "Descriptors", "summary": "On attach, a reset identifies the device's speed and the host reads nested descriptors - device, configurations, interfaces, endpoints - then assigns a 7-bit address and loads the class driver. HID, mass storage and friends all ride this one enumeration." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Bulk and control transactions handshake per packet: ACK proceeds, NAK means the endpoint is not ready and the host reschedules, STALL means stop asking. Isochronous streams skip handshakes entirely - the show goes on without them." },
+    "error": { "approach": "CRC + retransmit", "summary": "Token packets carry a CRC-5 and data packets a CRC-16; the receiver's handshake confirms, and the host retries a failed transaction three times before reporting the error upward." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The host reserves frame bandwidth for interrupt and isochronous endpoints, so audio and video get a fixed number of bytes every frame or microframe; bulk takes whatever is left over." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Device address plus 4-bit endpoint multiplexes everything on the wire, with interfaces and class protocols (UASP, ECM, MTP) layered inside. USB4 goes further and tunnels PCIe and DisplayPort as payload - see the tb entry." },
+    "software": { "approach": "Descriptor rings", "summary": "xHCI (2010) turned the host controller itself into ring buffers: software enqueues transfer descriptors into memory rings, rings a doorbell register, and events come back on completion rings with MSI-X interrupts - the model NVMe made famous." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "A transaction is token, data, handshake",
+    "rows": [
+      {
+        "name": "Token packet (IN / OUT / SETUP)",
+        "fields": [
+          { "label": "PID", "size": "1 B", "w": 1, "role": "control" },
+          { "label": "ADDR", "size": "7 bits", "w": 0.875, "role": "addr" },
+          { "label": "ENDP", "size": "4 bits", "w": 0.5, "role": "addr" },
+          { "label": "CRC5", "size": "5 bits", "w": 0.625, "role": "error" }
+        ]
+      },
+      {
+        "name": "Data packet (DATA0/DATA1)",
+        "fields": [
+          { "label": "PID", "size": "1 B", "w": 1, "role": "control" },
+          { "label": "Payload, 8-1024 B by speed and type", "size": "8-1024 B", "w": 10, "role": "data" },
+          { "label": "CRC16", "size": "2 B", "w": 2, "role": "error" }
+        ]
+      },
+      {
+        "name": "Handshake packet",
+        "fields": [
+          { "label": "PID only: ACK · NAK · STALL · NYET", "size": "1 B", "w": 1, "role": "control" }
+        ]
+      }
+    ],
+    "notes": ["Every packet starts with an 8-bit SYNC pattern; NRZI plus bit stuffing keeps long 1-runs from hiding it. DATA0/DATA1 toggling guards against duplicate delivery."]
+  },
+  "tryIt": {
+    "intro": "USB is the most inspectable bus in the house - both major operating systems expose the tree, and a flash drive is a lab specimen.",
+    "steps": [
+      { "os": "windows", "title": "List hubs and devices with their VID/PID", "cmd": "Get-CimInstance Win32_USBHub | Select-Object -First 5 DeviceID, Description", "expect": "DeviceIDs like `USB\\VID_8087&PID_0024\\...` - vendor and product IDs read straight from the descriptors." },
+      { "os": "linux", "title": "Walk the device tree with speeds", "cmd": "lsusb -t", "expect": "An indented tree annotated with speeds such as `480M` and `5000M`, one branch per hub." },
+      { "os": "linux", "title": "See bus, address and ID pairs", "cmd": "lsusb", "expect": "Lines like `Bus 001 Device 003: ID 8087:0024` - bus number, assigned address, VID:PID." },
+      { "os": "any", "title": "See the tiered star", "do": "On Windows, open Device Manager, choose View > Devices by connection, and walk down from the USB root hub to your mouse.", "expect": "The physical tree: root hub, external hubs, then endpoints - the topology the tokens address." }
+    ]
+  },
+  "prompts": [
+    "Walk a mouse interrupt-IN transaction through one microframe: token, data, handshake.",
+    "Why does USB keep NRZI and bit stuffing at 12 Mb/s but switch to 8b/10b at SuperSpeed?",
+    "Compare xHCI's ring-and-doorbell model with NVMe's submission and completion queues."
+  ],
+  "related": ["tb", "i2c", "bluetooth", "hdmi", "firewire", "pcmcia"],
+  "references": [
+    { "label": "USB Implementers Forum documents", "url": "https://www.usb.org/documents" },
+    { "label": "USB - Wikipedia", "url": "https://en.wikipedia.org/wiki/USB" }
+  ]
+}

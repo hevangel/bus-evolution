@@ -1,0 +1,71 @@
+{
+  "id": "chi",
+  "name": "AMBA CHI (Coherent Hub Interface)",
+  "short": "CHI",
+  "family": "board",
+  "core": false,
+  "year": 2014,
+  "status": "current",
+  "statusNote": "Arm server CPUs (Neoverse) and CMN mesh interconnects; some RISC-V designs adopt it",
+  "type": "Coherent packet-based on-chip fabric protocol with snoop filtering",
+  "width": "Implementation-defined: messages ride fixed-size flits (often 16-64 B payload) over parallel channels",
+  "pins": "A logic interface, not a connector. Each link exposes channels for its node type - REQ, RSP, DAT, and SNP on snoop links - plus per-channel L-Credit signals. Transactions carry opcode, address, node ID, transaction ID and data byte-enables inside flits.",
+  "domains": ["chip"],
+  "signaling": "parallel",
+  "media": ["silicon"],
+  "topology": "mesh",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 128000, "peakOneWay": 128000, "note": "Implementation-defined. Representative: a 128-bit link at 1 GHz, one beat per clock = 16 GB/s per direction; real meshes run many such links." },
+  "versions": [
+    { "year": 2014, "label": "Issue A · AMBA 5 CHI, designed to replace ACE", "oneWay": 128000 },
+    { "year": 2018, "label": "Issue C · snoop filter, DVM and performance extensions", "oneWay": 128000 },
+    { "year": 2020, "label": "Issue D · data poisoning and interface parity for RAS", "oneWay": 128000 },
+    { "year": 2023, "label": "Issue E.a/E.b · atomics, new transaction types", "oneWay": 128000 }
+  ],
+  "mentalModel": "A coherence conversation, not a bus: requesters send ReadShared or CleanUnique messages to a home node, which owns the snoop filter and interrogates caches, and everything arrives as packets on credit-controlled links.",
+  "whyInvented": "ACE, the AXI coherence extension, assumed a few masters around one interconnect. Server SoCs grew to dozens of cores, accelerators and I/O coherent devices on a mesh, and ARM needed directory-style coherence with explicit snoop filtering rather than broadcast.",
+  "coreTradeoff": "Scalable cache coherence for very large SoCs, paid for in protocol complexity: MOESI states, snoop races, ordering and DVM maintenance make CHI verification one of the hardest jobs in chip design.",
+  "aiAngle": "Datacenter CPUs that feed AI workloads are CHI fabrics: a Neoverse CMN mesh ties cores, HBM controllers and PCIe/CXL roots together coherently, and CHI's node types now extend to CXL-attached accelerators.",
+  "solved": "Replaced ACE's broadcast coherence with a directory-style protocol that scales to meshes of dozens of coherent requesters.",
+  "changed": "Made coherence packet-based with explicit home nodes that own snoop filters, instead of every transaction shouting at every cache.",
+  "aged": "Well: since Issue B (2016) it has been public and iterated steadily, and it is now the coherence backbone of Arm server silicon and its CXL bridges.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "Synchronous parallel channels inside the die, usually as flit-wide data bundles with sideband strobes. CHI specifies the protocol; the wires are whatever PHY the integrator picks, including serial links between chiplets." },
+    "framing": { "approach": "Fixed-length words", "summary": "Everything moves as fixed-size flits whose opcode and fields (address, TxnID, SrcID, data, byte-enables) sit at fixed positions. A transaction is a choreographed sequence of request, snoop, data and response packets." },
+    "topology": { "approach": "Mesh", "summary": "CHI defines node roles - request nodes (RN-F/RN-I), home nodes (HN-F/HN-I) and subordinate nodes (SN-F/SN-I) - and ARM's CMN wires them into a 2D mesh of crosspoints. Any connected topology works; mesh is the common one." },
+    "access": { "approach": "Switched fabric", "summary": "Links are dedicated pairs; routers arbitrate flit flow between them. There is no medium to contend for - the fabric's routing and ordering rules are the access discipline." },
+    "discovery": { "approach": "Firmware tables", "summary": "Node IDs, home-node address ranges and snoop-filter geometry are fixed at integration and set up by secure firmware (EL3) and system software at boot; there is no runtime enumeration of the mesh." },
+    "flow": { "approach": "Credits", "summary": "Every channel is L-Credit based: a receiver advertises how many flits it can accept, and a sender may not transmit without a credit. Deadlock freedom depends on separating virtual networks per channel class." },
+    "error": { "approach": "None", "summary": "CHI assumes reliable wires and defines no link CRC. Reliability comes from RAS features instead: data poisoning flags (Issue D) let a bad line propagate marked for correction, and end-to-end ECC stays the memory system's job." },
+    "timing": { "approach": "Common clock", "summary": "Links run on shared clocks (one clock domain per boundary at most), with credit returns pacing flow. Ordering rules, not deadlines, define what 'on time' means; there is no QoS bandwidth contract." },
+    "tunneling": { "approach": "Virtual channels", "summary": "Requests, responses, data and snoops travel on separate virtual networks (REQ/RSP/DAT/SNP), each independently credit-controlled, so a full data buffer can never deadlock a snoop that must keep flowing." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Software sees coherent shared physical memory; the mesh appears only as NUMA domains and performance counters. Kernel work is page tables and affinity - CHI sorts out which cache gets which copy." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "title": "A snoopable read: the three node roles",
+    "nodes": [
+      { "label": "RN-F", "sub": "request node with cache, e.g. a CPU cluster" },
+      { "label": "HN-F", "sub": "home node: snoop filter + point of coherence" },
+      { "label": "SN-F", "sub": "subordinate node: memory or accelerator" }
+    ]
+  },
+  "tryIt": {
+    "intro": "CHI is invisible unless you build chips, but its effects show up as NUMA topology on any Arm server, and the spec itself is free.",
+    "steps": [
+      { "os": "windows", "title": "Count coherence domains on your machine", "cmd": "Get-CimInstance Win32_ComputerSystem | Select-Object NumberOfNUMANodes", "expect": "`1` on a typical desktop, more on multi-socket or chiplet systems - each NUMA node is one corner of the coherent fabric. A blank value means the firmware did not report the count; `lscpu` on Linux is more reliable." },
+      { "os": "linux", "title": "The same view from Linux", "cmd": "lscpu | grep -i numa", "expect": "`NUMA node(s): 2` on a dual-socket box. On Arm servers this boundary is drawn by the CMN mesh running CHI." },
+      { "os": "any", "title": "Read the node roles", "do": "Download AMBA CHI (IHI0050) from developer.arm.com and read the first chapter's node overview: RN, HN, SN, snoopable transactions and L-credits are all introduced there.", "expect": "A table of node types - RN-F, RN-I, HN-F, HN-I, SN-F, SN-I - and a diagram of a request flowing through the home node to memory." }
+    ]
+  },
+  "prompts": [
+    "Why does CHI give every transaction an explicit home node instead of snooping all caches like ACE?",
+    "How do CHI's separate virtual networks (REQ/RSP/DAT/SNP) prevent deadlock in a mesh?",
+    "What does CHI provide that CXL.memory then re-provides across chips, and how do the two cooperate?"
+  ],
+  "related": ["axi", "cxl", "qpi", "ucie"],
+  "references": [
+    { "label": "AMBA CHI architecture specification (IHI0050)", "url": "https://developer.arm.com/documentation/ihi0050/latest/" },
+    { "label": "Advanced Microcontroller Bus Architecture — Wikipedia", "url": "https://en.wikipedia.org/wiki/Advanced_Microcontroller_Bus_Architecture" }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "id": "st506",
+  "name": "ST-506/412 & ESDI",
+  "short": "ST-506",
+  "family": "storage",
+  "lineage": "st506",
+  "core": false,
+  "year": 1980,
+  "status": "obsolete",
+  "statusNote": "No drives have used it for decades; its controller moved inside the drive as IDE, then ATA",
+  "type": "Device-level MFM/RLL interface: dumb drive, smart controller card, two ribbon cables",
+  "width": "Serial data, one differential pair each way on a private data cable",
+  "pins": "34-pin control cable shared by up to four drives: STEP, DIRECTION IN, HD SLCT 0-3 (16 heads), WRITE GATE, INDEX, TRACK 0, SEEK CMPLT, READY, WRITE FAULT, DRV SLCT 0-3. A private 20-pin data cable per drive carries two differential RS-422-style pairs with 100 ohm termination: ±MFM WRITE (pins 13-14) and ±MFM READ (pins 17-18). Power on a separate 4-pin Molex. ESDI kept the same cables and moved to NRZ data plus write-clock and read/reference-clock pairs.",
+  "mentalModel": "A dumb drive and a smart card. The drive moves heads on step pulses and hands the controller raw flux transitions; the controller owns the data separator, the ECC, the interleave and the defect list — everything that turns magnetic flux into sectors.",
+  "whyInvented": "Seagate needed a 5.25 inch drive cheaper than the 8 inch Shugart models, and derived its interface from the SA1000 and floppy interfaces so a controller was easy to build. IBM's XT chose it in 1983 and the interface became the de facto PC disk standard.",
+  "coreTradeoff": "Keeping all the intelligence on the card made drives cheap and controllers replaceable — and made every sector cross two unshielded ribbon cables twice, raw and noisy, at rates the cable could barely carry.",
+  "aiAngle": "Old data-recovery lore comes from this era: because the drive returned raw MFM and the controller held the format, swapping controllers could rescue data. That split — media format owned by external electronics — is exactly what modern drives removed by managing their own media, down to NVMe.",
+  "solved": "Gave the first PCs a cheap, workable fixed-disk subsystem that any manufacturer could clone.",
+  "changed": "Fixed the shape of PC storage: step-pulse seeking, head-select lines, 512-byte sectors and a BIOS INT 13h layer above them.",
+  "aged": "Badly on speed, lastingly on structure: its cables and seek model were gone by the mid-1990s, but the drive-as-controller idea it spawned is still the shape of every SATA and NVMe device.",
+  "domains": ["storage", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 5, "peakOneWay": 24, "note": "Raw data-cable rate for one drive, one direction: 5 Mb/s is MFM flux on the 20-pin cable (one data bit per transition, 625 kB/s); RLL 2,7 packs 1.5 data bits per transition for 7.5 Mb/s; ESDI carries NRZ plus clock pairs at 10-20 Mb/s in common drives, with 24 Mb/s the interface ceiling (BYTE, June 1990; ANSI X3.170-1990). Years: 1980 is when the ST-506 shipped, 1987 is when RLL ST-412 drives were in volume (about), 1990 is ESDI's ANSI adoption." },
+  "versions": [
+    { "year": 1980, "label": "ST-506 · MFM · 5 Mb/s", "oneWay": 5 },
+    { "year": 1987, "label": "ST-412HP · RLL 2,7 · 7.5 Mb/s", "oneWay": 7.5 },
+    { "year": 1990, "label": "ESDI (X3.170) · up to 24 Mb/s", "oneWay": 24 }
+  ],
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "The 20-pin data cable carries two unidirectional differential pairs with 100 ohm termination — raw MFM write and read pulses at 5 Mb/s (7.5 with RLL), not decoded data. The 34-pin control cable is single-ended open-collector TTL, floppy-style. ESDI swapped MFM for NRZ plus separate write-clock and read/reference-clock pairs so the separator could live in the drive." },
+    "framing": { "approach": "Fixed-length words", "summary": "There are no frames; the format exists only because the controller wrote it at low-level format time. Sectors are found by counting bytes from the INDEX pulse and matching ID fields — a 17-sector MFM track (26 for RLL) is a fixed layout of gaps, ID records, data records and ECC." },
+    "topology": { "approach": "Multidrop", "summary": "Up to four drives share one daisy-chained control cable, each picked by its DRV SLCT jumpers; every drive keeps a private 20-pin data cable. Most PC controllers drove two drives." },
+    "access": { "approach": "Master–slave", "summary": "The controller is the only master. A drive does exactly what STEP, DIRECTION IN, HD SLCT and WRITE GATE tell it, and answers on status lines: SEEK CMPLT, TRACK 0, READY and WRITE FAULT." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "A person set drive-select jumpers, installed the terminating resistor pack, and told the BIOS the geometry from a drive-type table — cylinders, heads, write-precompensation cylinder, landing cylinder. Nothing on the cable describes the drive." },
+    "flow": { "approach": "None", "summary": "Once a sector passes the head, its bits arrive at 5 Mb/s whether the controller is ready or not. The only adaptation is the interleave chosen at format time — typically 2:1 or 3:1 on XT-class machines — so sector N+1 arrives after the controller has finished with sector N." },
+    "error": { "approach": "ECC", "summary": "The controller does the checking: a PLL data separator, ECC bytes appended at format time to correct a few flipped bits per sector, and retries. The drive reports only gross faults — WRITE FAULT, no READY — never per-sector errors." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "Seeks are open-loop: the controller fires STEP pulses (5-200 microseconds apart on buffered-seek ST-412 drives) and waits for SEEK CMPLT; drives recalibrate to TRACK 0 after disturbances. Rotational latency is fixed: 8.33 ms average at 3600 rpm." },
+    "tunneling": { "approach": "None", "summary": "One protocol, one purpose: blocks of MFM flux. There are no commands on the data cable and no addresses on the control cable — a seek is a count of steps, not a cylinder number." },
+    "software": { "approach": "Port I/O", "summary": "The controller card sat in the x86 I/O space (0x320-0x323 for the XT's Xebec card, 0x1F0 on the AT): BIOS INT 13h turned cylinder/head/sector calls into task-file register writes and polled status. DOS saw the whole disk through that one interrupt." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One ST-506 drive: commands in, raw flux out",
+    "left": { "label": "Controller card (ISA)", "sub": "separator, ECC, interleave" },
+    "right": { "label": "Drive (dumb HDA)", "sub": "stepper + read/write head" },
+    "wires": [
+      { "label": "34-pin control cable: STEP, DIRECTION IN, HD SLCT 0-3, INDEX, READY — up to 4 drives share it", "dir": "both" },
+      { "label": "±MFM WRITE pair at 5 Mb/s, raw flux pulses", "dir": "right" },
+      { "label": "±MFM READ pair at 5 Mb/s, raw flux pulses", "dir": "left" },
+      { "label": "4-pin Molex power: +12 V and +5 V", "dir": "right" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No ST-506 drive has spun in decades, but Windows still shows the shape of storage it created — and the labels it left behind.",
+    "steps": [
+      { "os": "windows", "title": "List every disk and its bus", "cmd": "Get-PhysicalDisk | Format-Table FriendlyName, MediaType, BusType, Size -Auto", "expect": "A table whose `BusType` column shows only `NVMe`, `SATA` and `USB` — here a WD_BLACK SN850X NVMe SSD, an Intel SATA SSD and spinning SATA HDDs. Nothing says ST-506: an interface the industry replaced thirty years ago is invisible to the OS." },
+      { "os": "windows", "title": "See the legacy labels on the same disks", "cmd": "Get-CimInstance Win32_DiskDrive | Format-List Model, InterfaceType", "expect": "On this machine the NVMe drives report `InterfaceType : SCSI` (Windows maps NVMe onto its storport stack) and the SATA drives report `IDE` — the 1986 'integrated drive electronics' wording still riding along. Every modern disk carries its controller inside, which is exactly what ST-506 drives did not." },
+      { "os": "any", "title": "Read the cable pinouts", "do": "Open the Wikipedia ST-506/ST-412 article and read the two connector pinout tables.", "expect": "The control table shows `~STEP` on pin 24 and `~DIRECTION IN` on pin 34; the data table shows `+MFM WRITE`/`-MFM WRITE` on pins 13-14 and `+MFM READ`/`-MFM READ` on pins 17-18 — raw flux, one differential pair each way." }
+    ]
+  },
+  "prompts": [
+    "Why did the data separator live on the controller card, and what did ESDI change by moving it into the drive?",
+    "With 5 Mb/s raw, 17 sectors of 256 bytes per track at 3600 rpm, and a 2:1 interleave, how many kilobytes per second could an XT actually read?",
+    "IDE kept ST-506's register interface and threw away its cables. Which pieces of the ST-506 mental model are still true for a SATA drive?"
+  ],
+  "related": ["ata", "sata", "scsi", "isa8"],
+  "references": [
+    { "label": "ST-506/ST-412 — Wikipedia", "url": "https://en.wikipedia.org/wiki/ST-506" },
+    { "label": "The Evolution of ESDI (BYTE, June 1990, at ardent-tool.com)", "url": "https://www.ardent-tool.com/storage/ESDI_Evolution.html" },
+    { "label": "Seagate ST238R product manual data (stason.org)", "url": "https://stason.org/TULARC/pc/hard-drives-hdd/seagate/ST238R-33MB-5-25-HH-RLL-ST412.html" }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "spi",
+  "name": "SPI (Serial Peripheral Interface)",
+  "short": "SPI",
+  "family": "board",
+  "lineage": "spi",
+  "core": false,
+  "year": 1985,
+  "status": "current",
+  "statusNote": "In nearly every embedded board, flash chip and sensor",
+  "type": "Synchronous serial point-to-point link with one shared clock",
+  "width": "4 wires (SCLK, MOSI, MISO, CS#); one bit per clock per direction",
+  "pins": "Four signals: SCLK (clock from the controller), MOSI (controller to peripheral), MISO (peripheral to controller), CS# (one chip-select per peripheral, active low), plus ground. No connector; just board traces or a header.",
+  "domains": ["chip", "board"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "star",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 1, "peakOneWay": 3200, "note": "One lane, one direction. The clock speed is whatever the slowest device tolerates; no standard sets a maximum." },
+  "versions": [
+    { "year": 1985, "label": "Motorola MC68HC11 · about 1 Mb/s", "oneWay": 1 },
+    { "year": 2019, "label": "Octal DDR SPI flash (xSPI class) · 200 MHz DDR · 400 MB/s", "oneWay": 3200 }
+  ],
+  "mentalModel": "Two shift registers wired in a ring: on every clock edge the controller and the peripheral swap one bit, so a full byte moves in both directions at once after eight clocks.",
+  "whyInvented": "Motorola's 68HC11 microcontrollers needed to talk to serial EEPROMs, display drivers and ADCs without spending a parallel bus's worth of pins, and without I²C's addressing overhead when there is only ever one device on the line.",
+  "coreTradeoff": "Maximum simplicity and full-duplex speed at tens of Mb/s, in exchange for one chip-select wire per device, no acknowledgement, no error detection and four incompatible clock phases to get right.",
+  "aiAngle": "The flash that holds an FPGA bitstream or bootloader, the sensors on a robotics board and the EEPROM behind many power controllers all speak SPI. When bring-up hangs, an oscilloscope on SCLK and CS# answers faster than any driver debug.",
+  "solved": "Gave microcontrollers a fast, full-duplex way to reach small peripheral chips with four pins instead of a parallel bus.",
+  "changed": "Made the clock a shared wire rather than an agreement: one side always drives it, so the link is synchronous and simple.",
+  "aged": "Extremely well: no standard to revise, so vendors just kept raising the clock. Quad and octal variants pushed flash reads past 400 MB/s.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Four push-pull CMOS lines referenced to ground: SCLK, MOSI, MISO and CS#. There is no defined voltage or idle state in any standard, so level, speed and load all come from the two device datasheets." },
+    "framing": { "approach": "Chip select & count", "summary": "There is no frame at all. CS# going low selects the peripheral, and a known number of clocks (usually 8 per byte) defines the unit. Nothing marks the end except CS# rising." },
+    "topology": { "approach": "Star / tree", "summary": "One controller sits at the center. SCLK, MOSI and MISO can be shared, but each peripheral needs its own CS# line, so pin count grows with device count. Daisy-chaining shift registers is possible but rare." },
+    "access": { "approach": "Master–slave", "summary": "Only the controller generates SCLK and starts transfers; peripherals shift bits in lockstep and speak into MISO exactly when selected." },
+    "discovery": { "approach": "None (hardwired)", "summary": "No enumeration and no in-band identity. Some chips offer a WHO_AM_I register, but you must already know the address to ask for it. The wiring diagram is the documentation." },
+    "flow": { "approach": "None", "summary": "The controller clocks data whether or not the peripheral is ready. A peripheral that cannot keep up silently returns garbage on MISO, which is why status reads are polled in software." },
+    "error": { "approach": "None", "summary": "No ACK, no parity, no CRC on the wire. A device is assumed to be 10 cm away on the same board, where the designer judged bit errors impossible. Any checking lives in device-specific status registers." },
+    "timing": { "approach": "Common clock", "summary": "SCLK is driven by the controller and both ends sample on edges defined by the agreed CPOL/CPHA mode. Getting mode 0 and mode 3 mixed up is a classic board bug." },
+    "tunneling": { "approach": "None", "summary": "One chip select carries one device's protocol. There is no multiplexing; you get separate buses or separate selects." },
+    "software": { "approach": "Memory-mapped registers", "summary": "An SPI peripheral is a handful of registers: clock divider, mode bits, data. Linux exposes it as spidev; bare-metal code bit-bangs the same lines with GPIO when no controller is spare." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "SPI mode 0 (CPOL=0, CPHA=0): one byte moves both ways at once",
+    "cells": ["Idle", "SEL", "D7", "D6", "D5", "D4", "D3", "D2", "D1", "D0", "deSEL", "Idle"],
+    "signals": [
+      { "name": "CS#", "bits": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] },
+      { "name": "SCLK", "bits": [0, 0, "clk", "clk", "clk", "clk", "clk", "clk", "clk", "clk", 0, 0] },
+      { "name": "MOSI", "bits": [1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 1] },
+      { "name": "MISO", "bits": [1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1] }
+    ],
+    "marks": [
+      { "at": 1, "label": "CS# low selects the peripheral" },
+      { "at": 5.5, "label": "On every rising edge the two shift registers swap one bit" },
+      { "at": 10, "label": "After 8 clocks both sides hold a full byte (0xA5 out, 0x3C back)" }
+    ],
+    "notes": ["MOSI here carries 0xA5 while MISO carries 0x3C in the same clocks: SPI is genuinely full duplex."]
+  },
+  "tryIt": {
+    "intro": "SPI hides inside chips rather than showing up as a bus, but traces of it are visible from a PC and cheap to watch on any dev board.",
+    "steps": [
+      { "os": "windows", "title": "Look for SPI controllers on your machine", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'SPI'", "expect": "On many laptops an entry such as `Intel(R) Serial IO SPI Host Controller`. On a desktop you may see nothing: SPI rarely reaches the user." },
+      { "os": "linux", "title": "List the SPI device nodes on a Raspberry Pi", "cmd": "ls -l /dev/spidev*", "expect": "`/dev/spidev0.0` and `/dev/spidev0.1` once SPI is enabled in raspi-config. These are byte-oriented user-space interfaces to the controller." },
+      { "os": "any", "title": "Capture a real transfer", "do": "Clip a cheap USB logic analyzer onto SCLK, MOSI and CS# of any SPI flash chip or sensor while its driver reads it, and open the capture in sigrok/PulseView with an SPI decoder.", "expect": "CS# drops, a clean burst of clock edges follows, and the decoder shows bytes. When CS# rises, the peripheral's MISO goes back to high impedance." }
+    ]
+  },
+  "prompts": [
+    "Why does SPI need one chip-select line per device while I²C needs none?",
+    "Explain the four SPI clock modes (CPOL/CPHA) and why a mismatch corrupts data without any error signal.",
+    "How do quad and octal SPI get more bandwidth out of the same idea, and what do they give up?"
+  ],
+  "related": ["i2c", "uart", "emmc", "rffe", "lpc"],
+  "references": [
+    { "label": "Serial Peripheral Interface — Wikipedia", "url": "https://en.wikipedia.org/wiki/Serial_Peripheral_Interface" },
+    { "label": "Total Phase: SPI background", "url": "https://www.totalphase.com/support/articles/200349236-SPI-Background/" },
+    { "label": "NXP M68HC11 reference manual (the chip that introduced SPI)", "url": "https://www.nxp.com/docs/en/reference-manual/M68HC11RM.pdf" }
+  ]
+}

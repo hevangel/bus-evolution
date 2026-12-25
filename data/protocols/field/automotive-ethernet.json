@@ -1,0 +1,70 @@
+{
+  "id": "automotive-ethernet",
+  "name": "Automotive Ethernet (100BASE-T1 & friends)",
+  "short": "Auto Ethernet",
+  "family": "field",
+  "lineage": "automotive-ethernet",
+  "core": false,
+  "year": 2011,
+  "status": "current",
+  "statusNote": "Standard in new vehicles for cameras, infotainment backbones and diagnostics",
+  "type": "Standard Ethernet MACs over one unshielded twisted pair per link, switched inside the car",
+  "width": "1 unshielded twisted pair per link",
+  "pins": "Single-pair connectors in the harness (broadly the MATEnet modular system, plus vendor-specific sealed variants) instead of RJ45. One pair carries both directions at 100 Mb/s (BroadR-Reach, 100BASE-T1 per IEEE 802.3bw-2015); 1000BASE-T1 (802.3bp-2016) and the 2.5/5/10 Gb/s 802.3ch-2020 variants keep the single pair up to 15 m; 10BASE-T1S (802.3cg-2019) adds multidrop.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 100, "peakOneWay": 10000, "note": "One link, one direction, full duplex over a single unshielded twisted pair. BroadR-Reach was released by Broadcom in December 2011 at 100 Mb/s and standardised with minor changes as 100BASE-T1 (IEEE 802.3bw, 2015); 1000BASE-T1 followed in 802.3bp-2016 and 2.5/5/10GBASE-T1 in 802.3ch-2020. Year = standard release or first products shipped, as marked in each entry." },
+  "versions": [
+    { "year": 2011, "label": "BroadR-Reach · 100 Mb/s", "oneWay": 100 },
+    { "year": 2016, "label": "1000BASE-T1 (802.3bp) · 1 Gb/s", "oneWay": 1000 },
+    { "year": 2020, "label": "10GBASE-T1 (802.3ch) · 10 Gb/s", "oneWay": 10000 }
+  ],
+  "mentalModel": "Ethernet that fits in a car: the MAC is unchanged, but one cheap unshielded pair replaces the four-pair cable, and switches, TSN and a service bus (SOME/IP) turn the wiring loom into a network.",
+  "whyInvented": "Cameras, radar and displays pushed tens of megabits per sensor; CAN (500 kb/s) and FlexRay (10 Mb/s) could not carry them, and the proprietary LVDS links that could demanded heavy shielded cables per camera. Broadcom's BroadR-Reach (2011) sent 100 Mb/s full duplex down one unshielded pair; the OPEN Alliance of carmakers pushed it into IEEE.",
+  "coreTradeoff": "Lighter, cheaper cabling and a standard protocol stack, in exchange for PHYs engineered to survive a car's EMC — and a wiring scheme (daisy-chained switches) quite unlike office Ethernet.",
+  "aiAngle": "Autonomous-driving stacks ingest camera, lidar and radar over automotive Ethernet, and the fusion computers talk SOME/IP and TSN — the same IEEE 802.1AS time sync that clusters use. When a perception node misbehaves, the capture tool is still Wireshark on an ordinary Ethernet port.",
+  "solved": "Carried camera and sensor traffic that CAN and FlexRay could not, on a single unshielded pair instead of shielded LVDS looms.",
+  "changed": "Made full-duplex Ethernet run on one pair: echo cancellation separates the two directions sharing the same wires.",
+  "aged": "Very well: the 2011 idea became IEEE standards within five years and is now the backbone of vehicle networks.",
+  "problems": {
+    "physical": { "approach": "Multi-level (PAM)", "summary": "One unshielded pair, no shield, 15 m per hop for the fast variants. 100BASE-T1 packs 100 Mb/s into about 33 MHz with three-level (PAM3) signalling and echo cancellation, so both directions share the pair; 1000BASE-T1 stays PAM3, and the 802.3ch multi-gigabit PHYs move to PAM8. 10BASE-T1S instead runs 10 Mb/s multidrop for cost-down sensors." },
+    "framing": { "approach": "Preamble & length", "summary": "Frames are standard Ethernet: preamble, MAC header, payload, FCS. On top sit the vehicle protocols: SOME/IP serialises services into UDP or TCP, AVB/TSN frames carry VLAN tags and stream reservations, and DoIP wraps UDS diagnostics in TCP." },
+    "topology": { "approach": "Point-to-point", "summary": "Each PHY drives exactly one pair to a switch port (up to 15 m per hop), and the car is built as a daisy chain of switches — a backbone with branches per domain. The exception is 10BASE-T1S: several nodes share one bus segment." },
+    "access": { "approach": "Switched fabric", "summary": "Switches route frames between domains; there is no shared cable except 10BASE-T1S, where PLCA hands each node a fixed transmit opportunity in turn so collisions cannot happen. TSN shapers (802.1Qav, Qbv) then decide which frames go first on each hop." },
+    "discovery": { "approach": "Network protocols", "summary": "PHYs auto-negotiate, but the interesting discovery is higher up: SOME/IP Service Discovery advertises which services live on which ECU, and gPTP elects the grandmaster clock. Diagnostic tools find vehicles over UDP port 13400 (DoIP)." },
+    "flow": { "approach": "Credits", "summary": "The AVB credit-based shaper (802.1Qav) grants each traffic class credits that decide when its queue may send, so camera streams cannot starve control frames; frame preemption (802.1Qbu) and time-aware gates refine the split." },
+    "error": { "approach": "CRC (detect only)", "summary": "Every frame ends in the standard Ethernet CRC-32; a bad frame is dropped, and the transport above (TCP, or SOME/IP over UDP with its own checks) resends. Harnesses are short and error rates low, so nothing fancier is justified." },
+    "timing": { "approach": "Time-synchronized", "summary": "gPTP (IEEE 802.1AS-2011) synchronises every ECU and switch to one clock, which is what lets AVB streams reserve bandwidth and lets sensor data from different ECUs be fused with correct timestamps. TSN time-aware shaping then schedules traffic against that clock." },
+    "tunneling": { "approach": "Tagged frames", "summary": "VLAN tags separate traffic classes and AVB streams on one wire; SOME/IP messages ride inside UDP/IP, and DoIP tunnels UDS diagnostics — three protocol worlds sharing one Ethernet." },
+    "software": { "approach": "Kernel network stack", "summary": "Infotainment ECUs run Linux with ordinary sockets (SOME/IP over UDP, DoIP on TCP port 13400); real-time ECUs run AUTOSAR on the same frames. A Linux laptop with a 100BASE-T1 USB adapter joins the network like any host." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One pair replaces four",
+    "left": { "label": "Camera or radar ECU", "sub": "100BASE-T1 PHY" },
+    "right": { "label": "Domain switch", "sub": "gPTP + TSN + SOME/IP" },
+    "wires": [
+      { "label": "Single unshielded twisted pair", "dir": "both", "note": "PAM3, echo cancellation, 100 Mb/s each way; up to 15 m per hop; same pair also carries gPTP and reserved TSN streams" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No car in your desk, but your PC shows the contrast the page is about: office Ethernet spends four pairs where a car spends one.",
+    "steps": [
+      { "os": "windows", "title": "Read your own link speed", "cmd": "Get-NetAdapter | Format-Table Name, InterfaceDescription, Status, LinkSpeed", "expect": "On this machine: `Ethernet  Intel(R) Ethernet Controller (3) I225-V  Up  2.5 Gbps`. That 2.5 Gbps link is 2.5GBASE-T (NBASE-T) and uses all four pairs in the cable; the same 2.5 Gb/s in a car is 2.5GBASE-T1 — one pair, 15 m." },
+      { "os": "windows", "title": "Count the network controllers", "cmd": "Get-PnpDevice -Class Net | Format-Table FriendlyName, Status -AutoSize", "expect": "Rows such as `Intel(R) Ethernet Controller (3) I225-V  OK`, `Intel(R) Wi-Fi 6 AX200 160MHz  OK`, `Bluetooth Device (Personal Area Network)  OK` plus WAN miniports and VPN tunnels. A car is the same idea at scale: dozens of controllers bridged by switches, each on a single pair." }
+    ]
+  },
+  "prompts": [
+    "Why does single-pair full duplex need echo cancellation where four-pair 1000BASE-T did not?",
+    "What does PLCA change for a shared 10BASE-T1S segment compared with classic CSMA/CD?",
+    "Follow one camera frame from sensor to fusion ECU: which protocols — 100BASE-T1, VLAN, AVB, SOME/IP — touch it, and what does each add?"
+  ],
+  "related": ["ethernet", "tsn", "can", "lvds"],
+  "references": [
+    { "label": "BroadR-Reach — Wikipedia", "url": "https://en.wikipedia.org/wiki/BroadR-Reach" },
+    { "label": "Automotive Ethernet standards — Wikipedia (802.3bp-2016, 802.3ch-2020)", "url": "https://en.wikipedia.org/wiki/2.5GBASE-T_and_5GBASE-T" }
+  ]
+}

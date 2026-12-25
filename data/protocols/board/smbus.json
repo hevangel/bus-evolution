@@ -1,0 +1,82 @@
+{
+  "id": "smbus",
+  "name": "SMBus & PMBus",
+  "short": "SMBus",
+  "family": "board",
+  "lineage": "smbus",
+  "core": false,
+  "year": 1995,
+  "status": "current",
+  "statusNote": "In every PC chipset for SPD, batteries and sensors; PMBus on power supplies and voltage regulators",
+  "type": "I²C-derived system-management bus with timeouts, CRC and fixed transaction types",
+  "width": "2 wires (SMBCLK and SMBDAT), plus optional SMBALERT#",
+  "pins": "Two open-drain lines with pull-ups, plus an optional SMBALERT# interrupt line. Low-power and high-power classes run from 1.8 V to 5.5 V. The PEC byte adds a CRC-8 over the whole transaction when used.",
+  "domains": ["board", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.1, "peakOneWay": 1, "note": "Whole bus, shared by every device. SMBus 2.0 (August 2000) kept the 100 kHz ceiling and added ARP; SMBus 3.0 (spec dated December 2014, posted January 2015) introduced 400 kHz and 1 MHz operation. The ladder uses the year each specification was published. PMBus, which rides on SMBus, allows 400 kHz" },
+  "versions": [
+    { "year": 1995, "label": "SMBus 1.0 · 100 kb/s", "oneWay": 0.1 },
+    { "year": 2015, "label": "SMBus 3.0 · 400 kHz and 1 MHz", "oneWay": 1 }
+  ],
+  "mentalModel": "I²C that a PC can trust: the same two wires, but with a minimum clock, a timeout that catches a hung device, fixed transaction shapes, and a CRC-8 over every byte so firmware can act on what it reads.",
+  "whyInvented": "Intel needed batteries, chargers, sensors and memory modules on PCs to report themselves over one bus instead of vendor-specific interfaces, and plain I²C gave no answers to the questions a system that must not hang needs: how long is too long, and was that byte corrupted?",
+  "coreTradeoff": "Predictability and robustness on top of I²C's two wires, paid for in protocol overhead (command byte plus optional PEC), a 10 kHz minimum clock, and transaction types fixed by the specification rather than chosen by the chip designer.",
+  "aiAngle": "The SMBus controller is the first thing a bring-up script touches: SPD reads, fan controllers and battery gauges all sit there. PMBus (PMBus-IF, first public release 28 March 2005) extends the same two wires to voltage regulators and PSUs: command codes 0x00-0xFF plus 256 extended and MFR_-prefixed manufacturer codes, a PAGE command per rail, OPERATION to switch on and off, CLEAR_FAULTS, and a LINEAR11 number format (5-bit exponent, 11-bit mantissa) so one register covers kilowatts and millivolts.",
+  "solved": "Gave the PC one disciplined bus for batteries, SPD and sensors, with timeouts and error checks the firmware can rely on.",
+  "changed": "Added a minimum clock, a stuck-bus timeout, the PEC CRC-8 and a fixed command-byte protocol on top of I²C.",
+  "aged": "Very well: SMBus 3.x devices still interoperate with 1995 thinking, and PMBus extended the same model into power electronics.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Open-drain SMBCLK and SMBDAT with pull-ups, in low-power and high-power classes from 1.8 V to 5.5 V. High-power segments must sink a defined minimum current to keep VOL below 0.4 V, which sets the pull-up and speed limits." },
+    "framing": { "approach": "Start & stop conditions", "summary": "Inherited from I²C: START and STOP are SDA transitions against a high SCL, and every byte ends in a ninth ACK clock. On top sits the command-byte protocol: the first byte after the address tells the target which register or transaction follows." },
+    "topology": { "approach": "Multidrop", "summary": "7-bit addresses, with a table of reserved addresses (start byte, Alert Response Address, ARP addresses) and purpose-assigned addresses such as the Smart Battery at its fixed location. Nothing may use a reserved address." },
+    "access": { "approach": "Master–slave", "summary": "The chipset is usually the only master. Slaves can call for attention by asserting SMBALERT# (the host then reads the Alert Response Address to learn who) or by sending a Host Notify message, and ARP can hand out dynamic addresses." },
+    "discovery": { "approach": "Fixed addresses", "summary": "Addresses are fixed by device type or purpose-assigned by the specification. SMBus 2.0 added the Address Resolution Protocol for devices with assignable addresses: the controller enumerates them at boot and persists the result." },
+    "flow": { "approach": "Clock stretching", "summary": "Targets may stretch the clock, but a clock held low beyond the 25 ms tTIMEOUT,MIN is declared stuck; devices must have reset their interfaces and be ready for a new START within 35 ms. A device that stretches every cycle must keep the bus above the 10 kHz minimum." },
+    "error": { "approach": "CRC (detect only)", "summary": "The Packet Error Code is a CRC-8 calculated over all message bytes, address and read/write bit included, and appended to the transaction. There is no retry on the bus; the caller re-runs the transaction. PEC is optional except during ARP." },
+    "timing": { "approach": "Common clock", "summary": "The controller drives SMBCLK at 10-100 kHz; SMBus 3.x added 400 kHz and 1 MHz device classes. The timeout bounds worst-case latency: a hung device cannot hold the bus longer than 35 ms." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Fixed transaction shapes — quick command, byte, word, block and process call, with and without PEC — share one bus because each transfer begins with a target address and a command byte." },
+    "software": { "approach": "Memory-mapped registers", "summary": "The chipset's SMBus controller is a PCI function (on this machine, `AMD SMBus` at PCI bus 0, device 20, function 0) that drivers drive through its registers; Linux exposes it as an i2c adapter such as i2c-piix4 or i2c-i801." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "Two SMBus transactions",
+    "rows": [
+      { "name": "Write word with PEC", "fields": [
+        { "label": "Addr+W", "size": "8 bits", "w": 1, "role": "addr" },
+        { "label": "Command", "size": "8 bits", "w": 1, "role": "control" },
+        { "label": "Data low", "size": "8 bits", "w": 1, "role": "data" },
+        { "label": "Data high", "size": "8 bits", "w": 1, "role": "data" },
+        { "label": "PEC", "size": "CRC-8", "w": 1, "role": "error" }
+      ] },
+      { "name": "Block read with PEC", "fields": [
+        { "label": "Addr+R", "size": "8 bits", "w": 1, "role": "addr" },
+        { "label": "Command", "size": "8 bits", "w": 1, "role": "control" },
+        { "label": "Count", "size": "8 bits", "w": 1, "role": "control" },
+        { "label": "Data 1..N (max 32)", "size": "N × 8 bits", "w": 4, "role": "data" },
+        { "label": "PEC", "size": "CRC-8", "w": 1, "role": "error" }
+      ] }
+    ],
+    "notes": ["The PEC is a CRC-8 computed over every byte in the transaction, address and read/write bit included."]
+  },
+  "tryIt": {
+    "intro": "SMBus is close enough to the surface on a PC that you can see the controller without opening the case, and see its work in the UEFI setup.",
+    "steps": [
+      { "os": "windows", "title": "Find the SMBus controller", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'SMBus'", "expect": "On this AMD desktop: one row, `OK System AMD SMBus`, a PCI function at bus 0, device 20, function 0 (`PCI\\VEN_1022&DEV_790B`). An Intel machine lists its equivalent SMBus controller; a machine with nothing matching prints only the table headers." },
+      { "os": "any", "title": "See what the firmware read off the SMBus", "do": "Reboot into your UEFI setup and open the memory settings page.", "expect": "The module size, speed and maker shown there were read from each DIMM's SPD EEPROM over the SMBus at boot (DDR4 and earlier; DDR5 moved SPD to I³C). The same values appear in tools such as HWiNFO without a reboot." }
+    ]
+  },
+  "prompts": [
+    "Compare an I²C transfer and an SMBus write-word with PEC byte for byte: what does the PC gain for the extra clock cycles?",
+    "Why does SMBus forbid clock stretching past 35 ms, and what kind of devices break when they cannot stretch at all?",
+    "PMBus sits on SMBus: what do PAGE, OPERATION and CLEAR_FAULTS let a power-supply designer do that raw I²C register writes do not?"
+  ],
+  "related": ["i2c", "lpc", "onewire"],
+  "references": [
+    { "label": "System Management Bus (SMBus) specification versions — smbus.org", "url": "https://smbus.org/specs/" },
+    { "label": "SMBus Specification 3.2 (PDF)", "url": "https://smbus.org/specs/SMBus_3_2_20220112.pdf" },
+    { "label": "PMBus specification archives (v1.0, 2005-03-28)", "url": "https://pmbus.org/specification-archives/" }
+  ]
+}

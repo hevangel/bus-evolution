@@ -1,0 +1,88 @@
+{
+  "id": "emmc",
+  "name": "eMMC and SD card",
+  "short": "eMMC/SD",
+  "family": "board",
+  "lineage": "emmc",
+  "core": false,
+  "year": 1999,
+  "status": "current",
+  "statusNote": "SD cards in cameras, consoles and laptops; eMMC soldered into phones, TVs and IoT boards",
+  "type": "Shared parallel flash bus with clocked command and data lines",
+  "width": "SD: 4-bit data bus at up to 208 MHz. eMMC: 8-bit data bus at up to 200 MHz (HS400)",
+  "pins": "SD: 9 pins on the card - CMD, DAT0-3, CLK, VDD, VSS, DAT1-3 doubles as detect. UHS-II adds a second row of 7 pins. eMMC is a BGA package: CLK, CMD, DAT0-7, RST_n, VDD/VSS. Both use CRC-protected fixed-format command frames.",
+  "domains": ["board", "storage"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 100, "peakOneWay": 7880, "note": "One direction of the bus: SD default speed (25 MHz x 4 bits) up to SD Express, which borrows a PCIe 3.0 x1 lane." },
+  "versions": [
+    { "year": 1999, "label": "SD card · default speed · 12.5 MB/s", "oneWay": 100 },
+    { "year": 2010, "label": "SD 3.0 · UHS-I SDR104 · 104 MB/s", "oneWay": 832 },
+    { "year": 2011, "label": "eMMC 4.5 · HS200 · 200 MB/s", "oneWay": 1600 },
+    { "year": 2011, "label": "SD 4.0 · UHS-II · 312 MB/s", "oneWay": 2496 },
+    { "year": 2013, "label": "eMMC 5.0 · HS400 DDR · 400 MB/s", "oneWay": 3200 },
+    { "year": 2015, "label": "eMMC 5.1 · command queue · 400 MB/s", "oneWay": 3200 },
+    { "year": 2018, "label": "SD 7.0 Express · PCIe 3.0 x1 + NVMe · 985 MB/s", "oneWay": 7880 }
+  ],
+  "mentalModel": "Two siblings with the same DNA: a host clocks out 48-bit command frames, a card answers, and data blocks fly with CRC checks - SD in a removable slot, eMMC soldered down as the phone's whole storage.",
+  "whyInvented": "MMC gave removable flash a simple serial bus; SanDisk, Toshiba and Panasonic made SD in 1999 by adding write-protection, encryption and a fatter 4-bit bus so music players and cameras could stop using CompactFlash's parallel pins. eMMC later applied the same bus to the chip soldered inside the device.",
+  "coreTradeoff": "One cheap shared bus that a $2 microcontroller can drive, in exchange for half-duplex, one-command-at-a-time transfers that cap throughput no matter how fast the flash inside gets.",
+  "aiAngle": "Edge AI devices - cameras, drones, dashboards - write sensor data to eMMC or SD constantly, and random-write latency of these cards is what limits how many streams an edge box can record.",
+  "solved": "Made removable flash cheap, small and standardized from MP3 players to DSLRs, and gave embedded devices their soldered equivalent.",
+  "changed": "Put a complete enumerated storage device behind one clocked bus with CRC'd command frames instead of raw parallel pins.",
+  "aged": "Practically: the bus topped out at 400 MB/s, so SD re-plumbed itself onto PCIe and NVMe as SD Express, while phones moved on to UFS.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "A shared clock with 4 (SD) or 8 (eMMC) single-ended data lines plus the CMD line, 1.8-3.3 V. UHS-II doubles the contacts and runs the second row as low-voltage differential pairs." },
+    "framing": { "approach": "Fixed-length words", "summary": "Every command is a fixed 48-bit frame: start bits, 6-bit command index, 32-bit argument, CRC7. Data blocks carry start/end bits and a CRC16 per line. Short packets, fixed shapes, easy to decode." },
+    "topology": { "approach": "Multidrop", "summary": "The bus supports several cards; each is told its relative address (RCA) during enumeration and only answers its own address. eMMC boards usually solder one chip; SD slots one card." },
+    "access": { "approach": "Master–slave", "summary": "The host drives CLK and CMD; cards speak only when addressed. There is one transaction on the bus at a time, which is exactly why throughput plateaus." },
+    "discovery": { "approach": "Software ID registers", "summary": "The host sends CMD0 to reset, reads the 128-bit CID identity and 128-bit CSD configuration, then assigns an RCA. Voltage ranges, bus widths and speed modes are negotiated in the same sequence." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "A busy card holds DAT0 (eMMC) or D0 (SD) low after a write, and the host polls until it rises; response tokens and CRC status confirm each block. Slow flash stalls the bus, not just the card." },
+    "error": { "approach": "CRC + retransmit", "summary": "Command frames carry CRC7, data blocks CRC16. On a bad write the card returns a CRC-error token and the host resends the block; on a bad read the host re-issues the command. Internal flash ECC is invisible to the bus." },
+    "timing": { "approach": "Common clock", "summary": "The host generates CLK; cards synchronize to it. Higher modes (HS200, SDR104) need tuning: the host sweeps phase/delay to find where the card samples reliably." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The RCA addresses a card, the command index selects the operation, and eMMC 5.1 adds task IDs so up to 32 queued commands can target different regions of the chip." },
+    "software": { "approach": "Command queue (storage)", "summary": "The OS block layer issues read/write commands through an MMC/SD host controller; eMMC 5.1's hardware command queue (CQ) keeps 32 outstanding without software round-trips, a small cousin of NVMe's queues." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The two frames that move everything: command and data",
+    "rows": [
+      { "name": "Command frame, 48 bits on CMD (host to card)", "fields": [
+        { "label": "Start bit", "size": "1 bit", "w": 1, "role": "control" },
+        { "label": "Direction + command index", "size": "7 bits", "w": 7, "role": "control" },
+        { "label": "Argument (address, RCA ...)", "size": "32 bits", "w": 32, "role": "addr" },
+        { "label": "CRC7", "size": "7 bits", "w": 7, "role": "error" },
+        { "label": "End bit", "size": "1 bit", "w": 1, "role": "control" }
+      ] },
+      { "name": "Data block on DAT lines (either direction)", "fields": [
+        { "label": "Start bit", "size": "1 bit", "w": 1, "role": "control" },
+        { "label": "Payload (512 B typical)", "size": "4096 bits", "w": 32, "role": "data" },
+        { "label": "CRC16", "size": "16 bits", "w": 2, "role": "error" },
+        { "label": "End bit", "size": "1 bit", "w": 1, "role": "control" }
+      ] }
+    ],
+    "notes": ["Responses reuse the same 48-bit shape from the card side. Everything else - enums, tuning, busy polling - is a sequence of these frames."]
+  },
+  "tryIt": {
+    "intro": "SD cards are the easiest storage bus to touch: most laptops take one, and Linux exposes the raw MMC bus state directly.",
+    "steps": [
+      { "os": "linux", "title": "Insert a card and find the device", "cmd": "lsblk /dev/mmcblk0", "expect": "The card as `mmcblk0` with a partition `mmcblk0p1` - on laptops whose slot is wired to a native SD host controller; USB card readers show up as /dev/sdX instead." },
+      { "os": "linux", "title": "Read the card's identity registers", "cmd": "cat /sys/class/mmc_host/mmc0/mmc0:0001/csd", "expect": "A hex string like `400e00325b5900013c887f800a400000` - the raw CSD register with sizes, speeds and read/write timeouts." },
+      { "os": "windows", "title": "See the card as a disk", "cmd": "Get-Disk | Select-Object FriendlyName, BusType, Size", "expect": "The card appears by name with `BusType USB` (reader) or SCSI/Native - and its size, matching the number printed on it." },
+      { "os": "any", "title": "Decode the printed classes", "do": "Read the markings on any SD card: a speed class number, UHS class roman numeral, and video/V classes. Each is a minimum sustained write rate, in MB/s, that the card must hold.", "expect": "A `10` means 10 MB/s minimum sustained write; `U3` means 30 MB/s; `V30` the same again for video recording - all bus contract terms, not peak speeds." }
+    ]
+  },
+  "prompts": [
+    "Why does eMMC throughput cap at 400 MB/s no matter how fast the NAND inside becomes?",
+    "How does eMMC 5.1 command queueing differ from NVMe's queues, and why was it still not enough for phones?",
+    "What does SD Express actually put inside the card, and why do such cards still fall back to UHS-I?"
+  ],
+  "related": ["ufs", "spi", "nvme"],
+  "references": [
+    { "label": "SD Association: standard overview and speed classes", "url": "https://www.sdcard.org/developers/sd-standard-overview/speed-class" },
+    { "label": "SD card — Wikipedia", "url": "https://en.wikipedia.org/wiki/SD_card" },
+    { "label": "MultiMediaCard (eMMC) — Wikipedia", "url": "https://en.wikipedia.org/wiki/MultiMediaCard" }
+  ]
+}

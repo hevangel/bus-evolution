@@ -1,0 +1,78 @@
+{
+  "id": "pcie2",
+  "name": "PCIe 2.0",
+  "short": "PCIe 2.0",
+  "family": "pcie",
+  "lineage": "pc-slot",
+  "core": false,
+  "year": 2007,
+  "status": "legacy",
+  "statusNote": "Still common on chipset lanes and inexpensive peripherals; compatible everywhere",
+  "type": "Point-to-point serial fabric (NRZ, 8b/10b)",
+  "width": "5.0 GT/s per lane; x1 to x16",
+  "pins": "Identical slot and pinout to PCIe 1.0 — full backward and forward compatibility was a design requirement.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 80000, "peakOneWay": 80000, "note": "x16 slot, one direction, at the 5 GT/s line rate; about 64 Gb/s of that is payload after 8b/10b" },
+  "versions": [
+    { "year": 2007, "label": "PCIe 2.0 · 5 GT/s · x16 line rate", "oneWay": 80000 }
+  ],
+  "mentalModel": "Same highway, twice the speed limit — plus the first real traffic-isolation tools (ACS) that virtual machines needed.",
+  "whyInvented": "GPUs and early multi-function systems needed more bandwidth without changing slots, and cloud virtualization needed safe peer-to-peer DMA isolation.",
+  "coreTradeoff": "Still paid the 20% 8b/10b tax, which made 5 GT/s the last stop before the line code had to be overhauled.",
+  "aiAngle": "ACS (Access Control Services) matters in multi-tenant GPU servers: it controls whether peer-to-peer DMA may bypass the IOMMU.",
+  "solved": "Gave dual-GPU rigs, early SSDs and 10GbE NICs twice the per-lane rate without changing slots or drivers.",
+  "changed": "Doubled the transfer rate to 5 GT/s and introduced Access Control Services (ACS) for virtualization.",
+  "aged": "Very well: links negotiate down to 2.0 speeds constantly, and it remains everywhere on chipset downlinks.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "The same lanes at 5 Gbaud NRZ with 8b/10b; the first speed doubling that kept every connector, driver and board layout unchanged." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "STP/END framing and SKP ordered sets as in 1.0, at twice the symbol rate." },
+    "topology": { "approach": "Switched fabric", "summary": "Root complex, switches and endpoints as before; link width and speed now negotiate dynamically per link, including downshifts when idle." },
+    "access": { "approach": "Switched fabric", "summary": "Port-to-port credit flow as in 1.0, plus Access Control Services: root ports can now police which devices may talk to which memory — the fence a hypervisor needs for device passthrough." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "Standard BDF enumeration, with new Link Status 2 capability registers reporting the negotiated speed; a 2.0 link trains at the highest rate both ends support." },
+    "flow": { "approach": "Credits", "summary": "Unchanged per-virtual-channel credit model; 2.0 added completion-timeout ranges so a lost completion can be detected instead of hanging the driver." },
+    "error": { "approach": "CRC + retransmit", "summary": "LCRC plus ACK/NAK replay as in 1.0, with ECRC and AER; nothing changed here — 2.0's risks live in virtualization, not signaling." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock recovery from 8b/10b transitions as in 1.0; dynamic speed negotiation lets links drop to lower rates to save power without disconnecting." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The same memory/I/O/config/message TLP types; ACS rules now decide which of those streams a root port will forward or redirect." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Same BARs, MSI and config space; ACS enforcement and completion timeouts show up as registers a hypervisor or driver must program." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "title": "A small PCIe fabric",
+    "root": {
+      "label": "Root complex",
+      "sub": "CPU package",
+      "children": [
+        { "label": "Root port", "sub": "x16 to GPU", "children": [ { "label": "GPU", "sub": "endpoint" } ] },
+        {
+          "label": "Switch",
+          "sub": "upstream x8",
+          "children": [
+            { "label": "NVMe", "sub": "x4" },
+            { "label": "NIC", "sub": "x8" }
+          ]
+        }
+      ]
+    }
+  },
+  "tryIt": {
+    "intro": "PCIe 2.0's contribution, ACS, is directly inspectable on any machine with virtualization-capable root ports.",
+    "steps": [
+      { "os": "linux", "title": "Check ACS support", "cmd": "lspci -vv | grep ACSCtl", "expect": "Root ports with virtualization support print lines like `ACSCtl: SrcValid- TranBlk- ...`; `SrcValid+` blocks a device from DMAing into memory it was not assigned." },
+      { "os": "windows", "title": "Walk the fabric by BDF", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "Every function carries a `PCI\\VEN_...` instance ID — the same BDF tree ACS polices." },
+      { "os": "linux", "title": "See a 5 GT/s negotiation", "cmd": "lspci -vv -s 00:01.0", "expect": "`LnkSta: Speed 5GT/s, Width x16` on gen2 links; `LnkCap` shows the port's maximum." }
+    ]
+  },
+  "prompts": [
+    "Why is PCIe Access Control Services (ACS) a big deal for GPU passthrough in VMs?",
+    "How does PCIe dynamic link-speed negotiation save power without dropping devices?"
+  ],
+  "related": ["pcie1", "pcie3", "pci"],
+  "references": [
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" },
+    { "label": "PCI Express — Wikipedia", "url": "https://en.wikipedia.org/wiki/PCI_Express" }
+  ]
+}

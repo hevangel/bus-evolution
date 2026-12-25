@@ -1,0 +1,76 @@
+{
+  "id": "tsn",
+  "name": "Time-Sensitive Networking (TSN, from AVB)",
+  "short": "TSN",
+  "family": "network",
+  "lineage": "tsn",
+  "core": true,
+  "year": 2009,
+  "status": "current",
+  "statusNote": "Shipping in pro audio (Milan), automotive Ethernet and industrial controllers",
+  "type": "A toolbox of 802.1 amendments that adds synchronized clocks, scheduled gates and redundancy to ordinary switched Ethernet",
+  "width": "No new frame beyond 802.1Q headers; time is sliced into gate-control-list cycles (typically 125 µs to 1 ms) per port",
+  "pins": "Whatever Ethernet uses — RJ45 on Cat 5e/6a in factories and cars, SFP+ in backbones. TSN lives in the NIC's MAC and the switch ASIC: traffic classes with gates, shapers and sequence tags, not new connectors.",
+  "domains": ["lan", "field"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "star",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 100, "peakOneWay": 10000, "note": "TSN defines no rate of its own — these are ordinary Ethernet line rates in common use as the toolbox grew: 100 Mb/s in cars and pro audio, 1 Gb/s in factories, 10 Gb/s and beyond in backbones. The bandwidth is Ethernet's; TSN adds deadlines, not bandwidth." },
+  "versions": [
+    { "year": 2009, "label": "AVB: 802.1Qav credit-based shaper · 100BASE-TX pro audio", "oneWay": 100 },
+    { "year": 2011, "label": "802.1AS gPTP sync + 802.1BA systems · 1000BASE-T common", "oneWay": 1000 },
+    { "year": 2015, "label": "802.1Qbv time-aware shaper (gated queues)", "oneWay": 1000 },
+    { "year": 2016, "label": "802.1Qbu + 802.3br frame preemption", "oneWay": 1000 },
+    { "year": 2017, "label": "802.1CB replication + 802.1Qci policing · 10G backbones", "oneWay": 10000 }
+  ],
+  "mentalModel": "Determinism grafted onto Ethernet: all bridges share one clock (802.1AS), talkers reserve a bandwidth slice end-to-end (802.1Qat), and switches open a gate for that slice on schedule (802.1Qbv) — so a frame's worst-case delay is calculable, not statistical.",
+  "whyInvented": "Professional audio and automotive control needed sub-millisecond, bounded latency, and neither USB, nor FireWire, nor dedicated field buses wanted to carry the whole plant. The IEEE 802.1 AVB task group (2005) made standard Ethernet hardware good enough; 'TSN' became the umbrella name in 2012 as industry adopted it.",
+  "coreTradeoff": "Calculable worst-case latency on unmodified 802.3 wiring, paid for with configuration complexity: every bridge in the path needs synced clocks, matching schedules and reserved bandwidth, or the guarantees evaporate.",
+  "aiAngle": "Sensor streams feeding AI control loops — camera, lidar, robot joints — increasingly ride TSN on factory and vehicle Ethernet, and data centers use the same shapers for lossless RoCE. It is the answer to 'why did my 100 Mb/s frame take 2 ms?'",
+  "solved": "Made best-effort Ethernet carry control traffic with bounded, calculable delay.",
+  "changed": "Introduced the time-aware shaper: switch egress queues behind a gate control list clocked from a network-wide synchronized timebase (802.1AS), turning shared links into scheduled time slots.",
+  "aged": "Well and slowly: the AVB pieces (2009–2011) still run unchanged, and the TSN pieces arrive one amendment at a time as silicon catches up.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Entirely inherited: TSN runs on standard Ethernet PHYs, from 100BASE-T1 single unshielded pair in cars to 10GBASE-R in pro-AV backbones. Its discipline is in time, not voltages — the PHY just needs to be fast enough that a frame's transmission time is predictable." },
+    "framing": { "approach": "Preamble & length", "summary": "Plain Ethernet frames, plus an 802.1Q header whose priority bits (PCP) select the traffic class. Because schedules assume known frame lengths, talkers size their bursts; preemption (802.1Qbu/802.3br) can chop a long frame's tail with an mCRC per fragment." },
+    "topology": { "approach": "Star / tree", "summary": "Bridged switched Ethernet: talkers, bridges (switches) and listeners in a tree chosen by spanning tree — or a fixed engineered topology, which is what cars and factories actually deploy. 802.1CB wants two disjoint trees so replicated frames take separate paths." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "Per port, eight egress queues sit behind gates that the gate control list opens on schedule, clocked from the synchronized timebase — TDMA where it matters. The credit-based shaper (802.1Qav) is the older, softer cousin: a bandwidth share rather than a time window." },
+    "discovery": { "approach": "Network protocols", "summary": "The Stream Reservation Protocol (802.1Qat) floods talker declarations with bandwidth and interval; bridges either reserve along the path or declare failure. 802.1Qcc added a centralized model — network and user configuration controllers (CNC/CUC) — for larger systems." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Capacity is allotted in advance for each stream, so queues cannot overflow by design; admission control rejects a new talker that would break existing ones. Per-stream filtering and policing (802.1Qci) then meters whatever arrives to catch misbehaving talkers." },
+    "error": { "approach": "CRC (detect only)", "summary": "Ethernet's CRC-32 detects corrupt frames, which are dropped — TSN does not retransmit. When the threat is a dead link instead of noise, 802.1CB sends every frame twice on disjoint paths with sequence tags and eliminates duplicates at the listener." },
+    "timing": { "approach": "Time-synchronized", "summary": "The heart of TSN: 802.1AS (gPTP, a PTP profile) synchronizes every device to sub-microsecond agreement using peer delay measurement, so gates across the whole network open on the same clock and end-to-end delay is bounded and computable." },
+    "tunneling": { "approach": "Tagged frames", "summary": "The 802.1Q tag's priority bits classify a frame into one of eight queues; SRP tags whole streams by (MAC, VLAN, priority) tuples, and 802.1CB adds a sequence-number tag so the listener can deduplicate. TSN carries IP, audio/video payloads or OPC UA as ordinary Ethernet payload." },
+    "software": { "approach": "Kernel network stack", "summary": "On Linux, iproute2 configures it: `taprio` applies gate lists, `cbs` the credit shaper, `etf` launch-time transmit — driven by socket priorities and SO_TXTIME. The NIC or switch then executes the schedule in hardware." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "802.1Qbv: one 1 ms gate cycle as ten 100 µs slots",
+    "cells": ["slot 0", "slot 1", "slot 2", "slot 3", "slot 4", "slot 5", "slot 6", "slot 7", "slot 8", "guard"],
+    "signals": [
+      { "name": "Audio stream A gate", "bits": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0] },
+      { "name": "Best-effort gate", "bits": [0, 1, 1, 1, 0, 1, 1, 1, 0, 0] }
+    ],
+    "marks": [ { "at": 0, "label": "Cycle start: every bridge's gates align on the 802.1AS clock" }, { "at": 8, "label": "Third A window — bounded jitter, every cycle" }, { "at": 9, "label": "Guard band: all gates closed so a late BE frame cannot spill into the next cycle" } ],
+    "notes": ["Both gates are never open together — that exclusivity is what bounds the delay of the audio stream. A real gate control list holds hundreds of entries across eight traffic classes and repeats every cycle."]
+  },
+  "tryIt": {
+    "intro": "Linux has real TSN support in the kernel and iproute2, so you can watch the sync layer and the queue machinery on an ordinary PC. Windows exposes little beyond NIC properties.",
+    "steps": [
+      { "os": "linux", "title": "Check whether your NIC can timestamp packets", "cmd": "ethtool -T eth0", "expect": "A capability list with `SOF_TIMESTAMPING_TX_HARDWARE` and `PTP Hardware Clock: 0` on NICs with hardware support — the hardware 802.1AS needs. Replace `eth0` with your interface." },
+      { "os": "linux", "title": "Show the queueing discipline TSN would occupy", "cmd": "tc qdisc show dev eth0", "expect": "`qdisc mq` with `fq_codel` leaves by default. After configuring TSN you would see `taprio` (gates), `cbs` (credit shaper) or `etf` (launch time) here." },
+      { "os": "linux", "title": "Run the PTP sync engine (install linuxptp first)", "cmd": "sudo ptp4l -i eth0 -S -m", "expect": "Log lines like `selected /dev/ptp0 as PTP clock` and the port cycling through INITIALIZING and LISTENING — 802.1AS is this protocol (gPTP) over layer 2. Install with `sudo apt install linuxptp`; Ctrl-C to stop." },
+      { "os": "windows", "title": "See which NIC features exist offload-side", "cmd": "Get-NetAdapterAdvancedProperty | Where-Object DisplayName -match 'Priority|VLAN|Queues' | Select-Object Name, DisplayName, DisplayValue", "expect": "Rows such as `Priority & VLAN : Enabled` or `Maximum Number of RSS Queues` — consumer NICs expose traffic classes but essentially no TSN gates; that silicon lives in industrial controllers." }
+    ]
+  },
+  "prompts": [
+    "Why does 802.1Qbv need 802.1AS first, and what does a guard band protect against?",
+    "Compare the credit-based shaper (802.1Qav) with the time-aware shaper (802.1Qbv) for a 250 µs audio stream.",
+    "How does 802.1CB frame replication give CAN-style fault tolerance on an Ethernet tree?"
+  ],
+  "related": ["ethernet", "can", "infiniband", "timecode", "profinet", "automotive-ethernet"],
+  "references": [
+    { "label": "IEEE 802.1 TSN Task Group", "url": "https://1.ieee802.org/tsn/" },
+    { "label": "Time-Sensitive Networking — Wikipedia", "url": "https://en.wikipedia.org/wiki/Time-Sensitive_Networking" }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "gpib",
+  "name": "IEEE-488 (GPIB / HP-IB)",
+  "short": "GPIB",
+  "family": "mainframe",
+  "lineage": "gpib",
+  "core": false,
+  "year": 1972,
+  "status": "niche",
+  "statusNote": "Still standard on test benches, driven by USB-to-GPIB adapters",
+  "type": "Parallel instrumentation bus",
+  "width": "8-bit byte",
+  "pins": "24 pins in the Micro Ribbon connector: 8 DIO data lines, 3 handshake lines (DAV, NRFD, NDAC), 5 management lines (ATN, IFC, REN, SRQ, EOI), 8 ground/shield pins. All handshake lines are open-collector, active-low.",
+  "domains": ["peripheral"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 8, "peakOneWay": 64, "note": "One shared byte-wide bus; the 3-wire handshake paces every byte (about 1 MB/s); National Instruments' HS488 stretches to about 8 MB/s" },
+  "versions": [
+    { "year": 1972, "label": "HP-IB · about 1 MB/s", "oneWay": 8 },
+    { "year": 1975, "label": "IEEE 488 standardized", "oneWay": 8 },
+    { "year": 1993, "label": "NI HS488 · up to 8 MB/s", "oneWay": 64 }
+  ],
+  "mentalModel": "A polite conference call where one talker waits until every single listener signals 'I am ready' and 'I got that byte' before moving on.",
+  "whyInvented": "Every test-equipment vendor had its own incompatible cabling. HP-IB gave labs one plug-and-wire standard that outlived multiple computer generations.",
+  "coreTradeoff": "Low peak speed, paced by the slowest attached instrument, in exchange for dependable multi-vendor operation and effortless multidrop wiring.",
+  "aiAngle": "A lesson in protocol longevity: a simple, unambiguous state machine with strict flow control has outlasted many faster and more complex designs.",
+  "solved": "Let engineers daisy-chain lab instruments (oscilloscopes, multimeters) from different vendors behind one controller.",
+  "changed": "Introduced standardized controller/talker/listener roles across vendors.",
+  "aged": "Remarkably well: the same 24-pin cable still hooks up modern instruments in engineering labs.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "8 DIO lines with TTL-level single-ended signalling over up to 15 devices and 20 m of cable; the three handshake lines are open-collector wired-OR, active-low, so any listener can stretch the bus." },
+    "framing": { "approach": "Control-line handshake", "summary": "Each byte is strobed by DAV; a message ends when EOI is asserted with the last byte (or an EOS character arrives). ATN low switches the bus from data bytes to command bytes." },
+    "topology": { "approach": "Multidrop", "summary": "Up to 15 instruments share one cable run, wired in a chain or a star; electrically it is one bus either way, and every device hears every byte." },
+    "access": { "approach": "Master–slave", "summary": "A system controller (and one active controller at a time) addresses devices and appoints one talker plus a set of listeners; an instrument that needs attention raises the wired-OR SRQ line and waits for a serial poll." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "Each instrument's primary address 0-30 is set by DIP switch or front-panel menu. IEEE 488.2 later added the `*IDN?` query so software can ask what answered." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "The DAV/NRFD/NDAC interlock is per-byte flow control: the talker asserts DAV only when all listeners say they are ready, and no byte is sent until the last listener releases NDAC." },
+    "error": { "approach": "None", "summary": "There is no parity or checksum on the data. Correctness rests on the handshake (no byte can be missed) plus timeouts and device status reporting." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "Fully interlocked 3-wire handshake with no clock: the slowest listener on the bus paces every transfer, which is why bus bandwidth falls as you add instruments." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "With ATN low the controller sends talk/listen address bytes; the same 8 wires carry command bytes, device data and poll responses, told apart by who is addressed." },
+    "software": { "approach": "Application library", "summary": "Programs talk to instruments through a library (NI-488.2, today the VISA API) sending ASCII command strings, usually SCPI like `MEAS:VOLT?`." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "One GPIB byte: the DAV/NRFD/NDAC interlock (active-low)",
+    "cells": ["Idle", "byte on DIO", "listeners ready", "DAV asserted", "all accepted", "DAV released", "Idle"],
+    "signals": [
+      { "name": "DIO", "bits": [0, 1, 1, 1, 1, 1, 0] },
+      { "name": "NRFD", "bits": [0, 0, 1, 1, 1, 0, 0] },
+      { "name": "DAV", "bits": [1, 1, 1, 0, 0, 1, 1] },
+      { "name": "NDAC", "bits": [0, 0, 0, 0, 1, 0, 0] }
+    ],
+    "marks": [
+      { "at": 3, "label": "Talker asserts DAV (low)" },
+      { "at": 4, "label": "Every listener has accepted: NDAC released" },
+      { "at": 5, "label": "Talker releases DAV; listeners re-assert NRFD/NDAC" }
+    ],
+    "notes": ["Asserted means low on all three handshake lines; one slow instrument holds the whole bus."]
+  },
+  "tryIt": {
+    "intro": "You need GPIB hardware to touch the real lines, but the handshake is the best-drawn protocol interlock in test equipment and takes minutes to understand.",
+    "steps": [
+      { "os": "windows", "title": "Look for a GPIB adapter", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'GPIB|IEEE 488'", "expect": "With an NI or Keysight USB-GPIB adapter plugged in, entries like `NI USB-GPIB-HS`; an empty list on machines without one." },
+      { "os": "any", "title": "Read the handshake", "do": "Open Wikipedia's IEEE-488 article and read the handshake section with its timing diagram.", "expect": "Three lines, wired-OR, active-low: no data moves until every listener has accepted the previous byte." }
+    ]
+  },
+  "prompts": [
+    "Explain the 3-wire DAV/NRFD/NDAC handshake as a distributed consensus problem.",
+    "Why is GPIB still found in silicon validation labs 50+ years later?"
+  ],
+  "related": ["scsi", "usb", "i2c"],
+  "references": [
+    { "label": "IEEE-488 — Wikipedia", "url": "https://en.wikipedia.org/wiki/IEEE-488" },
+    { "label": "SCPI — Wikipedia", "url": "https://en.wikipedia.org/wiki/Standard_Commands_for_Programmable_Instruments" }
+  ]
+}

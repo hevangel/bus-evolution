@@ -1,0 +1,79 @@
+{
+  "id": "pcie5",
+  "name": "PCIe 5.0",
+  "short": "PCIe 5.0",
+  "family": "pcie",
+  "lineage": "pc-slot",
+  "core": false,
+  "year": 2019,
+  "status": "current",
+  "statusNote": "Current standard in AI servers and flagship desktops",
+  "type": "Point-to-point serial fabric (NRZ, 128b/130b)",
+  "width": "32.0 GT/s per lane; x1 to x16",
+  "pins": "Same CEM slot, plus MCIO/twinax internal cabling in servers; strict signal-integrity and power budgets.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 512000, "peakOneWay": 512000, "note": "x16 slot, one direction, at the 32 GT/s line rate; about 504 Gb/s of that is payload after 128b/130b" },
+  "versions": [
+    { "year": 2019, "label": "PCIe 5.0 · 32 GT/s · x16 line rate", "oneWay": 512000 }
+  ],
+  "mentalModel": "The highest rate two-level (NRZ) signaling reaches on board copper — and the physical layer CXL first standardized on.",
+  "whyInvented": "AI clusters and 400/800GbE networks needed massive host-to-accelerator bandwidth immediately, plus a path to coherent memory (CXL).",
+  "coreTradeoff": "63 GB/s per slot, bought with heat, power and PCB cost: trace lengths shrink to inches without retimers or twinax jumpers.",
+  "aiAngle": "Every flagship AI server runs PCIe 5.0 between CPUs, GPUs, NVMe pools and InfiniBand/Ethernet NICs; it is the fabric AI infrastructure stands on.",
+  "solved": "Gave AI clusters, 800GbE NICs and CXL devices the 63 GB/s per x16 slot they needed.",
+  "changed": "Doubled the rate to 32 GT/s NRZ and added Alternate Protocol Negotiation so the same link can switch to CXL.",
+  "aged": "Too early to say: it is the backbone of current AI servers and workstations.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "32 Gbaud NRZ with 128b/130b; this is widely treated as the practical NRZ ceiling on standard PCB copper, so reach is measured in inches and server designs lean on retimers and cable jumpers." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Same STP/END framing and SKP ordered sets as 3.0/4.0, at twice the symbol rate again." },
+    "topology": { "approach": "Switched fabric", "summary": "Same root/switch/endpoint tree; in servers the visible change is more PCIe switches feeding 8-16 accelerators from fewer CPU root ports." },
+    "access": { "approach": "Switched fabric", "summary": "Unchanged credit-based flow control; the arbitration and buffer story that CXL 1.x/2.0 reuses when it rides this physical layer." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "Standard BDF enumeration plus Alternate Protocol Negotiation: during training the two ends can agree to run CXL instead of PCIe on the same lanes." },
+    "flow": { "approach": "Credits", "summary": "Unchanged per-virtual-channel credit model — which CXL inherits for its io/cache/mem multiplexing." },
+    "error": { "approach": "CRC + retransmit", "summary": "LCRC plus ACK/NAK replay, the last generation before PCIe adopts FEC; NRZ margins at 32 GT/s are what make plain replay still viable." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock recovery from 128b/130b transitions; equalization burden grows again, trained per lane as in 3.0/4.0." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "PCIe TLPs as always — and once Alternate Protocol Negotiation selects CXL, CXL.cache/CXL.mem messages multiplex beside them on the same lanes." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Same BAR/MSI model; CXL-capable devices add DVSEC capability structures to the same configuration space." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "title": "A PCIe 5.0 AI server fabric",
+    "root": {
+      "label": "CPU",
+      "sub": "root complex",
+      "children": [
+        {
+          "label": "PCIe switch",
+          "sub": "x16 upstream",
+          "children": [
+            { "label": "GPU 0-7", "sub": "x16 each" },
+            { "label": "800GbE NIC", "sub": "x16" },
+            { "label": "NVMe pool", "sub": "x4 each" }
+          ]
+        },
+        { "label": "CXL memory expander", "sub": "x8, alt-protocol link" }
+      ]
+    }
+  },
+  "tryIt": {
+    "intro": "Gen5 appears in current servers and high-end desktops; the giveaway is 32GT/s in the link capability output.",
+    "steps": [
+      { "os": "linux", "title": "Confirm 32 GT/s", "cmd": "lspci -vv | grep -E 'LnkCap|LnkSta'", "expect": "`Speed 32GT/s` lines on gen5 root ports and devices; most PCs still show 16GT/s or 8GT/s." },
+      { "os": "windows", "title": "Walk the fabric by BDF", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "The usual `PCI\\VEN_...` instance IDs — CXL devices, when present, enumerate here too, ahead of their DVSEC capabilities." },
+      { "os": "any", "title": "See what rides on it", "do": "Read the specification overview at computeexpresslink.org; PCIe 5.0 is the physical layer CXL 1.x and 2.0 were standardized on.", "expect": "The version table shows CXL 1.1/2.0 pinned to PCIe 5.0 signaling and CXL 3.x moving to PCIe 6.0." }
+    ]
+  },
+  "prompts": [
+    "Why is 32 GT/s considered the practical ceiling for NRZ signaling on standard PCB copper?",
+    "How does PCIe 5.0 Alternate Protocol Negotiation enable CXL?"
+  ],
+  "related": ["pcie4", "pcie6", "cxl"],
+  "references": [
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" },
+    { "label": "PCI Express — Wikipedia", "url": "https://en.wikipedia.org/wiki/PCI_Express" }
+  ]
+}

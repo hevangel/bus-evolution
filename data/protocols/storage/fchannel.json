@@ -1,0 +1,84 @@
+{
+  "id": "fchannel",
+  "name": "Fibre Channel",
+  "short": "Fibre Channel",
+  "family": "storage",
+  "lineage": "fchannel",
+  "core": false,
+  "year": 1994,
+  "status": "current",
+  "statusNote": "Still the enterprise SAN fabric; FC-NVMe is its newest tenant",
+  "type": "Layered switched serial network carrying storage command sets",
+  "width": "1 serial lane per direction",
+  "pins": "Duplex LC optical connectors or copper HSSDC/DB-9; SFP and SFP+ transceiver modules from 4G on. Same frame format on glass or twin-ax; the transceiver, not the protocol, sets the reach.",
+  "domains": ["storage", "lan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 1062.5, "peakOneWay": 112200, "note": "One port, line rate. Payload after coding: 100-800 MB/s with 8b/10b (1-8G), 1600 MB/s at 16G (64b/66b), 3200 MB/s at 32G (256b/257b), 6400 MB/s at 64G (PAM-4). Market availability trails each spec by one to three years." },
+  "versions": [
+    { "year": 1994, "label": "FC-PH (ANSI X3.230) · 1.0625 Gbaud · 100 MB/s", "oneWay": 1062.5 },
+    { "year": 2001, "label": "2GFC · 2.125 Gbaud · 200 MB/s", "oneWay": 2125 },
+    { "year": 2003, "label": "4GFC · 4.25 Gbaud · 400 MB/s", "oneWay": 4250 },
+    { "year": 2006, "label": "8GFC · 8.5 Gbaud · 800 MB/s", "oneWay": 8500 },
+    { "year": 2009, "label": "16GFC · 14.025 Gbaud · 64b/66b · 1600 MB/s", "oneWay": 14025 },
+    { "year": 2013, "label": "32GFC · 28.05 Gbaud · 256b/257b · 3200 MB/s", "oneWay": 28050 },
+    { "year": 2017, "label": "64GFC (Gen 7) · 28.9 Gbaud PAM-4 · 6400 MB/s", "oneWay": 57800 },
+    { "year": 2022, "label": "128GFC (Gen 8) · 56.1 Gbaud PAM-4", "oneWay": 112200 }
+  ],
+  "mentalModel": "A small network pretending to be a disk cable: five layers, 64-bit port names, login servers and credit-based lossless delivery, carrying SCSI commands inside frames with a 2112-byte payload.",
+  "whyInvented": "By the early 1990s the parallel SCSI bus could not reach across a data center. Fibre Channel took the SCSI command set and wrapped it in a lossless serial network with switch fabrics, aiming to serve storage and clusters alike.",
+  "coreTradeoff": "Distance, scale and lossless credit-based delivery, in exchange for expensive switches, WWPN and zoning management, and a stack nobody drives without an HBA.",
+  "aiAngle": "Large AI data lakes still sit on FC SANs, and FC-NVMe now runs the NVMe queue model across that fabric. Buffer-to-buffer credits are also the cleanest real-world example of a lossless link - zero drops by construction.",
+  "solved": "Extended SCSI commands from a 12-meter bus to campus-scale switched fabrics.",
+  "changed": "Replaced bus arbitration with a five-layer network - FC-0 through FC-4 - with login, name servers and zoning instead of jumpers.",
+  "aged": "Niche but durable: 1G through 64G interoperate on one frame format; FCoE's attempt to ride Ethernet faded while FC-NVMe grew.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "One serial lane per direction: 8b/10b coded up to 8GFC (1.0625-8.5 Gbaud), 64b/66b at 16G, 256b/257b at 32G, PAM-4 above. The same frames ride copper or optical fiber; reach is the transceiver's problem, not the protocol's." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Frames open with an SOF delimiter and close with an EOF - ordered sets built from special K symbols that data can never produce. The 24-byte header carries routing control, source and destination port IDs and a sequence ID; payload tops out at 2112 bytes, then a CRC." },
+    "topology": { "approach": "Switched fabric", "summary": "Three topologies: two ends directly, the token-arbitrated loop (FC-AL, effectively retired), and the switched fabric of name servers, zoning and FSPF routing that dominated after about 2000." },
+    "access": { "approach": "Switched fabric", "summary": "Each fabric link is privately scheduled by the switch. Before switches won, FC-AL arbitrated loop access with ARBITRATE primitives - token passing over a ring of up to 127 addresses." },
+    "discovery": { "approach": "Network protocols", "summary": "Nothing is hardwired: a port logs in to the fabric (FLOGI) and receives a 24-bit address, logs in to its peer (PLOGI), then negotiates SCSI service parameters (PRLI). The name server answers who-has-this-WWPN; zoning decides who is allowed to know." },
+    "flow": { "approach": "Credits", "summary": "Buffer-to-buffer credits: the receiver grants a number of frame buffers and R_RDY primitives hand credits back after each frame, so the sender can never overrun a slow switch port. Lossless by construction - storage's reason for loving FC." },
+    "error": { "approach": "CRC (detect only)", "summary": "Every frame carries a CRC-32. Class 3, today's default, simply drops bad frames and lets the SCSI or NVMe layer above retry; the fabric also notifies on lost credits rather than retransmitting." },
+    "timing": { "approach": "No guarantees", "summary": "Latency is fabric hops plus credit waits. There is no isochronous or deadline service; the dedicated-connection class that promised it never caught on." },
+    "tunneling": { "approach": "Tunneling", "summary": "FCP maps SCSI commands into FC-4 frames; FC-NVMe maps NVMe; and FCoE wraps the whole FC frame minus FC-0/FC-1 inside Ethernet so a converged NIC could carry both on one wire." },
+    "software": { "approach": "DMA", "summary": "Drivers post SCSI CDBs and buffer lists to the HBA, which performs logins, framing and credit accounting in silicon; the operating system sees ordinary block devices." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "Five layers, and SCSI riding on top",
+    "note": "FCoE swaps FC-0 and FC-1 for Ethernet; FC-2 through FC-4 stay untouched.",
+    "stacks": [
+      {
+        "name": "Fibre Channel",
+        "layers": [
+          { "label": "FC-4 · Protocol mapping", "sub": "FCP (SCSI), FC-NVMe, FICON" },
+          { "label": "FC-3 · Common services", "sub": "striping, multicast, hunt groups" },
+          { "label": "FC-2 · Signaling protocol", "sub": "frames, sequences, exchanges, credits" },
+          { "label": "FC-1 · Transmission", "sub": "8b/10b, 64b/66b, 256b/257b, PAM-4" },
+          { "label": "FC-0 · Physical", "sub": "fiber, copper, connectors" }
+        ]
+      }
+    ]
+  },
+  "tryIt": {
+    "intro": "Few readers own a SAN, so the tour is: check whether an HBA hides in your machine, then read the standards themselves - T11 published them for free.",
+    "steps": [
+      { "os": "linux", "title": "Look for a Fibre Channel HBA on the PCI bus", "cmd": "lspci -nn | grep -i \"fibre\"", "expect": "Entries like `Class 0c04 [fibre]` from QLogic, Emulex or Broadcom if an HBA is present; empty output on ordinary machines." },
+      { "os": "windows", "title": "Check the SCSI-class controller list", "cmd": "Get-CimInstance Win32_SCSIController | Select-Object Name, Manufacturer", "expect": "Fibre Channel HBAs typically appear here as SCSI controllers with the vendor's miniport driver." },
+      { "os": "any", "title": "Read the standard itself", "do": "Download an FC-PI or FC-FS specification from the T11 committee pages and look up the 1.0625 Gbaud basic clock, the 2112-byte payload limit and the buffer-to-buffer credit mechanism.", "expect": "The frame structure - SOF, 24-byte header, payload, CRC, EOF - and the R_RDY credit hand-back that makes the fabric lossless." }
+    ]
+  },
+  "prompts": [
+    "Walk a SCSI read command from FLOGI and PLOGI through FCP frames and R_RDY credits.",
+    "Why did FCoE fail to displace FC while FC-NVMe succeeded?",
+    "Compare buffer-to-buffer credits with PCIe link-layer credits and SAS connection credits."
+  ],
+  "related": ["scsi", "sas", "ethernet", "nvmeof"],
+  "references": [
+    { "label": "Fibre Channel - Wikipedia", "url": "https://en.wikipedia.org/wiki/Fibre_Channel" },
+    { "label": "Fibre Channel Protocol (FCP) - Wikipedia", "url": "https://en.wikipedia.org/wiki/Fibre_Channel_Protocol" }
+  ]
+}

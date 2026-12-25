@@ -1,0 +1,83 @@
+{
+  "id": "bluetooth",
+  "name": "Bluetooth",
+  "short": "Bluetooth",
+  "family": "wireless",
+  "lineage": "bluetooth",
+  "core": false,
+  "year": 1999,
+  "status": "current",
+  "statusNote": "In every phone, earbud, mouse and car; the LE radio is the default for sensors",
+  "type": "Short-range frequency-hopping radio with a polled master and, since 4.0, a separate Low Energy stack",
+  "width": "One shared hopping channel per piconet; classic packets to 2745 bits of payload, LE data PDUs to 251 bytes",
+  "pins": "No connector: one tiny antenna, usually part of a combo SoC that also does Wi-Fi. The host talks to the controller over HCI, typically UART or USB.",
+  "domains": ["peripheral"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "star",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1, "peakOneWay": 24, "note": "Classic radio rates: 1 Mb/s symbol rate (about 721 kb/s usable) in 1.0, 3 Mb/s gross with EDR, and 24 Mb/s only when a 3.0+HS device delegates to 802.11 — rarely built and later deprecated. Bluetooth Low Energy (4.0, 2010) has its own 1 Mb/s LE PHY, raised to 2 Mb/s in 5.0 (2016); the LE Coded PHY trades down to 125–500 kb/s for range." },
+  "versions": [
+    { "year": 1999, "label": "1.0 · classic · 1 Mb/s symbol rate", "oneWay": 1 },
+    { "year": 2004, "label": "2.0 + EDR · π/4-DQPSK and 8DPSK · 3 Mb/s", "oneWay": 3 },
+    { "year": 2009, "label": "3.0 + HS · 24 Mb/s by delegating to 802.11 (rarely built)", "oneWay": 24 }
+  ],
+  "mentalModel": "A polite phone call between chips: the piconet's master hands out 625 µs time slots, every packet hops to a new channel dictated by the master's clock and address, and the slave speaks only in the slot after being addressed.",
+  "whyInvented": "Ericsson wanted a cable replacement between phones and headsets in the congested 2.4 GHz band, where any open frequency is periodically jammed. Intel, IBM, Nokia and Toshiba joined; the 1998 SIG published the 1.0 spec in 1999.",
+  "coreTradeoff": "Near-universal pairing of tiny, cheap devices across vendors, paid for with short range, ~1 Mb/s-class LE throughput and connection setup that is slow by radio standards.",
+  "aiAngle": "BLE is how sensor batches, beacons and medical devices report data to gateways that then feed AI pipelines, and Bluetooth 6.0's channel sounding gives indoor ranging to robotics and asset tracking without extra hardware.",
+  "solved": "Replaced the short cable between phone, headset and peripheral with a standard that pairs across all vendors.",
+  "changed": "Made frequency hopping the access discipline: 79 channels, 1600 hops per second, so ten piconets in one room interfere only occasionally.",
+  "aged": "Well: classic remains the audio transport, and the 2010 Low Energy fork became the biggest IoT radio on earth; 6.0 (2024) added channel sounding for ranging.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "GFSK in the 2.4 GHz ISM band. Classic hops across 79 one-MHz channels at 1600 hops/s (adaptive hopping from 1.2 dodges Wi-Fi); EDR switched modulation to π/4-DQPSK and 8DPSK. LE uses 40 two-MHz channels, a 1 or 2 Mb/s GFSK PHY, and an LE Coded PHY that spreads one bit over 2–8 symbols for range." },
+    "framing": { "approach": "Preamble & length", "summary": "A classic packet opens with a 68–72-bit access code that the receiver correlates, then a 54-bit header (18 bits, tripled for FEC) carrying addresses and flow bits and a payload whose length field says where it ends. LE frames: 1-byte preamble, a 4-byte access address per connection, a 2-byte header with length, payload, 3-byte CRC." },
+    "topology": { "approach": "Star / tree", "summary": "A piconet is a star: one master, up to 7 active slaves plus parked devices; overlapping piconets can bridge into a scatternet. BLE mesh (2017) floods messages across many nodes instead, and broadcast beacons need no topology at all." },
+    "access": { "approach": "Master–slave", "summary": "The master transmits in even 625 µs slots and a slave replies in the next odd slot — a polled TDD discipline with no collisions by construction. BLE connections work the same way at a negotiated interval; advertising is a listen-talk-free-for-all on three fixed channels." },
+    "discovery": { "approach": "Network protocols", "summary": "Classic devices inquiry-scan and query each other's services over SDP. LE devices advertise on channels 37/38/39 and a central scans, connects, then walks the GATT attribute table — services and characteristics are discovered in-band after connecting." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Every classic packet is answered: ARQN confirms a good CRC and ARN asks for a resend. LE does the same per connection event with SN/NESN sequence bits, plus a link-layer flow-control packet when a receiver's buffer fills." },
+    "error": { "approach": "CRC + retransmit", "summary": "A 16-bit CRC protects classic payloads and a 24-bit CRC protects LE PDUs; bad packets are retransmitted in the following slot. Classic adds 1/3 or 2/3 FEC options in the packet header or payload, and the LE Coded PHY is FEC by design." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "SCO and eSCO links reserve slots every period for voice — the reason Bluetooth telephony does not stutter — and LE connection events repeat at a fixed interval; LE Audio (5.2, 2020) formalized isochronous streams. Best-effort data takes the leftover slots." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Above the baseband, L2CAP multiplexes by channel id: signaling, SDP, RFCOMM serial ports, or ATT attribute traffic all share one ACL link, each tagged with its destination channel." },
+    "software": { "approach": "Application library", "summary": "You rarely touch the radio: a host stack (BlueZ on Linux, WinRT on Windows, CoreBluetooth on Apple) speaks HCI to the controller over UART or USB, and applications program against GATT profiles or classic sockets." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "Classic baseband packet and a BLE advertising PDU",
+    "rows": [
+      {
+        "name": "Classic baseband packet",
+        "fields": [
+          { "label": "Access code (sync, 68–72 b)", "size": "68–72 b", "w": 2, "role": "timing" },
+          { "label": "Header: address, type, flow, ARQN, seq, HEC (18 b ×3 FEC)", "size": "54 b", "w": 3, "role": "control" },
+          { "label": "Payload + 16-bit CRC (0–2745 b)", "size": "0–2745 b", "w": 5, "role": "data" }
+        ]
+      },
+      {
+        "name": "BLE advertising channel packet",
+        "fields": [
+          { "label": "Preamble", "size": "1 B", "w": 1, "role": "timing" },
+          { "label": "Access address (fixed 0x8E89BED6 on ads)", "size": "4 B", "w": 2, "role": "id" },
+          { "label": "PDU header + length", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Adv payload (MAC, name, data)", "size": "0–31 B", "w": 4, "role": "data" },
+          { "label": "CRC-24", "size": "3 B", "w": 1, "role": "error" }
+        ]
+      }
+    ],
+    "notes": ["The access code is what the receiver's correlator hunts for before demodulating anything — a preamble and sync word in one. On data channels the access address is random per connection, which is how a radio tells two piconets apart."]
+  },
+  "tryIt": {
+    "intro": "Bluetooth is the rare radio you can inspect without extra hardware on Windows and Linux, because both expose the controller.",
+    "steps": [
+      { "os": "windows", "title": "List the Bluetooth radios and their drivers", "cmd": "Get-PnpDevice -Class Bluetooth -PresentOnly", "expect": "The local radio (for example `Intel(R) Wireless Bluetooth(R)`) plus the LE enumerator classes Microsoft built on top of it." },
+      { "os": "linux", "title": "Ask the controller for its state", "cmd": "bluetoothctl show", "expect": "The controller's MAC, `Powered: yes`, `Discoverable: no`, `Pairable: yes` — the GAP settings your phone's Bluetooth menu edits. BlueZ ships with every desktop distribution." },
+      { "os": "any", "title": "Read real packets with a HCI snoop log", "do": "On an Android phone enable Developer options > Bluetooth HCI snoop log, reconnect a BLE device, pull `btsnoop_hci.log`, and open it in Wireshark.", "expect": "The whole exchange: ADV_IND advertising PDUs on channels 37–39, a CONNECT_IND, then ATT reads and writes of GATT characteristics." }
+    ]
+  },
+  "prompts": ["How does the access code let a Bluetooth receiver pick one piconet out of a crowded room?", "Why did Bluetooth Low Energy fork the stack instead of extending classic, and what does GATT add over raw packets?", "Compare Bluetooth's master-slave slots with Wi-Fi's CSMA/CA for ten devices in one room."],
+  "related": ["wifi", "usb", "nfc", "uwb", "zigbee"],
+  "references": [
+    { "label": "Bluetooth SIG specifications", "url": "https://www.bluetooth.com/specifications/specs/" },
+    { "label": "Bluetooth — Wikipedia", "url": "https://en.wikipedia.org/wiki/Bluetooth" }
+  ]
+}

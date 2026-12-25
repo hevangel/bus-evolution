@@ -1,0 +1,85 @@
+{
+  "id": "flexray",
+  "name": "FlexRay",
+  "short": "FlexRay",
+  "family": "field",
+  "core": false,
+  "year": 2004,
+  "status": "legacy",
+  "statusNote": "Found in BMW, Audi and Mercedes vehicles from about 2006 onward; new designs favor Automotive Ethernet and CAN XL",
+  "type": "Serial, differential, time-triggered dual-channel bus",
+  "width": "2 wires per channel; optional second channel; frames to 254 payload bytes",
+  "pins": "Each channel is a differential twisted pair with termination at both ends, tapped by a passive bus line or an active star coupler. Nodes need a dedicated FlexRay communication controller; the second channel can carry duplicate traffic for redundancy or different traffic for capacity.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 10, "peakOneWay": 10, "note": "Per channel at 10 Mb/s. A node with both channels can use them simultaneously - double the bandwidth, or the same frame twice for fault tolerance." },
+  "versions": [
+    { "year": 2004, "label": "FlexRay 1.0 · consortium spec · 10 Mb/s per channel", "oneWay": 10 },
+    { "year": 2008, "label": "FlexRay 3.0 · basis of ISO 17458:2013 · 10 Mb/s per channel", "oneWay": 10 }
+  ],
+  "mentalModel": "CAN with a timetable: part of every communication cycle is pre-booked static slots that nobody else may use, part is a CAN-like bidding window, and every node holds the same clock so the timetable actually holds.",
+  "whyInvented": "X-by-wire braking and steering needed guarantees CAN could not give: bounded latency and redundant paths. BMW, DaimlerChrysler, Motorola and Philips chartered FlexRay in 2000 to carry safety-critical traffic at 10 Mb/s; the first specification shipped in 2004 and the first series-production car was the BMW X5 in late 2006 (adaptive damping).",
+  "coreTradeoff": "Hard real-time determinism and two-channel redundancy, paid for with tight clock synchronization, expensive dedicated silicon in every node, and a schedule that must be designed completely up front.",
+  "aiAngle": "FlexRay is the cautionary case study for time-triggered design: it worked, but Automotive Ethernet with TSN now delivers similar determinism on commodity silicon - the same build-versus-buy trade-off you weigh when choosing TSN over EtherCAT today.",
+  "solved": "Gave safety-critical x-by-wire traffic bounded latency and redundant paths that CAN's event-triggered bus could not.",
+  "changed": "Put a globally synchronized clock at the center of the protocol: a frame's position in the cycle, not its address, is what routes it.",
+  "aged": "Mixed: technically sound and ISO-standardized (ISO 17458:2013), but the consortium dissolved around 2010 and Automotive Ethernet has taken the new designs.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Two differential twisted-pair channels at 10 Mb/s with a dedicated symbol encoding at frame boundaries. Nodes attach through a passive bus line or an active star coupler; each channel's timing is exact because the schedule, not collisions, paces every transmission." },
+    "framing": { "approach": "Preamble & length", "summary": "A frame starts with a defined leading sequence, and its 5-byte header carries an 11-bit frame ID, a 7-bit payload length, an 11-bit header CRC and the cycle count - so the receiver knows exactly how long the frame is and which cycle it belongs to. The trailer is a 24-bit CRC." },
+    "topology": { "approach": "Multidrop", "summary": "Nodes tap a channel as a passive bus line or hang off an active star coupler; the second channel is optional. A frame is identified by its slot in the cycle plus an 11-bit frame ID, not by a node address." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "The cycle's **static segment gives every scheduled frame its own slot**: whoever owns the slot transmits, collision-free. The **dynamic segment** then runs mini-slots, where event-triggered frames claim time in priority order only as it becomes available." },
+    "discovery": { "approach": "None (hardwired)", "summary": "The cluster design - which node sends what in which slot, the cycle length, the bit rate, the sync nodes - is fixed in the vehicle's FlexRay database. There is no runtime enumeration." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Capacity is booked at design time in the static segment, so a sender cannot overflow a receiver: buffers and payload lengths are fixed. The dynamic segment can starve low-priority frames, which is intended." },
+    "error": { "approach": "CRC (detect only)", "summary": "Every frame carries an 11-bit header CRC and a 24-bit frame CRC, and the optional second channel can repeat each frame. The controller (and optional bus guardian) quarantines a node that transmits outside its slot; there is no automatic retransmit, because the schedule guarantees the next chance." },
+    "timing": { "approach": "Time-synchronized", "summary": "Every node corrects offset and rate against sync frames using a fault-tolerant midpoint vote, holding one global time base despite oscillator drift up to 0.15% and several faulty sync nodes. Static slots open on that shared clock, so latency is a design constant." },
+    "tunneling": { "approach": "Time-division", "summary": "The cycle itself is the multiplexer: safety-critical frames own static slots, event data bids in the dynamic segment's mini-slots, the symbol window carries network-management symbols, and network idle time absorbs jitter. Two channels can split traffic or duplicate it." },
+    "software": { "approach": "Application library", "summary": "A FlexRay controller chip buffers static and dynamic frames, and AUTOSAR's FlexRay interface stack abstracts it behind scheduled PDUs. Debugging needs a FlexRay-capable hardware logger - ordinary CAN tools cannot decode it." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The FlexRay communication cycle, and the frame inside it",
+    "rows": [
+      {
+        "name": "Communication cycle (repeats every few milliseconds)",
+        "fields": [
+          { "label": "Static segment", "size": "TDMA slots", "w": 40, "role": "timing" },
+          { "label": "Dynamic segment", "size": "mini-slots", "w": 30, "role": "timing" },
+          { "label": "Symbol window", "size": "1 block", "w": 10, "role": "control" },
+          { "label": "Network idle time", "size": "gap", "w": 8, "role": "timing" }
+        ]
+      },
+      {
+        "name": "Frame",
+        "fields": [
+          { "label": "Header", "size": "5 B: flags · frame ID 11 · length · header CRC 11 · cycle", "w": 5, "role": "control" },
+          { "label": "Payload", "size": "0-254 B", "w": 254, "role": "data" },
+          { "label": "Trailer", "size": "24-bit CRC", "w": 3, "role": "error" }
+        ]
+      }
+    ],
+    "notes": ["Static slots are pre-assigned by the cluster design; dynamic mini-slots are claimed by event-triggered frames in priority order. Both channels run the same cycle."]
+  },
+  "tryIt": {
+    "intro": "FlexRay hardware is rare outside cars, but the open-source BUSMASTER tool understands FlexRay clusters and logs, and the protocol specification itself is freely readable.",
+    "steps": [
+      { "os": "windows", "title": "Open a FlexRay cluster configuration in BUSMASTER", "do": "Install BUSMASTER (open source, github.com/rbei-etas/busmaster) and look in its FlexRay support: create or open a FlexRay cluster configuration and walk through the communication cycle.", "expect": "The FlexRay cluster configuration shows how the cycle is divided - static slots, dynamic mini-slots, symbol window, network idle time - because the schedule is the protocol." },
+      { "os": "any", "title": "Read the protocol specification", "do": "Download the FlexRay Communications System Protocol Specification 3.0.1 (freely mirrored by universities, for example from plus.ac.at) and read the communication cycle chapter.", "expect": "The cycle diagram shows static slots opening on the synchronized macrotick, mini-slot counting in the dynamic segment, and the clock synchronization frame exchange." },
+      { "os": "windows", "title": "Check whether any vehicle interface exists", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -cmatch 'CAN|FlexRay|Vector|PEAK|Kvaser'", "expect": "Usually nothing - which is the point: FlexRay lives behind ECUs and dedicated vehicle loggers, not ordinary PCs." }
+    ]
+  },
+  "prompts": [
+    "How does FlexRay's fault-tolerant midpoint clock synchronization differ from GPS disciplining or PTP?",
+    "Why did time-triggered FlexRay lose to Ethernet TSN despite being purpose-built for determinism?",
+    "Design a cycle for 5 brake signals, 20 body signals and diagnostics: what goes in the static versus the dynamic segment?"
+  ],
+  "related": ["can", "lin", "tsn", "ethernet", "automotive-ethernet"],
+  "references": [
+    { "label": "ISO 17458-1:2013 (Road vehicles - FlexRay)", "url": "https://www.iso.org/standard/59804.html" },
+    { "label": "FlexRay Communications System Protocol Specification 3.0.1 (PDF mirror)", "url": "https://www.plus.ac.at/wp-content/uploads/2021/02/FlexRayCommunicationSystem.pdf" },
+    { "label": "FlexRay - Wikipedia", "url": "https://en.wikipedia.org/wiki/FlexRay" }
+  ]
+}

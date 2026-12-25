@@ -1,0 +1,79 @@
+{
+  "id": "firewire",
+  "name": "FireWire (IEEE 1394)",
+  "short": "FireWire",
+  "family": "serial",
+  "lineage": "firewire",
+  "core": false,
+  "year": 1995,
+  "status": "obsolete",
+  "statusNote": "Gone from new Macs and PCs; Windows still ships the OHCI driver; Thunderbolt took the role",
+  "type": "Serial peer-to-peer bus: two differential pairs per cable, isochronous channels alongside asynchronous transactions, no host",
+  "width": "1 bit per direction: one data pair and one strobe pair per cable (plus power on the 6-pin connector)",
+  "pins": "6-pin alpha connector: a differential data pair (TPA) and strobe pair (TPB), plus two power pins delivering nominally 25 V, up to 1.5 A (about 8 W usable) and their grounds. The 4-pin i.LINK connector drops power. 1394b added the 9-pin beta connector with better shielding for the faster, longer modes.",
+  "domains": ["peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "star",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 400, "peakOneWay": 800, "note": "One cable, one direction at a time: 393.216 Mb/s effective in S400 alpha mode (data-strobe encoding), 786.432 Mb/s full-duplex in 1394b beta mode. Ladder years are when the IEEE standards were published; S400 hardware shipped from 1995-96 and the first S800 products in 2003. 1394b also defined S1600 and S3200: only a trickle of S1600 devices appeared, and S3200 never shipped." },
+  "versions": [
+    { "year": 1995, "label": "IEEE 1394-1995 · S400 · 400 Mb/s", "oneWay": 400, "duplex": "half" },
+    { "year": 2002, "label": "IEEE 1394b · FireWire 800 (S800 beta) · 800 Mb/s", "oneWay": 800, "duplex": "full" }
+  ],
+  "mentalModel": "A tiny LAN you plug per device: no host and no hub you control — devices wire themselves into a tree, elect a root, and then 8000 times a second the root opens a cycle in which reserved isochronous slots and polite asynchronous contention share the bandwidth.",
+  "whyInvented": "Apple's engineers saw in 1986 that consumer electronics and computers were converging, and that no existing bus could carry rich streams between devices peer to peer, so they built a cheap serial bus that could; it was standardized as IEEE 1394-1995, and Sony shipped it on DV camcorders as i.LINK.",
+  "coreTradeoff": "Guaranteed, host-free bandwidth for video and peer-to-peer disk access, paid for with two pairs per cable, a costly connector, per-unit patent royalties (US$0.25 per device across 261 patents) and controller silicon far more complex than USB's.",
+  "aiAngle": "The addressing is modern: a 16-bit node ID selects a device on the local fabric and a 48-bit offset selects a register inside it — the same split as a PCIe segment plus a BAR, and the same idea NVLink and CXL use when they give accelerators fabric-wide addresses.",
+  "solved": "Moved multi-megabit digital video between devices with no computer in the loop at all.",
+  "changed": "Made the cable itself form the network: plug order becomes a tree by self-ID, and bus time is sliced into 125 us cycles with reserved isochronous channels.",
+  "aged": "Then well, later badly: it owned DV video and audio capture for a decade; USB 2.0's 480 Mb/s at near-zero royalty killed it in the market by the mid-2000s.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Two twisted pairs carry NRZ data and a strobe that is the data XORed with a clock, so the receiver rebuilds the clock from the pair with no third wire. Alpha mode runs 98.304-393.216 Mb/s; beta mode (1394b) switches to 8b/10b at up to 786.432 Mb/s full-duplex." },
+    "framing": { "approach": "Preamble & length", "summary": "The PHY opens every packet with a data-prefix state on the pair, then the link layer sends a header whose fields say what follows: destination node and offset, transaction code, data length and a CRC-32 trailer." },
+    "topology": { "approach": "Star / tree", "summary": "Cables form arbitrary chains and branches, up to 16 hops and 63 nodes. After each bus reset the nodes exchange self-ID packets in depth-first order and tree-identify elects a root (the highest-numbered contender wins), which then drives every 125 us cycle-start." },
+    "access": { "approach": "Scheduled / TDMA", "summary": "Isochronous talkers reserve bytes of each 125 us cycle with an isochronous resource manager, up to 80% of the bus, and the root grants their slots at cycle start; asynchronous packets arbitrate for the remainder between cycles." },
+    "discovery": { "approach": "Network protocols", "summary": "Bus reset, self-ID and tree identify are discovery on the wire: every node announces its speed, power class and port status, and the tree rebuilds in microseconds. Configuration ROM (IEEE 1212) above that names each node and its unit directories." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Each asynchronous subaction ends with an acknowledge code from the receiver (ack_complete, ack_busy, ack_err); ack_busy tells the sender to retry later, which is the whole flow-control scheme. Isochronous packets are never acknowledged — a lost slot is lost." },
+    "error": { "approach": "CRC (detect only)", "summary": "Every packet ends with a CRC-32. A bad CRC earns no acknowledge, so an asynchronous sender simply retries; isochronous data is dropped rather than retransmitted, which suits video that moves on." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The root starts a cycle every 125 us (8 kHz). Reserved channels get their bytes every cycle, which is what makes DV capture drop-free; the cycle-start packet also carries the bus time, so nodes can timestamp streams." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "A packet's 16-bit destination node ID plus 48-bit offset routes it inside the node, and config-ROM unit directories say which ranges are SBP-2 disk, AV/C camera or control space. IP over 1394 rides the same transaction layer." },
+    "software": { "approach": "Command queue (storage)", "summary": "Storage rides SBP-2: the initiator writes command ORBs into host memory and the target fetches them by DMA — Apple's Target Disk Mode is this protocol with the Mac pretending to be a disk. Video rides AV/C and IEC 61883 instead." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "title": "Whatever you plug in becomes a tree with one root",
+    "root": {
+      "label": "Root node",
+      "sub": "cycle master: sends cycle-start every 125 us",
+      "children": [
+        { "label": "Mac host", "sub": "OHCI controller, SBP-2 initiator" },
+        { "label": "DV camcorder", "sub": "i.LINK 4-pin, isochronous source" },
+        { "label": "External disk", "sub": "SBP-2 target" },
+        { "label": "Hub", "sub": "three ports", "children": [
+          { "label": "Scanner" },
+          { "label": "Audio interface" }
+        ] }
+      ]
+    },
+    "notes": ["Up to 63 nodes and 16 cable hops; any acyclic cable arrangement works because self-ID rebuilds the tree after every reset."]
+  },
+  "tryIt": {
+    "intro": "No current machine has a 1394 port, but Windows still carries the driver for one, and the bus's peer-to-peer tricks are worth understanding on paper.",
+    "steps": [
+      { "os": "windows", "title": "Check that the driver still ships", "cmd": "Test-Path C:\\Windows\\System32\\drivers\\1394ohci.sys", "expect": "`True` on this Windows 11 machine: the OS still ships the `1394 OpenHCI Driver` (1394ohci.sys) for any OHCI card you might add, even though no 1394 controller is present and the PnP list shows none." },
+      { "os": "any", "title": "Read the cycle structure", "do": "Open Wikipedia's IEEE 1394 article and read how arbitration works: the root starts a cycle every 125 us, isochronous channels may reserve up to 80% of each cycle, and asynchronous packets take the remainder.", "expect": "The article states the 80% isochronous reservation, the 4.5 m cable limit and the 63-node, 16-hop topology." },
+      { "os": "any", "title": "See peer-to-peer with your own disk", "do": "If you have a FireWire-era Mac, hold T while booting it with a second Mac attached by cable: Target Disk Mode brings up its SBP-2 target.", "expect": "The target's internal disk appears on the host like a directly attached drive, with no file server and none of the target's CPU involved — peer-to-peer exactly as designed." }
+    ]
+  },
+  "prompts": [
+    "How does FireWire's isochronous 125 us cycle compare with USB's polling model and with TSN's scheduled Ethernet for guaranteed audio/video bandwidth?",
+    "Why does a bus that needs no host enable things USB cannot (camcorder-to-camcorder dubbing, Target Disk Mode), and why did that not save it?",
+    "Compare the 16-bit node ID + 48-bit offset address model with a PCIe bus/device/function plus BAR: which scales further?"
+  ],
+  "related": ["usb", "tb", "ethernet", "pcmcia"],
+  "references": [
+    { "label": "IEEE 1394 — Wikipedia", "url": "https://en.wikipedia.org/wiki/IEEE_1394" },
+    { "label": "1394 Trade Association", "url": "https://1394ta.org" }
+  ]
+}

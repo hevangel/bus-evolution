@@ -1,0 +1,76 @@
+{
+  "id": "cameralink",
+  "name": "Camera Link & CoaXPress",
+  "short": "Camera Link",
+  "family": "display",
+  "lineage": "cameralink",
+  "core": false,
+  "year": 2000,
+  "status": "current",
+  "statusNote": "CoaXPress is the fast default for industrial cameras; Camera Link lives on in installed bases beside the cheaper GigE Vision (2006) and USB3 Vision (2013) links",
+  "type": "Camera-to-frame-grabber links: fixed-word framing over LVDS pairs (Camera Link), packet framing over coax (CoaXPress)",
+  "width": "Camera Link: 28-64 bits per pixel clock over 4-10 LVDS pairs; CoaXPress: 1-4 (or more) 75 ohm coax cables",
+  "pins": "One MDR-26 connector per 28-bit bank: 4 data pairs plus a forwarded clock pair, 4 camera-control pairs (CC1-CC4) and 2 serial pairs (SerTC, SerTFG); Medium and Full use two connectors, and version 1.2 (January 2007) added SDR-26 connectors and power over Camera Link (PoCL). CoaXPress uses 75 ohm BNC, DIN 1.0/2.3 or Micro-BNC connectors, one per cable, and can superimpose 24 V power at up to 13 W per cable.",
+  "mentalModel": "Camera Link is a Channel Link chip pair with a contract: 28 bits of pixels and syncs ride four LVDS pairs, seven bits per clock, plus a clock pair, and the frame grabber hands a parallel pixel bus to the PC again. CoaXPress keeps the shape — camera streams, host triggers — but swaps the medium for TV-style 75 ohm coax and the framing for packets.",
+  "whyInvented": "In 2000 every scientific camera had its own connector and its own frame grabber. The AIA standardized National Semiconductor's Channel Link chips so one cable family, one connector and — later — one software model (GenICam) would fit any camera.",
+  "coreTradeoff": "Camera Link gave deterministic, unframed pixels at the cost of fat, skew-matched cables that stall at 85 MHz; CoaXPress gave 12.5 Gb/s per thin coax with power and triggers on the same line, at the cost of 8b/10b overhead and a frame grabber that must absorb bursts.",
+  "aiAngle": "High-speed inspection lines feed CNNs from CoaXPress cameras: a quad CXP-12 setup moves 50 Gb/s of line rate — about 40 Gb/s of pixel payload — enough for line-scan sensors no GigE camera can feed. The GenICam XML each camera serves is the API vision code actually calls.",
+  "solved": "Replaced a chaos of vendor camera interfaces with one MDR-26 cable definition, then moved that definition onto long coax runs with power included.",
+  "changed": "Standardized the 7:1 serialization contract — 28 bits with FVAL/LVAL/DVAL enables, four camera-control lines and a serial link to the camera — that a whole industry built cameras around.",
+  "aged": "Oddly: the 2000 standard still runs in production machines, but its copper successor stopped at four cables; beyond 50 Gb/s the industry moved to CoaXPress over Fiber.",
+  "domains": ["peripheral", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 5440, "peakOneWay": 50000, "note": "One camera's whole downstream at the widest common configuration: Camera Link Full (two MDR-26 cables, 64 bits per pixel clock at the 85 MHz Channel Link limit), then four coax cables at the CXP-6 and CXP-12 line rates. Years are standard-release dates: Camera Link 1.0 in October 2000, CoaXPress 1.0 presented in December 2010, CoaXPress 2.0 (which added CXP-12) in 2016." },
+  "versions": [
+    { "year": 2000, "label": "Camera Link 1.0 · Full · 64 bits x 85 MHz · 5.44 Gb/s", "oneWay": 5440, "duplex": "half" },
+    { "year": 2010, "label": "CoaXPress 1.0 · 4 cables x 6.25 Gb/s · 25 Gb/s", "oneWay": 25000, "duplex": "full", "asymmetric": true },
+    { "year": 2016, "label": "CoaXPress 2.0 · CXP-12 · 4 cables x 12.5 Gb/s · 50 Gb/s", "oneWay": 50000, "duplex": "full", "asymmetric": true }
+  ],
+  "problems": {
+    "physical": { "approach": "Parallel differential", "summary": "Each Camera Link bank is four serial LVDS pairs plus a forwarded clock pair — seven bits per clock, max 85 MHz — on individually shielded twisted pairs in an MDR-26 cable, so all five pairs must stay skew-matched. CoaXPress instead runs one 75 ohm coax per cable at 1.25-12.5 Gb/s NRZ, tens of metres on RG-6." },
+    "framing": { "approach": "Fixed-length words", "summary": "Camera Link has no frames: FVAL, LVAL and DVAL mark valid frame, line and pixel, one 28-bit word per clock — 24 pixel bits that can hold one 24-bit pixel, two 12-bit taps or two 10-bit taps. CoaXPress wraps images into packets with 8b/10b coding and per-packet CRC." },
+    "topology": { "approach": "Point-to-point", "summary": "One camera, one frame grabber, up to four cables. CoaXPress 2.0 even lets one camera feed several frame grabbers in different PCs (multi-destination), but each cable stays a two-end link." },
+    "access": { "approach": "None (point-to-point)", "summary": "One camera per cable: the camera is the only talker downstream, the host is the only talker on the low-rate uplink. Nothing contends for the medium." },
+    "discovery": { "approach": "Descriptors", "summary": "CoaXPress requires GenICam: the camera serves an XML file describing every register and feature, and the host builds its interface from it. Camera Link instead exposed a fixed serial port and let each vendor define the registers behind it." },
+    "flow": { "approach": "None", "summary": "The camera streams at line rate into the frame grabber's buffers; the uplink can command the camera to slow down, but there is no per-packet credit or pause. Overflow means lost lines, noticed only when a frame fails inspection." },
+    "error": { "approach": "CRC (detect only)", "summary": "Camera Link checked nothing — pixels were trusted at LVDS error rates over short matched cable. Every CoaXPress packet carries a CRC; bad packets are dropped and the frame is retaken, which machine vision can afford because frames repeat constantly." },
+    "timing": { "approach": "Common clock", "summary": "Camera Link forwards the pixel clock on its own pair and all five pairs are length-matched — which is why it stops at 85 MHz. CoaXPress recovers the clock from the 8b/10b stream and runs triggers over the uplink instead (20.833 Mb/s in v1.x, 41.667 Mb/s in v2.0)." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Camera Link keeps pixels, the four CC control lines and the serial port on physically separate wires. CoaXPress interleaves typed packets on one coax — stream packets for pixels, control packets for registers and triggers — tagged by packet type and stream channel." },
+    "software": { "approach": "Media framework", "summary": "A frame grabber card DMAs lines into host memory and exposes the camera through GenICam/GenTL: the application reads feature nodes from the camera's XML and receives filled buffers. Camera Link's vendor SDKs did the same job, each in its own way." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "Camera to frame grabber: fixed words, then packets",
+    "left": { "label": "Camera", "sub": "sensor + serializer" },
+    "right": { "label": "Frame grabber in the PC", "sub": "DMA into host memory" },
+    "wires": [
+      { "label": "Camera Link Base: 4 data pairs + 1 clock pair, 7 bits per 85 MHz clock", "dir": "right" },
+      { "label": "CC1-CC4 trigger/expose lines and the 115.2 kbaud serial port (SerTC/SerTFG)", "dir": "both" },
+      { "label": "CoaXPress: 1-4 75 ohm coax cables, 6.25-12.5 Gb/s downstream each", "dir": "right" },
+      { "label": "CXP low-speed uplink, 20.8-41.7 Mb/s, carries triggers and control", "dir": "left" },
+      { "label": "24 V power over coax (PoC), up to 13 W per cable", "dir": "left" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Frame grabbers and industrial cameras are niche hardware, but every number here is public: you can verify the throughput arithmetic and a shipped product page from an ordinary PC.",
+    "steps": [
+      { "os": "any", "title": "Work the Camera Link arithmetic", "do": "Open Wikipedia's Camera Link article and read the Base and Full configuration paragraphs with a calculator.", "expect": "Base carries 28 bits (24 pixel + 4 framing) over five pairs; at the 85 MHz chipset limit that is 24 x 85 MHz = 2.04 Gb/s of pixel data. Full is 64 bits: 64 x 85 MHz = 5.44 Gb/s over two MDR-26 cables." },
+      { "os": "any", "title": "Read the CoaXPress roadmap", "do": "Open the CoaXPress consortium's roadmap page (coaxpress.com/roadmap).", "expect": "It lists v2.0 adding `10 Gbps (CXP-10) and 12.5 Gbps (CXP-12)`, a 4-core cable giving `4 GBytes/sec`, the Micro-BNC connector, and CoaXPress over Fiber in v2.1 (February 2021) — with v3 still in the committee's plans." },
+      { "os": "any", "title": "Check a shipped quad-CXP-12 frame grabber", "do": "Open the Euresys Coaxlink Quad CXP-12 product page (euresys.com) and read its connection summary.", "expect": "4 CXP-12 connections with a combined maximum of `50 Gbps (5 GByte/s)` line rate, PCIe Gen 3 x8 and 4 GB of on-board buffer — the fastest copper configuration the standard ships today." }
+    ]
+  },
+  "prompts": [
+    "Camera Link stopped at 85 MHz because five pairs had to stay skew-matched; CoaXPress runs one coax at 12.5 Gb/s. What changed in the physics?",
+    "Four CXP-12 cables move 50 Gb/s of line rate. Why did machine vision keep its own link instead of adopting 100 Gigabit Ethernet?",
+    "GenICam turns every camera into an XML feature tree. Compare that discovery model with PCI configuration space and USB descriptors."
+  ],
+  "related": ["lvds", "fpdlink", "mipi", "jesd204"],
+  "references": [
+    { "label": "Camera Link — Wikipedia", "url": "https://en.wikipedia.org/wiki/Camera_Link" },
+    { "label": "CoaXPress — Wikipedia", "url": "https://en.wikipedia.org/wiki/CoaXPress" },
+    { "label": "CoaXPress Roadmap (CoaXPress consortium)", "url": "https://www.coaxpress.com/roadmap" }
+  ]
+}

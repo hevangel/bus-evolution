@@ -1,0 +1,68 @@
+{
+  "id": "iolink",
+  "name": "IO-Link (IEC 61131-9, SDCI)",
+  "short": "IO-Link",
+  "family": "field",
+  "core": false,
+  "year": 2009,
+  "status": "current",
+  "statusNote": "Growing fast on smart sensors and actuators; master ports hang off PROFINET, EtherCAT and Ethernet",
+  "type": "Point-to-point, three-wire, 24 V sensor link with UART frames",
+  "width": "3 wires (L+, L-, C/Q)",
+  "pins": "Port class A: M5, M8 or M12 4-pin connector — pin 1 L+ (24 V), pin 3 L- (0 V), pin 4 C/Q, the only signal wire, pins 2 and 5 free for the vendor. Port class B: M12 5-pin with a second, switchable power pair on pins 2 and 5 for actuators. Unshielded cable up to 20 m.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.2304, "peakOneWay": 0.2304, "note": "One master port talking to one device, half duplex. COM3 (230.4 kb/s) is the fastest of the three speeds and the one devices settle on after start-up; COM1 (4.8 kb/s) and COM2 (38.4 kb/s) exist for slow devices. Year = the vendor group's first interface specification, about 2009; IEC 61131-9 was first published in 2013." },
+  "versions": [
+    { "year": 2009, "label": "IO-Link V1.0 · 230.4 kb/s", "oneWay": 0.2304 }
+  ],
+  "mentalModel": "A smart version of the plain 24 V sensor wire: pin 4 starts life as a digital input, the master gives it a wake-up pulse, and from then on it is a polled UART link that also carries identity, parameters and diagnostics.",
+  "whyInvented": "Sensors were dumb: the 24 V switching or 4-20 mA signal carried one value, and every vendor's parameters needed its own handheld tool or a DIP switch. An AS-Interface working group around Siemens drew up the interconnection concept in the late 1990s; a vendor group turned it into the SDCI specification and founded the IO-Link Community in 2009, and IEC 61131-9 standardised it in 2013.",
+  "coreTradeoff": "Near-zero wiring cost on standard sensor connectors, in exchange for 20 m reach, exactly one device per port and kilobit speeds — process data only, so bulk data still walks in over the fieldbus backplane.",
+  "aiAngle": "Modern plants stream sensor identity, diagnostics and parameters into OPC UA and analytics stacks through IO-Link masters. If you build anything that turns factory sensors into labelled data, this last hop is where the physical measurement still arrives with its metadata attached.",
+  "solved": "Replaced DIP switches, handheld parameter boxes and dedicated analogue signal wires with one three-wire link that carries process data, identity and parameters.",
+  "changed": "Made every dumb sensor a node with an identity and a parameter set, on the wiring and connectors that were already installed.",
+  "aged": "Very well: the 20 m three-wire link absorbed the whole smart-sensor wave, and IEC 61131-9 gave it a decade of growth.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "One 24 V push-pull wire, C/Q, carries everything: in SIO mode it is an ordinary IEC 60947-5-2 digital input or output, so a plain sensor still works when no IO-Link device answers; in COM mode it becomes a half-duplex UART line at 4.8, 38.4 or 230.4 kb/s. L+ and L- supply 24 V power, so a device needs just three wires over up to 20 m of unshielded cable." },
+    "framing": { "approach": "Start & stop bits", "summary": "Every message is a UART frame: one start bit, 8 data bits, even parity, one stop bit. The master sends a request in its cycle and the device answers in the next slot; parameters ride as on-demand ISDU messages between the process data frames. A wake-up pulse opens the conversation." },
+    "topology": { "approach": "Point-to-point", "summary": "Exactly one device hangs on a master port — there is no shared wire. A master box has 4 to 8 ports and bridges upward to PROFINET or EtherCAT, so the plant looks like a tree, and IO-Link hubs multiply ports at the bottom." },
+    "access": { "approach": "Master–slave", "summary": "The master owns the cycle: it sends each frame at a fixed interval and the device may speak only when addressed. No arbitration, no collisions and no second master exist on the port." },
+    "discovery": { "approach": "Software ID registers", "summary": "After wake-up the master reads the device's identity block over ISDU — vendor and product names, serial number, and at index 16 (0x0010) the vendor ID and device ID. An IODD (XML) tells the engineering tool what each parameter means; if a device is replaced, the master copies its stored parameter set back in (data storage), so no laptop is needed." },
+    "flow": { "approach": "None", "summary": "The cycle time is fixed when the port starts (400 µs minimum at COM3) and every frame fits inside it, so there is nothing to throttle. Longer parameter jobs are split across cycles as on-demand ISDU chunks." },
+    "error": { "approach": "Parity", "summary": "Each UART frame carries even parity, process data arrives with a per-value validity bit, and ISDU responses carry explicit error codes the master can act on. A device that stops answering is re-woken or flagged to the controller." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "Process data repeats at a fixed cycle the master negotiated at start-up — from 400 µs at COM3 up to milliseconds — so the PLC reads every input with a known age. Events and parameter access share the wire on demand without disturbing the cycle." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "One channel carries process data, value status, events and parameters; the frame's type bits and the ISDU index/subindex say which stream each unit belongs to." },
+    "software": { "approach": "Memory-mapped registers", "summary": "The PLC sees each port's process data as a fixed slice of the fieldbus process image, refreshed every cycle. The IODD supplies the register map, so parameter screens are generated by the engineering tool instead of hand-written per device." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "C/Q: wake-up pulse, then one UART frame",
+    "cells": ["SIO idle", "Wake-up", "START", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "PAR", "STOP", "COM3 idle"],
+    "signals": [
+      { "name": "C/Q (24 V)", "bits": [1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1] }
+    ],
+    "marks": [ { "at": 1, "label": "Master pulls C/Q down with a current pulse of at least 500 mA for about 80 µs: the device leaves SIO mode" }, { "at": 2, "label": "COM3 frame at 230.4 kb/s: data byte 0x55, LSB first" }, { "at": 11, "label": "Even parity: the data carries four 1s, so PAR = 0" }, { "at": 13, "label": "Line returns to the 24 V idle level" } ],
+    "notes": ["In SIO mode the same wire is an ordinary 24 V digital input or output; the wake-up pulse is what moves it into COM mode."]
+  },
+  "tryIt": {
+    "intro": "IO-Link hardware is industrial, but the two artifacts every engineer touches are downloadable: the device description files and the specification itself.",
+    "steps": [
+      { "os": "any", "title": "Download an IODD and read it as XML", "do": "Open ioddfinder.io-link.com, search for any sensor, download its IODD and open the file in a text editor.", "expect": "The IODD is XML: a DeviceIdentity with vendorId and deviceId, then ProcessData and a Parameter list, each entry with Index, SubIndex, Datatype and access rights — the same ISDU indices the master reads on the wire." },
+      { "os": "any", "title": "Read the speeds and pin limits in the specification", "do": "Download the IO-Link Interface and System Specification from io-link.com and look up the COM1/COM2/COM3 speeds, the wake-up pulse limits and the class A / class B port pin-out.", "expect": "You will find 4.8, 38.4 and 230.4 kBd, a wake-up current pulse of at least 500 mA for 80 µs, and the M12 pin-out with C/Q on pin 4." }
+    ]
+  },
+  "prompts": [
+    "How does IO-Link keep a legacy 24 V digital sensor working on the same wire it later uses for parameter data?",
+    "Compare IO-Link's ISDU parameter access with HART commands and with I²C register addressing.",
+    "What does the IODD file change about how a PLC engineer configures a sensor, compared with DIP switches and handheld tools?"
+  ],
+  "related": ["hart", "rs485", "lin", "smbus"],
+  "references": [
+    { "label": "IO-Link — Wikipedia", "url": "https://en.wikipedia.org/wiki/IO-Link" },
+    { "label": "IO-Link Community (specifications, IODDfinder)", "url": "https://io-link.com/" }
+  ]
+}

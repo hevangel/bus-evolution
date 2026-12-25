@@ -1,0 +1,79 @@
+{
+  "id": "hbm",
+  "name": "High Bandwidth Memory (HBM)",
+  "short": "HBM",
+  "family": "board",
+  "lineage": "hbm",
+  "core": false,
+  "year": 2013,
+  "status": "current",
+  "statusNote": "AI accelerators and flagship GPUs: NVIDIA H-series, AMD MI-series, Google TPUs",
+  "type": "Wide, short-reach DRAM interface to stacked, TSV-connected memory dies",
+  "width": "1024 data pins per stack in 8 channels of 128 bits (HBM4: 2048 pins, 16 channels)",
+  "pins": "No socket and no connector: microbumps and a silicon interposer. Each stack carries 1024 DQ pins, a narrow CA bus, differential CK, per-byte DQS-like strobes and sideband signals (RESET#, READY, poison/ECC flags in HBM3+). Stacks of 4 to 16 DRAM dies sit on a base logic die.",
+  "domains": ["chip"],
+  "signaling": "parallel",
+  "media": ["silicon", "copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1024000, "peakOneWay": 16384000, "note": "Per stack, one direction: 1024 pins at the generation's per-pin rate (HBM1 1 Gb/s/pin = 128 GB/s) up to HBM4's 2048 pins at 8 Gb/s/pin = 2 TB/s." },
+  "versions": [
+    { "year": 2013, "label": "HBM1 (JESD235) · 1 Gb/s/pin · 128 GB/s · parts 2015", "oneWay": 1024000 },
+    { "year": 2016, "label": "HBM2 (JESD235A) · 2 Gb/s/pin · 256 GB/s", "oneWay": 2048000 },
+    { "year": 2020, "label": "HBM2E · 3.2 Gb/s/pin · about 410 GB/s", "oneWay": 3276800 },
+    { "year": 2022, "label": "HBM3 (JESD238) · 6.4 Gb/s/pin · 819 GB/s", "oneWay": 6553600 },
+    { "year": 2024, "label": "HBM3E (JESD238A) · 9.6 Gb/s/pin · about 1.23 TB/s", "oneWay": 9830400 },
+    { "year": 2025, "label": "HBM4 (JESD270-4) · 2048-bit interface · 8 Gb/s/pin · 2 TB/s", "oneWay": 16384000 }
+  ],
+  "mentalModel": "DDR commands with the board deleted: the DIMM is gone, the memory dies are stacked on top of a logic die and pinned directly to the accelerator with a thousand parallel wires a centimeter long.",
+  "whyInvented": "GPUs needed more memory bandwidth than a 512-bit GDDR5 bus could deliver without burning power on long traces. JEDEC took the Wide I/O idea - many short parallel wires - and TSV-stacked DRAM dies to make it dense.",
+  "coreTradeoff": "Ten times the bandwidth per watt of GDDR at the same generation, paid for in packaging: TSV stacking, interposers and yield losses on every die make HBM the most expensive gigabyte in the machine.",
+  "aiAngle": "This is the memory that made large models trainable: an H100's compute is sized so its 3.35 TB/s of HBM3 keeps tensor cores fed, and model-device fit is measured in HBM gigabytes. It is the most AI-relevant link on this site.",
+  "solved": "Broke the memory bandwidth wall for accelerators without the pin count and power of a wider board-level bus.",
+  "changed": "Moved memory from the board onto the package: stacked dies connected through-silicon, addressed as many narrow channels in parallel.",
+  "aged": "Aggressively well: a new generation roughly every two years, each doubling or nearly doubling stack bandwidth. HBM4 widened the interface itself for the first time.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "DRAM-style single-ended DQ signalling, 1024 pins per stack, at 1-9.6 Gb/s per pin. It works because traces run millimeters over an interposer instead of centimeters across a board - the reach constraint is the whole design." },
+    "framing": { "approach": "Fixed-length words", "summary": "Each channel takes DRAM-style commands (ACT, RD/WR, PRE) as fixed-width words on its narrow CA bus; data returns as fixed bursts of small rows per channel. There is no packet header - the command is the frame." },
+    "topology": { "approach": "Point-to-point", "summary": "One stack, one PHY, nothing shared. The 'topology' is the interposer: 4 to 8 stacks surround the compute die, each with its own 8 channels, and nothing broadcasts." },
+    "access": { "approach": "Master–slave", "summary": "The host's memory controllers command every channel; the stack never initiates. HBM3 added a base-die sideband path for management traffic, still host-driven." },
+    "discovery": { "approach": "Software ID registers", "summary": "The host reads MR (mode) registers over the CA bus for configuration; package topology is known from firmware because the stacks are soldered at the factory. Nothing enumerates - there is nowhere to enumerate to." },
+    "flow": { "approach": "None", "summary": "No backpressure, like DDR: the controller owns scheduling and must respect the DRAM's timing tables. Thermal management is the real constraint - HBM throttles by temperature, not by handshake." },
+    "error": { "approach": "ECC", "summary": "HBM3 made on-die ECC standard: each die corrects its own bit errors internally before they reach the wires. Link-level integrity comes from the short interposer runs; hosts add their own ECC on top for datacenter RAS." },
+    "timing": { "approach": "Embedded clock", "summary": "Differential CK pairs and per-byte strobes ride the interposer with the data, source-synchronous like DDR but over distances where skew is measured in picoseconds. Channels run off the host PLL." },
+    "tunneling": { "approach": "None", "summary": "Eight to sixteen independent channels carry only memory traffic. Multiplexing happens in the host's memory controllers, which aggregate channels into address ranges." },
+    "software": { "approach": "Memory-mapped registers", "summary": "HBM appears as flat physical memory in the accelerator's address space; CUDA or ROCm programs never know it is stacked. Only capacity, ECC counters and thermal limits leak through to system software." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "title": "One HBM stack: wide interface, many narrow channels",
+    "root": {
+      "label": "HBM stack",
+      "sub": "4-16 DRAM dies on TSVs, base logic die below",
+      "children": [
+        { "label": "Channel 0", "sub": "128-bit", "children": [ { "label": "Pseudo-ch 0" }, { "label": "Pseudo-ch 1" } ] },
+        { "label": "Channel 1", "sub": "128-bit", "children": [ { "label": "Pseudo-ch 0" }, { "label": "Pseudo-ch 1" } ] },
+        { "label": "Channel 2", "sub": "128-bit", "children": [ { "label": "Pseudo-ch 0" }, { "label": "Pseudo-ch 1" } ] },
+        { "label": "Channel 3", "sub": "128-bit", "children": [ { "label": "Pseudo-ch 0" }, { "label": "Pseudo-ch 1" } ] }
+      ]
+    }
+  },
+  "tryIt": {
+    "intro": "HBM lives inside GPU packages, so a cloud or lab GPU is the closest you can get from software - and your own PC is the useful contrast.",
+    "steps": [
+      { "os": "linux", "title": "Ask a GPU what memory it carries", "cmd": "nvidia-smi --query-gpu=name,memory.total --format=csv", "expect": "On an AI server: `NVIDIA A100-SXM4-40GB, 40960 MiB` or an H100 - the SXM/HBM names are the stack-based parts. Consumer cards show GDDR instead." },
+      { "os": "windows", "title": "Confirm your PC has none", "cmd": "Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, SMBIOSMemoryType", "expect": "Type 26 or 34: DDR4 or DDR5 DIMMs. That is the point - HBM never appears as system memory; it is private to the accelerator package." },
+      { "os": "any", "title": "See the stack", "do": "Look at a published die-shot or teardown photo of an H100 or MI300X: the rectangular slabs around the compute die are the HBM stacks, wired to the interposer in the middle.", "expect": "Five or more rectangular dies arranged around one large die: each slab is a stack whose 1024-pin interface lands on the interposer, not on a circuit board." }
+    ]
+  },
+  "prompts": [
+    "Why does HBM use 1024 narrow pins at low per-pin rates instead of few fast pins like GDDR?",
+    "Compare HBM's on-die ECC with DDR4's bus-wide ECC: what failures does each catch?",
+    "What changes in HBM4 by moving the PHY (and part of the memory controller) into the base die?"
+  ],
+  "related": ["ddr", "nvlink", "pcie5", "gddr"],
+  "references": [
+    { "label": "JEDEC HBM standards (JESD235, JESD238, JESD270-4)", "url": "https://www.jedec.org/" },
+    { "label": "High Bandwidth Memory — Wikipedia", "url": "https://en.wikipedia.org/wiki/High_Bandwidth_Memory" }
+  ]
+}

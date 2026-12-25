@@ -1,0 +1,71 @@
+{
+  "id": "pcix",
+  "name": "PCI-X",
+  "short": "PCI-X",
+  "family": "parallel",
+  "lineage": "pc-slot",
+  "core": false,
+  "year": 1998,
+  "status": "obsolete",
+  "statusNote": "Brief 1999-2005 window in servers; PCIe displaced it almost immediately",
+  "type": "Shared parallel bus with split transactions",
+  "width": "64-bit @ 66-533 MHz",
+  "pins": "188 contacts, backward-compatible with the 64-bit PCI slot layout, running at 3.3 V (1.5 V for PCI-X 2.0); multiplexed AD[63:0], C/BE[7:0], FRAME#/IRDY#/TRDY#, REQ#/GNT# per slot, PAR64.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 4267, "peakOneWay": 34128, "note": "Whole 64-bit bus, one transaction at a time; line rate = clock x 8 bytes (PCI-X 2.0's 266/533 MHz modes shipped in very few systems)" },
+  "versions": [
+    { "year": 1998, "label": "PCI-X 1.0 · 64-bit @ 66 MHz · 533 MB/s", "oneWay": 4267 },
+    { "year": 1999, "label": "133 MHz · 1066 MB/s", "oneWay": 8533 },
+    { "year": 2003, "label": "PCI-X 2.0 · DDR 266 / QDR 533 MHz · 4266 MB/s", "oneWay": 34128 }
+  ],
+  "mentalModel": "Parallel PCI pushed past its old redline: split transactions kept the bus busy, ECC guarded the data, right before clock skew killed shared parallel buses.",
+  "whyInvented": "Enterprise servers with Gigabit Ethernet and RAID arrays could not wait for PCIe; they needed several GB/s over slots shaped like PCI.",
+  "coreTradeoff": "Kept the PCI software and slot model, but the faster it ran, the fewer slots could share the bus — often just one at 133 MHz and beyond.",
+  "aiAngle": "Split transactions are a pattern to recognize everywhere: never hold a shared resource idle while waiting on a slow responder.",
+  "solved": "Servers needed more bandwidth for RAID, Fibre Channel and Gigabit Ethernet than 32-bit PCI could carry.",
+  "changed": "Pushed parallel PCI to extreme clock rates with split transactions and attribute phases.",
+  "aged": "Briefly: a few years in enterprise servers, then the physical wall of parallel clock skew, just as PCIe arrived.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "64 single-ended lines on a 3.3 V (later 1.5 V) rail, with tightly length-matched traces; source-synchronous clocking in PCI-X 2.0 pushes the shared-clock limit to its edge." },
+    "framing": { "approach": "Control-line handshake", "summary": "PCI-style FRAME#/IRDY#/TRDY# cycles, plus a new attribute phase after the address that carries requester ID, sequence and transaction tags used to steer split completions." },
+    "topology": { "approach": "Multidrop", "summary": "One shared bus per host bridge, with 64-bit slots; at 133 MHz the electrical budget shrinks to one or two slots per bus segment." },
+    "access": { "approach": "Central arbiter", "summary": "Each master has a REQ#/GNT# pair to the central arbiter as in PCI; split transactions release the bus while a slow target prepares its completion, so arbitration never waits on a target." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "Standard PCI configuration enumeration; devices advertise a PCI-X capability register stating supported modes, and firmware/OS software sets the bus mode." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "The conventional ready lines still gate data phases, but the split transaction replaces the long target wait: the target issues a Split Response, and its completion arrives later as a new transaction." },
+    "error": { "approach": "ECC", "summary": "66-133 MHz modes carry PCI-style parity; PCI-X 2.0 adds an ECC code over each 64-bit quadword that corrects single-bit errors in hardware and flags double errors." },
+    "timing": { "approach": "Common clock", "summary": "66 and 133 MHz modes sample on a shared bus clock; PCI-X 2.0's 266/533 MT/s modes add source-synchronous strobes, which is as far as a wide parallel bus went before PCIe." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The attribute phase's sequence and requester tags identify each split request, letting completions find their way back across a busy shared bus." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Identical to PCI: BARs, configuration space and shared INTx interrupts, so a PCI-X driver and a PCI driver differ mainly in capability plumbing." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "Split transactions keep a shared bus working",
+    "ends": ["Host bridge (PCI-X bus)", "Bus end"],
+    "label": "PCI-X · AD[63:0] · C/BE[7:0] · attribute phase · REQ#/GNT# · split completions",
+    "nodes": [
+      { "label": "Slot 1", "sub": "GigE NIC" },
+      { "label": "Slot 2", "sub": "RAID controller" },
+      { "label": "Slot 3", "sub": "Fibre Channel HBA" }
+    ]
+  },
+  "tryIt": {
+    "intro": "PCI-X hardware survives only in old servers, but its software model is unchanged in PCIe, so any PC demonstrates how its devices were managed.",
+    "steps": [
+      { "os": "windows", "title": "Same enumeration, bigger slots", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "Every device lists a `PCI\\VEN_...` instance ID; PCI-X reused PCI configuration space wholesale, so operating systems treat both identically." },
+      { "os": "linux", "title": "Spot the protocol's heir", "cmd": "lspci -nn", "expect": "A PCI tree of bridges and functions; PCIe took over the same software model at far higher per-pin speed, which is why PCI-X hardware vanished." }
+    ]
+  },
+  "prompts": [
+    "How do split transactions dramatically improve utilization on a high-latency bus?",
+    "Why did PCI-X Mode 2 mark the end of the road for wide parallel expansion buses?"
+  ],
+  "related": ["pci", "pcie1", "agp", "eisa"],
+  "references": [
+    { "label": "PCI-X — Wikipedia", "url": "https://en.wikipedia.org/wiki/PCI-X" },
+    { "label": "PCI-SIG specifications", "url": "https://pcisig.com/specifications" }
+  ]
+}

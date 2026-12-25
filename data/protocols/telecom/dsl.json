@@ -1,0 +1,78 @@
+{
+  "id": "dsl",
+  "name": "DSL (HDSL to G.fast)",
+  "short": "DSL",
+  "family": "telecom",
+  "lineage": "dsl",
+  "core": false,
+  "year": 1992,
+  "status": "current",
+  "statusNote": "ADSL/ADSL2+ still serve millions of lines; VDSL2 and G.fast carry the cabinet-to-home leg of fibre-to-the-cabinet",
+  "type": "Multi-tone modems over a dedicated twisted pair, one subscriber per line",
+  "width": "One copper pair, frequency-split into disjoint upstream and downstream bands; up to 15 bits per 4.3125 kHz bin",
+  "pins": "RJ11 (6P2C) wall jack on the single twisted pair from the exchange. A splitter or microfilters keep the 0-4 kHz voice band out of the modem; at the exchange end the line terminates on a line card in the DSLAM.",
+  "domains": ["wan"],
+  "signaling": "analog",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 1.544, "peakOneWay": 1000, "note": "One line, downstream. HDSL's figure is its symmetric T1 rate over two pairs; the VDSL2 100 and G.fast 1000 maxima need the customer within a few hundred metres of the cabinet. Years are when each standard was approved or first shipped: HDSL 1992 (Bellcore's repeaterless T1), ANSI T1.413-1995, ITU G.992.3-2002, G.992.5-2003, G.993.2-2006, G.9701-2014." },
+  "versions": [
+    { "year": 1992, "label": "HDSL · 1.544 Mb/s (T1) over two pairs", "oneWay": 1.544 },
+    { "year": 1995, "label": "ADSL · ANSI T1.413 · 8 Mb/s down", "oneWay": 8, "asymmetric": true },
+    { "year": 2002, "label": "ADSL2 · G.992.3 · 12 Mb/s down", "oneWay": 12, "asymmetric": true },
+    { "year": 2003, "label": "ADSL2+ · G.992.5 · 24 Mb/s down", "oneWay": 24, "asymmetric": true },
+    { "year": 2006, "label": "VDSL2 · G.993.2 · 100 Mb/s down", "oneWay": 100, "asymmetric": true },
+    { "year": 2014, "label": "G.fast · G.9701 · 1 Gb/s down", "oneWay": 1000, "asymmetric": true }
+  ],
+  "mentalModel": "Your phone line as a wide radio band: the same copper pair carries 4 kHz of voice at the bottom and hundreds of 4.3125 kHz tones above it, each loaded with as many bits as its own slice of the noise allows.",
+  "whyInvented": "Carriers owned millions of twisted pairs that stopped carrying data a few hundred kilobits in. Putting the modem's tones above the voice band made each pair a broadband line without digging a trench: HDSL first removed the repeaters from T1 spans, IDSL reused ISDN coding for a steady 144 kb/s, SHDSL later did HDSL's job on one pair, and ADSL sold megabits to homes.",
+  "coreTradeoff": "Broadband over existing wire at almost zero construction cost, paid for in physics: attenuation and crosstalk grow with frequency and distance, so every doubling of speed shrinks the reach that can carry it.",
+  "aiAngle": "DSL ran the modern link-training loop first: measure every subchannel, load each with the bits it can carry, retrain when the noise changes. SerDes, Wi-Fi and 5G schedulers all repeat that pattern — and the distance/bandwidth trade here is the same one that caps any copper link.",
+  "solved": "Made the existing telephone twisted pair carry megabits without repeaters or new cable.",
+  "changed": "Replaced the single-carrier modem with DMT: hundreds of 4.3125 kHz bins, each bit-loaded to what its own subchannel can carry.",
+  "aged": "Mixed: ADSL and ADSL2+ still serve many millions of lines, but the copper is being retired; VDSL2 and G.fast survive as the last 100-300 metres of fibre-to-the-cabinet.",
+  "problems": {
+    "physical": { "approach": "Modulated analog channel", "summary": "DMT divides the loop into 4.3125 kHz bins: over POTS, bins 7-31 (about 30-138 kHz) carry upstream and bins 32-255 (138-1104 kHz) downstream, each QAM-loaded with up to 15 bits by measured SNR. Voice keeps 0-4 kHz behind a splitter; VDSL2 reuses the same grid up to 30 MHz." },
+    "framing": { "approach": "Fixed-length words", "summary": "The line carries fixed frames regardless of payload: 68 DMT frames of 250 microseconds form a 17 ms superframe, and the traffic inside is ATM cells (53 bytes) split across them. An interleaved path deliberately delays cells into a burst-protection buffer." },
+    "topology": { "approach": "Point-to-point", "summary": "One pair, one subscriber, one DSLAM port; there is no sharing on the loop itself. Aggregation (ATM switches, then Ethernet) happens behind the DSLAM, and the binder cable's crosstalk between neighbouring pairs is the only coupling left." },
+    "access": { "approach": "None (point-to-point)", "summary": "Only the modem and the DSLAM card share the pair, talking in disjoint frequency bands, so there is nothing to arbitrate. The real contention is crosstalk in the binder, which vectoring (G.993.5, 2010) cancels by coordinating every line's transmitter against every other's." },
+    "discovery": { "approach": "Link training", "summary": "Handshake (G.994.1) exchanges capabilities, then the init sequence sounds the channel bin by bin and downloads bit and gain tables to both ends. Retraining follows major line changes; seamless rate adaptation adjusts the loading without dropping the session." },
+    "flow": { "approach": "None", "summary": "The physical layer carries whatever it is given at whatever rate training produced — no link-level pacing. Congestion belongs to ATM and TCP above; the interleaving-depth choice trades delay for error protection, not rate." },
+    "error": { "approach": "FEC + CRC", "summary": "Reed-Solomon coding plus optional interleaving repairs the burst errors a noisy loop produces, with trellis coding adding margin. The ATM cell's HEC byte catches what survives, and errored cells are dropped rather than resent — recovery is TCP's job." },
+    "timing": { "approach": "Embedded clock", "summary": "The receiver times its FFTs from the DMT symbols themselves: a cyclic prefix absorbs the channel's impulse response and the pilot-aided equalizer tracks drift. Symbols tick at 4 kHz, and the 17 ms superframe is the metronome for framing and pilots." },
+    "tunneling": { "approach": "Tunneling", "summary": "Ethernet or PPP frames ride inside AAL5, segmented into ATM cells, with a VPI/VCI per service — PPPoA (RFC 2364) or bridged PPPoE. The phone company's cells carry the internet's packets to a broadband gateway behind the DSLAM." },
+    "software": { "approach": "Kernel network stack", "summary": "The modem is a bridge: the PC opens PPP over a WAN Miniport (PPPoE on Ethernet, PPPoA inside the modem), and the session rides the DSLAM upward. Modem statistics — attenuation, SNR margin, sync rate — live in the modem's own status page." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One pair, three frequency plans: voice, upstream bins, downstream bins",
+    "left": { "label": "ATU-R · home modem", "sub": "RJ11 on the loop, POTS splitter" },
+    "right": { "label": "ATU-C · DSLAM line card", "sub": "in the exchange or street cabinet" },
+    "wires": [
+      { "label": "Voice 0-4 kHz", "dir": "both", "note": "bypasses the modem entirely through the splitter" },
+      { "label": "Upstream bins 7-31 · about 30-138 kHz", "dir": "left", "note": "4.3125 kHz per bin, bit-loaded by SNR" },
+      { "label": "Downstream bins 32-255 · 138-1104 kHz", "dir": "right", "note": "224 bins, up to 15 bits each on ADSL" }
+    ]
+  },
+  "tryIt": {
+    "intro": "DSL hardware is rare on desks now, but every Windows machine still carries the PPP machinery that dialed it, and a real modem's status page shows the physics.",
+    "steps": [
+      { "os": "windows", "title": "Find the PPP machinery that dialed the line", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'WAN Miniport' | Select-Object FriendlyName, Class, Status", "expect": "Eight WAN Miniport entries with Status `OK` — `WAN Miniport (PPPOE)`, `(PPTP)`, `(IKEv2)`, `(L2TP)`, `(SSTP)`, `(IP)`, `(IPv6)`, `(Network Monitor)`. PPPoE is the session a PC opens through a DSL modem; PPPoA ran inside the modem, which is why no PPPoA miniport exists on modern Windows." },
+      { "os": "windows", "title": "See how a modemless machine lists the link", "cmd": "Get-NetAdapter | Select-Object Name, InterfaceDescription, LinkSpeed, Status", "expect": "One row per NIC — on this machine `Ethernet  Intel(R) Ethernet Controller (3) I225-V  2.5 Gbps  Up`. There is no DSL adapter class in Windows: the modem terminates the copper pair and hands the PC an ordinary Ethernet link or a PPP session." },
+      { "os": "any", "title": "Read the distance/speed trade-off from a real modem", "do": "On a DSL connection, open the modem or router status page (often 192.168.1.1) and find the DSL statistics: attenuation, SNR margin and sync rate. Read them again after moving the modem to a long, thin telephone extension lead.", "expect": "Attenuation climbs (say 20 dB to 50 dB) and the sync rate drops by half or more — the loop's frequency-dependent loss, priced in megabits, on one screen." },
+      { "os": "any", "title": "Watch PPPoE as it crossed an ADSL line", "do": "Fetch telecomitalia-pppoe.pcap from the SampleCaptures page of the Wireshark wiki (a PPPoE session from a Telecom Italia ADSL CPE to its broadband gateway) and open it in Wireshark.", "expect": "Filter `pppoed || pppoes`: PADI/PADO/PADR/PADS discovery assigns a session ID, LCP negotiates, then IP rides inside PPP inside PPPoE inside Ethernet — the protocol stack one ADSL line actually carried." }
+    ]
+  },
+  "prompts": [
+    "Why does DMT beat a single-carrier modem on a loop with narrowband interference such as AM radio ingress?",
+    "ADSL2+ doubles the downstream by extending tones to 2.2 MHz — what happens to reach, and how does fibre-to-the-cabinet fix it?",
+    "Compare DSL's per-bin bit loading with the way Wi-Fi or a 5G scheduler picks modulation per resource block."
+  ],
+  "related": ["dialup", "isdn", "cable", "pon", "ppp"],
+  "references": [
+    { "label": "G.992.1 (ADSL G.dmt) — Wikipedia", "url": "https://en.wikipedia.org/wiki/G.992.1" },
+    { "label": "Digital subscriber line — Wikipedia", "url": "https://en.wikipedia.org/wiki/Digital_subscriber_line" },
+    { "label": "VDSL and VDSL2 (G.993.2) — Wikipedia", "url": "https://en.wikipedia.org/wiki/VDSL" }
+  ]
+}

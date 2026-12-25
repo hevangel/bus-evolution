@@ -1,0 +1,93 @@
+{
+  "id": "atm",
+  "name": "Asynchronous Transfer Mode (ATM)",
+  "short": "ATM",
+  "family": "telecom",
+  "lineage": "atm",
+  "core": false,
+  "year": 1992,
+  "status": "obsolete",
+  "statusNote": "Gone from LANs and carrier cores; its footprints survive in ADSL PPPoA lines, BPON and early 3GPP radio interfaces",
+  "type": "Fixed-length cell switching with per-connection quality of service",
+  "width": "53-byte cells: 5-byte header, 48-byte payload",
+  "pins": "OC-3c/STM-1 ports on multimode or single-mode fiber (SC, later LC connectors); 155.52 Mb/s also ran over Cat 5 twisted pair, and 25.6 Mb/s over Cat 3 with an RJ45 for desktops. Switch-to-switch trunks at OC-12c and OC-48c fiber.",
+  "domains": ["wan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 155.52, "peakOneWay": 9953.28, "note": "Line rate of one UNI/NNI port, one direction (OC-3c 155.52, OC-12c 622.08, OC-48c 2488.32, OC-192c 9953.28 Mb/s). Years are when ports of each rate first shipped: FORE Systems' ASX-100 (1992), ASX-1000 (1995), ASX-4000/ASX-1200 (1998) and Cisco's AXSM-XG OC-192c module for the MGX 8950 (about 2001)." },
+  "versions": [
+    { "year": 1992, "label": "OC-3c / STM-1 UNI · 155.52 Mb/s", "oneWay": 155.52 },
+    { "year": 1995, "label": "OC-12c · 622.08 Mb/s", "oneWay": 622.08 },
+    { "year": 1998, "label": "OC-48c · 2.5 Gb/s", "oneWay": 2488.32 },
+    { "year": 2001, "label": "OC-192c · 9.95 Gb/s", "oneWay": 9953.28 }
+  ],
+  "mentalModel": "A train system for data: every car is exactly 53 bytes, so the switch fabric never waits to see how long the cargo is — it just switches cells in fixed slots, and every connection booked in advance gets the service class it paid for.",
+  "whyInvented": "CCITT wanted one network for voice, video and data (B-ISDN). Circuit switching wasted bandwidth on bursty data; packet switching jittered voice. A small fixed cell switches in hardware with bounded delay — and 48 bytes was the late-1980s compromise between Europe's 32 (voice echo) and the US and Japan's 64 (data efficiency).",
+  "coreTradeoff": "Hardware-switchable fixed slots with per-connection guarantees, paid for in a 5/53 header tax on every cell, expensive switches, and connection setup before every flow — exactly the overhead IP's datagram model refused to pay.",
+  "aiAngle": "InfiniBand and RoCE inherited ATM's best ideas — small fixed transport units, per-connection state in hardware, admission control and service classes — after IP ate its market. Reading ATM makes RoCE's traffic classes and credit flows look like old friends.",
+  "solved": "Gave one network a way to carry telephone-grade voice and bursty data on the same fabric, with a guarantee per connection.",
+  "changed": "Made connection setup a network primitive: signaling (Q.2931 at the UNI) establishes a VPI/VCI path, and every switch reserves and polices the connection's cell rate before the first byte moves.",
+  "aged": "Badly as a network, well as an idea: IP and Ethernet won, but cells, per-connection QoS and hardware switching reappeared in InfiniBand and RoCE, and ADSL carried ATM cells into the 2010s.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "The cell is the protocol's own unit; the wire varies. SONET/SDH carries scrambled NRZ as light on OC-n fiber; desktop ATM ran 25.6 Mb/s CAP-16 on Cat 3 and 155 Mb/s over Cat 5. Receivers recover clock from the scrambling, and cells simply fill the payload." },
+    "framing": { "approach": "Fixed-length words", "summary": "Every unit is a 53-byte cell, so the receiver counts bytes instead of hunting flags. The UNI header is GFC (4 bits), VPI (8), VCI (16), PTI (3) and CLP (1), plus an 8-bit HEC; inside the network (NNI) the GFC becomes four more VPI bits." },
+    "topology": { "approach": "Switched fabric", "summary": "ATM switches join point-to-point links and forward each cell by exact VPI/VCI lookup. Virtual paths switch whole at cross-connects, virtual channels at the edge, and PNNI's link-state routing pre-computes the paths that signaling then reserves." },
+    "access": { "approach": "None (point-to-point)", "summary": "Each UNI/NNI is a private link, so there is no medium to arbitrate. Contention becomes scheduling inside the switch — per-service-class queues with the connection's contract policing the sender — and buffer space, not protocol rules, absorbs the bursts." },
+    "discovery": { "approach": "Network protocols", "summary": "Addresses are 20-byte NSAP-style ATM end-system addresses, registered with the attached switch by ILMI. Switched connections are set up by Q.2931 signaling across the UNI with PNNI computing the route; permanent virtual circuits are provisioned by hand." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Connection admission control reserves for CBR and VBR at setup and polices cells against the contract (GCRA, the dual leaky bucket). ABR throttles sources with resource-management cells carrying explicit rates; UBR gets nothing but leftover capacity." },
+    "error": { "approach": "CRC (detect only)", "summary": "The header's CRC-8 (x^8+x^2+x+1) corrects single-bit header errors and discards cells with bad ones; AAL5 ends each frame with a CRC-32, and a bad frame is dropped whole. No link retransmits — voice does not want one, and data retries above." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "CBR promises the peak rate and a cell-delay variation bound, which is what digitized voice and circuit emulation need; rt-VBR tightens it further. Delay-variation buffering is budgeted at connection setup, not discovered in a queue." },
+    "tunneling": { "approach": "Tunneling", "summary": "RFC 1483/2684 carries Ethernet or IP frames inside AAL5 with LLC/SNAP headers, and LANE fakes an Ethernet segment — LES for address lookup, BUS for flooding broadcasts — so unmodified LAN software ran on ATM." },
+    "software": { "approach": "Kernel network stack", "summary": "Most hosts saw ATM as an Ethernet LAN through LANE drivers; native stacks exposed WinSock 2 ATM or raw AAL5 sockets, and Classical IP over ATM (RFC 2225) resolved IP addresses to ATM addresses through an ARP server." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "One cell, two headers: UNI at the edge, NNI inside the network",
+    "rows": [
+      {
+        "name": "UNI cell · 5-byte header, then payload",
+        "fields": [
+          { "label": "GFC", "size": "4 bits", "w": 4, "role": "control" },
+          { "label": "VPI", "size": "8 bits", "w": 8, "role": "addr" },
+          { "label": "VCI", "size": "16 bits", "w": 16, "role": "addr" },
+          { "label": "PTI + CLP", "size": "4 bits", "w": 4, "role": "control" },
+          { "label": "HEC (CRC-8)", "size": "8 bits", "w": 8, "role": "error" },
+          { "label": "48-byte payload", "size": "48 B", "w": 24, "role": "data" }
+        ]
+      },
+      {
+        "name": "NNI cell · same cell inside the network",
+        "fields": [
+          { "label": "VPI", "size": "12 bits", "w": 12, "role": "addr" },
+          { "label": "VCI", "size": "16 bits", "w": 16, "role": "addr" },
+          { "label": "PTI + CLP", "size": "4 bits", "w": 4, "role": "control" },
+          { "label": "HEC (CRC-8)", "size": "8 bits", "w": 8, "role": "error" },
+          { "label": "Payload", "size": "48 B", "w": 24, "role": "data" }
+        ]
+      }
+    ],
+    "notes": [
+      "The PTI user bit marks the last cell of an AAL5 frame. Switches drop rather than retransmit, so error recovery belongs to AAL5's CRC-32 and the layers above."
+    ]
+  },
+  "tryIt": {
+    "intro": "ATM hardware is long gone, but the cell is a five-minute read in a free ITU recommendation, and Wireshark still ships a capture of the protocol that ran over it.",
+    "steps": [
+      { "os": "any", "title": "Draw the cell from the source", "do": "Download ITU-T recommendation I.361 from itu.int (recommendations are free) and look at the B-ISDN ATM UNI cell header figure.", "expect": "The 5-byte header drawn bit by bit — GFC, VPI, VCI, PTI, CLP, HEC — above the 48-byte payload, and the NNI variant where GFC gives way to four more VPI bits." },
+      { "os": "any", "title": "Watch Classical IP over ATM", "do": "Fetch atm_capture1.cap from the SampleCaptures page of the Wireshark wiki (a trace of ATM Classical IP packets) and open it in Wireshark.", "expect": "Wireshark decodes the ATM layer and shows IP riding on it (RFC 2225): the VPI/VCI pair identifies the virtual circuit in place of an Ethernet MAC address." },
+      { "os": "windows", "title": "Find what ATM left behind in Windows", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'WAN Miniport' | Select-Object FriendlyName, Class, Status", "expect": "Eight WAN Miniport entries with Status `OK` — `(PPPOE)`, `(PPTP)`, `(IKEv2)`, `(L2TP)`, `(SSTP)`, `(IP)`, `(IPv6)`, `(Network Monitor)`. This is the PPP machinery that dialed through ADSL's PPPoE/PPPoA backhaul when that backhaul was ATM; the ATM leg itself is gone." }
+    ]
+  },
+  "prompts": [
+    "Why did 48 bytes satisfy nobody, and what would 32 or 64 have broken for voice and data respectively?",
+    "Compare ABR's resource-management cells with TCP's loss-based congestion control — why did ATM feel it needed its own?",
+    "What exactly did LANE emulate, and why did emulated Ethernet not save ATM in the LAN?"
+  ],
+  "related": ["x25", "t1sonet", "pon", "dsl"],
+  "references": [
+    { "label": "Asynchronous Transfer Mode — Wikipedia", "url": "https://en.wikipedia.org/wiki/Asynchronous_Transfer_Mode" },
+    { "label": "ATM — Wireshark wiki", "url": "https://wiki.wireshark.org/ATM" }
+  ]
+}

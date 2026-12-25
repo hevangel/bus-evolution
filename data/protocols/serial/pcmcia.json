@@ -1,0 +1,99 @@
+{
+  "id": "pcmcia",
+  "name": "PC Card (PCMCIA, CardBus & ExpressCard)",
+  "short": "PC Card",
+  "family": "serial",
+  "lineage": "pcmcia",
+  "core": false,
+  "year": 1990,
+  "status": "obsolete",
+  "statusNote": "Card slots vanished from laptops after about 2011; USB and Thunderbolt took the role",
+  "type": "Hot-insertable card slot: a self-describing memory/I/O bus, later a 32-bit PCI segment, later a PCIe + USB port",
+  "width": "68-pin interface: 16-bit data, 26 address lines; CardBus 32-bit; ExpressCard one PCIe lane plus USB",
+  "pins": "68-pin card edge in two rows of 34 at 1.27 mm pitch, shared by Type I, II and III cards: A0-A25, D0-D15, per-window enables CE1#/CE2#, OE#, WE#, REG# for attribute memory, IORD#/IOWR#, WAIT#, RESET, CD1#/CD2# insertion detect, VCC and the VPP1/VPP2 programming-voltage pins. CardBus reuses the same 68 pins as a 32-bit PCI segment (gold band marks the keying). ExpressCard starts over with a 26-pin beam-on-blade connector.",
+  "domains": ["chassis", "peripheral"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 160, "peakOneWay": 4000, "note": "The 16-bit figure is the interface's fastest standard memory class, 16 bits every 100 ns read cycle (attribute memory and the CIS run slower, at a universal 300 ns; sockets behind ISA bridges rarely sustained it). CardBus is the 32-bit 33 MHz PCI segment: 133 MB/s. ExpressCard is one PCIe lane at 2.5 GT/s (250 MB/s after 8b/10b), then 5 GT/s in ExpressCard 2.0. Ladder years are when the standards were published: PCMCIA 1.0 (1990), PC Card 5.0/CardBus (1995), ExpressCard (2003), ExpressCard 2.0 (2009)." },
+  "versions": [
+    { "year": 1990, "label": "PCMCIA 1.0 · 16-bit, 100 ns class · 20 MB/s", "oneWay": 160 },
+    { "year": 1995, "label": "CardBus (PC Card 5.0) · 32-bit @ 33 MHz · 133 MB/s", "oneWay": 1066 },
+    { "year": 2003, "label": "ExpressCard · one PCIe 1.x lane · 250 MB/s", "oneWay": 2000, "duplex": "full" },
+    { "year": 2009, "label": "ExpressCard 2.0 · PCIe 2.0 or USB 3.0 · 500 MB/s", "oneWay": 4000, "duplex": "full" }
+  ],
+  "mentalModel": "A shrunken ISA bus in a credit-card shell: the host reads a chain of tuples from the card's attribute memory and learns everything it needs — identity, power, I/O windows, interrupts — before touching a single byte of the card's data space.",
+  "whyInvented": "Laptops needed expansion without a card cage. Memory-card makers pushed a common format, and PCMCIA 1.0 (November 1990) standardized the 68-pin memory card; release 2.0 (September 1991) added I/O cards, and CardBus (1995) bolted a 32-bit PCI segment onto the same connector.",
+  "coreTradeoff": "A self-describing card and true hot insertion in a tiny connector, paid for with a software stack — Socket Services, Card Services, a driver per card — and, until CardBus, a bus that ran at ISA-like speeds.",
+  "aiAngle": "The discovery pattern is the ancestor of every hot-plug flow you use: read a descriptor chain, allocate windows and interrupts, load a driver. USB descriptors and PCIe enumeration do exactly what Card Services did with CIS tuples in 1992.",
+  "solved": "Made a memory or I/O card from any vendor work in one socket right after insertion, with the software learning the card from the card itself.",
+  "changed": "Put configuration data on the device: the Card Information Structure in attribute memory is read by the host, not set by a person with jumpers.",
+  "aged": "Badly: PCMCIA dissolved in 2009-2010 and handed ExpressCard to the USB-IF, and today's laptops ship with no card slot at all.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "TTL single-ended on a 68-pin card edge: 26 address lines, 8 or 16 data lines, and per-window enables CE1#/CE2#. Cards run at 5 V or 3.3 V, with a mechanical key so a 3.3 V card cannot bottom out in a 5 V-only slot; VPP1/VPP2 carry a 12 V programming voltage for flash." },
+    "framing": { "approach": "Control-line handshake", "summary": "Each access opens with an address plus CE# and closes when OE#, WE# or IORD#/IOWR# completes it; a card stretches any cycle by asserting WAIT#. CardBus adds PCI-style FRAME#-driven bursts on the same pins." },
+    "topology": { "approach": "Point-to-point", "summary": "One socket, one card, wired to the socket controller. A CardBus socket is really a 32-bit PCI segment behind a bridge chip, with two sockets typically sharing one multidrop segment." },
+    "access": { "approach": "Central arbiter", "summary": "A 16-bit card simply owns the socket. A CardBus segment behaves like PCI: each bus master holds a REQ#/GNT# pair to a central arbiter, and bus mastering lets the card DMA to memory without the CPU." },
+    "discovery": { "approach": "Descriptors", "summary": "The host reads a chain of CIS tuples (CISTPL_DEVICE, CISTPL_CONFIG, ...) from attribute memory starting at address 0 — card type, power, I/O windows, interrupt style — then writes the Configuration Option Register to enable the chosen configuration. CardBus cards also expose PCI configuration space." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "A card asserts WAIT# to stretch any memory or I/O cycle for as long as it needs; CardBus uses PCI's IRDY#/TRDY# wait-state signalling instead." },
+    "error": { "approach": "None", "summary": "Data transfers carry no check bits; a corrupted byte surfaces as a bad file or a hung driver. CardBus inherits PCI's optional parity (PERR#, SERR#), detection only, and ExpressCard uses PCIe's CRC and link-level retry." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "The 16-bit interface has no bus clock: strobes and WAIT# pace each cycle, with standard access classes from 100 ns down to 600 ns for 3.3 V cards. CardBus is synchronous at 33 MHz; ExpressCard recovers its clock from the serial link." },
+    "tunneling": { "approach": "Tunneling", "summary": "ExpressCard defines no new protocol at all: the slot carries a native PCIe root-port link or a native USB 2.0 (later 3.0) port, and an inserted card signals which it wants. CardBus similarly tunnels PCI transactions onto the 68 pins." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Socket Services, a BIOS extension, talks to the socket hardware; Card Services (1992) manages tuples, windows and interrupts above it; the card driver then maps the assigned common-memory or I/O windows. Linux keeps the same layering under drivers/pcmcia." }
+  },
+  "diagram": {
+    "kind": "pins",
+    "title": "The 68-pin PC Card edge: what the load-bearing pins do",
+    "pins": [
+      { "n": "1", "name": "GND", "role": "ground" },
+      { "n": "7", "name": "CE1#", "role": "control" },
+      { "n": "9", "name": "OE#", "role": "control" },
+      { "n": "15", "name": "WE#", "role": "control" },
+      { "n": "16", "name": "READY/IREQ#", "role": "control" },
+      { "n": "17", "name": "VCC", "role": "power" },
+      { "n": "18", "name": "VPP1", "role": "power" },
+      { "n": "29", "name": "A0", "role": "addr" },
+      { "n": "30", "name": "D0", "role": "data" },
+      { "n": "33", "name": "WP/IOIS16#", "role": "control" },
+      { "n": "36", "name": "CD1#", "role": "control" },
+      { "n": "37", "name": "D11", "role": "data" },
+      { "n": "41", "name": "D15", "role": "data" },
+      { "n": "42", "name": "CE2#", "role": "control" },
+      { "n": "43", "name": "VS1#", "role": "control" },
+      { "n": "44", "name": "IORD#", "role": "control" },
+      { "n": "45", "name": "IOWR#", "role": "control" },
+      { "n": "51", "name": "VCC", "role": "power" },
+      { "n": "52", "name": "VPP2", "role": "power" },
+      { "n": "56", "name": "A25", "role": "addr" },
+      { "n": "57", "name": "VS2#", "role": "control" },
+      { "n": "58", "name": "RESET", "role": "control" },
+      { "n": "59", "name": "WAIT#", "role": "control" },
+      { "n": "61", "name": "REG#", "role": "control" },
+      { "n": "62", "name": "BVD2/SPKR#", "role": "control" },
+      { "n": "63", "name": "BVD1/STSCHG#", "role": "control" },
+      { "n": "67", "name": "CD2#", "role": "control" },
+      { "n": "68", "name": "GND", "role": "ground" }
+    ],
+    "note": "REG# low selects attribute memory, where the CIS tuples and the Configuration Option Register live; CD1#/CD2# tell the socket a card is seated. CardBus repurposes the data lines as AD[31:0] and adds REQ#/GNT# arbitration; ExpressCard starts over with 26 pins."
+  },
+  "tryIt": {
+    "intro": "No desktop ships these slots any more, so the honest test is what the OS still knows about them — and what replaced them.",
+    "steps": [
+      { "os": "windows", "title": "Look for card-slot hardware", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'PCMCIA|CardBus|ExpressCard|1394|FireWire|LPT|Parallel'", "expect": "Nothing on this desktop: every card-slot family is gone. The same machine enumerates 19 USB, 28 HID and 57 Net class devices instead — USB took over everything the slots used to carry." },
+      { "os": "windows", "title": "Ask WMI for PCMCIA controllers", "cmd": "Get-CimInstance Win32_PCMCIAController", "expect": "Also empty here. The WMI class outlived the hardware: on a laptop with a PC Card or ExpressCard socket it returns one entry per socket controller." },
+      { "os": "any", "title": "Read what ExpressCard kept", "do": "Open https://www.usb.org/expresscard and read the connector and interfaces section of the standard's summary.", "expect": "It names a `26-pin, beam-on-blade style connector`, `a single PCI Express lane at 2.5Gbps per direction` plus USB 2.0, and the /34 and /54 module formats: the whole 68-pin memory-and-I/O interface reduced to one serial lane." }
+    ]
+  },
+  "prompts": [
+    "How does a CIS tuple chain in attribute memory do the same job as PCI configuration space or USB descriptors, and what can each express that the others cannot?",
+    "Why did CardBus reuse the 68-pin connector instead of designing a new one, and what electrical problems did that create?",
+    "Compare ExpressCard's PCIe + USB slot with Thunderbolt: which problems does tunneling two protocols into one connector solve, and which does it create?"
+  ],
+  "related": ["pci", "pcie1", "usb", "firewire"],
+  "references": [
+    { "label": "PC Card — Wikipedia", "url": "https://en.wikipedia.org/wiki/PC_Card" },
+    { "label": "ExpressCard — USB Implementers Forum", "url": "https://www.usb.org/expresscard" },
+    { "label": "AMD PCMCIA Training Manual (1993) — bitsavers", "url": "https://bitsavers.trailing-edge.com/pdf/amd/pcmcia/AMD_PCMCIA_Training_Manual_Vol_1_1993.pdf" }
+  ]
+}

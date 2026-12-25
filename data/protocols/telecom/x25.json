@@ -1,0 +1,86 @@
+{
+  "id": "x25",
+  "name": "X.25 & Frame Relay",
+  "short": "X.25",
+  "family": "telecom",
+  "lineage": "x25",
+  "core": false,
+  "year": 1976,
+  "status": "niche",
+  "statusNote": "Still switching payment and aviation traffic; Frame Relay services mostly closed by the 2010s",
+  "type": "Hop-by-hop reliable packet switching over virtual circuits (X.25); DLCI-labelled frame switching without recovery (Frame Relay)",
+  "width": "Packets up to 4,096 bytes (negotiable per call); 12-bit logical channel identifier",
+  "pins": "X.21 DB-15 between DTE and DCE in principle; V.24/RS-232 DB-25 or V.35 in practice, over whatever synchronous modem or DSU the access line needs. Frame Relay kept the same serial ports, then moved to T1/E1 CSU/DSUs.",
+  "domains": ["wan"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 0.0096, "peakOneWay": 44.736, "note": "Fastest access line commonly sold in each year, per direction: early PDN entry was dial or leased synchronous lines (2.4-9.6 kb/s), the classic X.25 ceiling was the 64 kb/s digital access line, Frame Relay arrived on T1/E1, and by the mid-1990s carriers sold DS3 Frame Relay ports at the 44.736 Mb/s DS3 rate. X.25's own packets always moved slower than the line" },
+  "versions": [
+    { "year": 1976, "label": "X.25 (Orange Book) · 9.6 kb/s access", "oneWay": 0.0096 },
+    { "year": 1984, "label": "X.25 (Red Book) · 64 kb/s access", "oneWay": 0.064 },
+    { "year": 1990, "label": "Frame Relay (LMI) · T1 access · 1.544 Mb/s", "oneWay": 1.544 },
+    { "year": 1996, "label": "Frame Relay · DS3 access · 44.736 Mb/s", "oneWay": 44.736 }
+  ],
+  "mentalModel": "A reliable telephone network for packets: you dial an X.121 address, the network builds a virtual circuit through its switches, and every hop CRC-checks and retransmits — so the end system receives an ordered, error-free byte stream that only looks like a circuit. Frame Relay keeps the circuits but fires the inspectors.",
+  "whyInvented": "1970s analog lines were noisy, hosts expensive, and dumb terminals needed cheap access to distant hosts. CCITT standardized (approved 1976) one DTE-DCE interface so national packet networks — Telenet, Datapac, TRANSPAC — could carry each other's traffic. By 1990 digital lines were clean enough that Frame Relay could delete X.25's per-hop error correction and undercut it.",
+  "coreTradeoff": "Per-hop CRC and retransmission delivered guaranteed delivery over terrible lines, paid for in delay and per-switch bookkeeping. Frame Relay traded that reliability for speed and price, betting — correctly — that clean digital lines and TCP at the endpoints made hop-by-hop recovery redundant.",
+  "aiAngle": "X.25's logical channels are the ancestor of every virtual-circuit scheme since: Frame Relay DLCIs, ATM VPI/VCIs and MPLS labels all replay the idea. Payment and aviation networks still speak X.25, so payment integrators still meet it in production.",
+  "solved": "Let heterogeneous national packet networks interchange traffic through a single standardized DTE-DCE interface.",
+  "changed": "Made reliability the network's job: retransmission at every hop, virtual circuits instead of datagrams, addressing by X.121 number.",
+  "aged": "Partly: the protocol retired, but its virtual-circuit idea is everywhere — and somewhere a boarding pass still crosses an X.25 network tonight.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Layer 1 is X.21 (15-pin synchronous) in principle and V.24/RS-232 or V.35 in practice. Asynchronous terminals never spoke X.25 directly: they dialed into a PAD (X.3/X.28/X.29, the 'triple-X' stack), which assembled their keystrokes into packets." },
+    "framing": { "approach": "Flags & escaping", "summary": "Layer 2, LAPB, is HDLC: frames open and close on flag 0x7E, bit stuffing keeps the pattern out of the data, and FCS-16 covers the frame. Layer 3 packets ride inside LAPB information frames. Frame Relay kept the flags but cut the address field down to a 2-4 byte DLCI header." },
+    "topology": { "approach": "Switched fabric", "summary": "Packet-switching exchanges forward each packet hop by hop; the user sees one DTE-DCE line into the network. X.75 stitches separate networks together, so one call can cross several PSDNs. Frame Relay PVCs were provisioned by the carrier across the same switch mesh." },
+    "access": { "approach": "None (point-to-point)", "summary": "One DTE, one DCE, one line: no medium contention at the interface. Both stations transmit whenever the LAPB window allows, full duplex; the network decides routing after the interface." },
+    "discovery": { "approach": "Network protocols", "summary": "Virtual calls dial with 14-digit X.121 addresses (data country code, network digit, national number); Call Request and Call Accepted packets negotiate packet size, window and facilities per call. PVCs skip all this — provisioned once, and under Frame Relay the LMI protocol polls so the router learns which DLCIs are alive." },
+    "flow": { "approach": "Sliding window", "summary": "Per virtual circuit: P(S)/P(R) sequence numbers with a default window of 2, up to 7 or extended to 127; RNR throttles a sender. LAPB windowing runs underneath on the access line, so a slow end system backs up only its own switch port." },
+    "error": { "approach": "CRC + retransmit", "summary": "Every hop checks LAPB's FCS and retransmits damaged frames; the packet layer adds Reset (re-initialize one call) and Restart (clear all calls) for what the link layer cannot fix. Frame Relay deletes all of it: a frame that fails its FCS is dropped, full stop." },
+    "timing": { "approach": "No guarantees", "summary": "Delivery time depends on switch queues and retransmissions, and nothing bounds it — one reason airlines and payment networks loved X.25 (correctness over speed) and interactive users noticed the lag. Frame Relay answered with CIR: a committed information rate you can burst above, at your own discard risk." },
+    "tunneling": { "approach": "Virtual channels", "summary": "The 12-bit logical channel identifier in every packet header multiplexes up to 4,095 virtual circuits over one access line; identifiers are local to the DTE-DCE link and the network maps them hop by hop. SVCs dial and clear; PVCs stay up. Frame Relay's DLCI is the same trick, kept local on purpose." },
+    "software": { "approach": "Kernel network stack", "summary": "Hosts saw X.25 as a network interface: Linux still carries AF_X25 sockets, mainframes reached it through front-end processors, and async terminals made calls from a PAD's X.28 command line. Frame Relay reduced the whole stack to a serial encapsulation on a router." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "What Frame Relay deleted from X.25",
+    "stacks": [
+      {
+        "name": "X.25 (1976)",
+        "layers": [
+          { "label": "Packet Layer Protocol", "sub": "virtual circuits, X.121 calls, per-VC windows" },
+          { "label": "LAPB", "sub": "HDLC frames, FCS-16, hop-by-hop retransmit" },
+          { "label": "X.21 / V.24", "sub": "synchronous serial access line" }
+        ]
+      },
+      {
+        "name": "Frame Relay (1990)",
+        "layers": [
+          { "label": "Q.922 core", "sub": "DLCIs, FECN/BECN, discard on FCS error" },
+          { "label": "Physical", "sub": "T1/E1 up to DS3 digital lines" }
+        ]
+      }
+    ],
+    "notes": ["Frame Relay removes the network layer and the hop-by-hop recovery, leaving DLCI-labelled switching; the endpoints' TCP does what LAPB did."]
+  },
+  "tryIt": {
+    "intro": "The packet switches are long gone from telecom closets, but a real airline-reservation capture is public, and the ITU text is free.",
+    "steps": [
+      { "os": "windows", "title": "See what carries the traffic now", "cmd": "Get-NetAdapter | Format-Table Name, InterfaceDescription, Status, LinkSpeed", "expect": "Rows like `Ethernet   Intel(R) Ethernet Controller (3) I225-V   Up   2.5 Gbps` — an ordinary LAN port that moves in one second what that DS3 Frame Relay line moved in nearly a minute, in the machine that replaced the X.25 terminal cluster." },
+      { "os": "any", "title": "Open a real X.25 and Frame Relay capture", "do": "Download `SITA-Protocols.cap` from the Wireshark SampleCaptures page (wiki.wireshark.org/SampleCaptures, X.25 section).", "expect": "Airline reservation traffic: X.25 packets carrying logical channel numbers, alongside Frame Relay frames whose two-byte address holds a 10-bit DLCI plus the FECN, BECN and DE bits." },
+      { "os": "any", "title": "Read the standard's packet table", "do": "Download X.25 (10/96) free from itu.int and find the packet-type table and the logical channel identifier.", "expect": "Every DTE-to-DCE packet type is paired with its DCE-to-DTE twin (Call Request / Incoming Call, DTE RR / DCE RR), and channel 0 is reserved for restart and diagnostic packets." }
+    ]
+  },
+  "prompts": [
+    "Why was hop-by-hop error correction rational in 1976 and wasteful by 1995?",
+    "Compare X.25 logical channels, Frame Relay DLCIs and ATM VPI/VCI as multiplexing schemes.",
+    "Frame Relay had no error recovery but thrived — what had to exist at the endpoints for that to work?"
+  ],
+  "related": ["atm", "tcp", "t1sonet", "isdn"],
+  "references": [
+    { "label": "ITU-T X.25 recommendation page", "url": "https://www.itu.int/rec/T-REC-X.25" },
+    { "label": "X.25 — Wikipedia", "url": "https://en.wikipedia.org/wiki/X.25" },
+    { "label": "Frame Relay — Wikipedia", "url": "https://en.wikipedia.org/wiki/Frame_Relay" }
+  ]
+}

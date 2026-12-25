@@ -1,0 +1,55 @@
+{
+  "families": [
+    { "id": "mainframe", "label": "Mainframe & Mini", "color": "#4e79a7", "blurb": "I/O channels and the minicomputer buses that invented memory-mapped I/O, daisy-chained arbitration and instrument networking." },
+    { "id": "parallel",   "label": "Parallel Expansion", "color": "#f28e2b", "blurb": "The card-slot buses of the PC and workstation era: many wires, one shared bus, a central arbiter and jumpers." },
+    { "id": "cpu",        "label": "CPU Interconnect", "color": "#e15759", "blurb": "Links between CPU sockets and the memory controller: from the shared front-side bus to point-to-point coherent fabrics." },
+    { "id": "pcie",       "label": "PCIe Generations", "color": "#76b7b2", "blurb": "The serial point-to-point successor to PCI, generation by generation, from 2.5 GT/s NRZ to 64 GT/s PAM4." },
+    { "id": "fabric",     "label": "Fabrics & Chiplets", "color": "#59a14f", "blurb": "Links that make another device's memory look local, and the wires between dies in a package: CXL, NVLink, UCIe." },
+    { "id": "serial",     "label": "External Ports", "color": "#b6992d", "blurb": "The ports and cables around a chassis: USB, Thunderbolt, FireWire, card slots, the printer and keyboard ports, and the protocols tunneled over one connector." },
+    { "id": "board",      "label": "Board & Chip", "color": "#b07aa1", "blurb": "The links between chips on one board and between blocks on one die: I²C, SPI, DDR, HBM, AXI, JTAG." },
+    { "id": "storage",    "label": "Storage", "color": "#8c6d4f", "blurb": "ST-506, SCSI, ATA, SATA, SAS, Fibre Channel and NVMe: the command sets and links that move blocks." },
+    { "id": "network",    "label": "LAN & Cluster", "color": "#17a2b8", "blurb": "Ethernet and the LANs it beat, the transport that rides on them, and the fabrics that tie a cluster together." },
+    { "id": "wireless",   "label": "Wireless", "color": "#f1ce63", "blurb": "Radio and infrared links that replace a cable or reach moving things: Wi-Fi, Bluetooth, Zigbee, LoRa, NFC and RFID." },
+    { "id": "telecom",    "label": "Phone Line & Last Mile", "color": "#8d93e6", "blurb": "The public network's links: dial-up modems and ISDN over the phone line, DSL, cable and fibre to the home, satellite, and the packet and cell networks behind them." },
+    { "id": "display",    "label": "Display & Video", "color": "#e377c2", "blurb": "Links whose payload is pixels or camera data: analog VGA, TMDS over HDMI, packetized DisplayPort, and the serializer links behind panels and sensors." },
+    { "id": "field",      "label": "Industrial, Vehicle & Aerospace", "color": "#6c7a89", "blurb": "Buses built to survive a car, a factory or an aircraft: CAN, LIN, FlexRay, EtherCAT, IO-Link, SpaceWire, MIL-STD-1553, ARINC 429." }
+  ],
+  "domains": [
+    { "id": "chip",       "label": "On-chip" },
+    { "id": "board",      "label": "Board" },
+    { "id": "chassis",    "label": "Inside the computer" },
+    { "id": "storage",    "label": "Storage" },
+    { "id": "lan",        "label": "Local network" },
+    { "id": "wan",        "label": "Wide area" },
+    { "id": "peripheral", "label": "Peripherals & displays" },
+    { "id": "field",      "label": "Industrial / vehicle / aerospace" }
+  ],
+  "signaling": [
+    { "id": "parallel", "label": "Parallel" },
+    { "id": "serial",   "label": "Serial" },
+    { "id": "analog",   "label": "Analog" },
+    { "id": "optical",  "label": "Optical" },
+    { "id": "radio",    "label": "Radio" }
+  ],
+  "media": [
+    { "id": "copper",    "label": "Copper" },
+    { "id": "fiber",     "label": "Fiber" },
+    { "id": "wireless",  "label": "Wireless" },
+    { "id": "silicon",   "label": "On-die" }
+  ],
+  "topologies": [
+    { "id": "point-to-point", "label": "Point-to-point" },
+    { "id": "multidrop",      "label": "Multidrop" },
+    { "id": "daisy-chain",    "label": "Daisy chain" },
+    { "id": "switched",       "label": "Switched fabric" },
+    { "id": "star",           "label": "Star / tree" },
+    { "id": "ring",           "label": "Ring" },
+    { "id": "mesh",           "label": "Mesh" }
+  ],
+  "statuses": [
+    { "id": "current",  "label": "Current" },
+    { "id": "legacy",   "label": "Legacy" },
+    { "id": "niche",    "label": "Niche" },
+    { "id": "obsolete", "label": "Obsolete" }
+  ]
+}

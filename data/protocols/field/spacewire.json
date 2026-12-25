@@ -1,0 +1,71 @@
+{
+  "id": "spacewire",
+  "name": "SpaceWire & SpaceFibre",
+  "short": "SpaceWire",
+  "family": "field",
+  "lineage": "spacewire",
+  "core": false,
+  "year": 2003,
+  "status": "current",
+  "statusNote": "The onboard network of European and many international spacecraft; SpaceFibre scales it for payload data",
+  "type": "Point-to-point LVDS data-strobe links joined by wormhole-routed packet switches",
+  "width": "2 LVDS pairs per direction (Data and Strobe); 1 pair per direction for SpaceFibre lanes",
+  "pins": "9-pin micro-miniature D connector: pins 1/6 DIN±, 2/7 SIN±, 4/8 SOUT±, 5/9 DOUT±, pin 3 ground. Four differential pairs per cable, no clock pair — the clock is recovered from Data and Strobe.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "switched",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 200, "peakOneWay": 6250, "note": "One link, one direction. The ladder uses 200 Mb/s because that is what most SpaceWire missions actually run (links negotiate up from 10 Mb/s and ECSS-E-ST-50-12C allows signalling from 2 to 400 Mb/s; 400 is the absolute ceiling, rarely used). SpaceFibre's 6.25 Gb/s is the per-lane signalling rate of ECSS-E-ST-50-11C (May 2019) — about 5 Gb/s of user data after 8b/10b — and one link may use up to 16 lanes. Year = the standard's publication." },
+  "versions": [
+    { "year": 2003, "label": "SpaceWire (ECSS-E-ST-50-12C) · 200 Mb/s", "oneWay": 200 },
+    { "year": 2019, "label": "SpaceFibre (ECSS-E-ST-50-11C) · 6.25 Gb/s", "oneWay": 6250 }
+  ],
+  "mentalModel": "Ethernet's ideas rebuilt for a spacecraft: LVDS point-to-point links whose clock travels inside the data, joined by wormhole-routed routers into a packet-switched network that also distributes time.",
+  "whyInvented": "European spacecraft hung payload instruments off MIL-STD-1553, a 1 Mb/s command/response bus from 1970s avionics — far too slow for modern instruments, and its shared-wire topology meant every box paid for the bus. ESA took IEEE 1355's data-strobe links, swapped PECL drivers for space-friendly LVDS, added routers and time-codes, and published ECSS-E-ST-50-12C in 2003.",
+  "coreTradeoff": "Deterministic, low-latency packet switching on cheap LVDS silicon, in exchange for a small ecosystem of space-qualified parts, short hops (a few metres per cable at the top rates) and routing tables that system software must load itself.",
+  "aiAngle": "SpaceWire carries instrument data on missions from Rosetta and the James Webb telescope to Earth-observation constellations, and SpaceFibre now scales it for payload rates. Its RMAP protocol — read and write remote memory over packets — is the same idea PCIe and CXL later industrialised, at space scale.",
+  "solved": "Replaced the 1 Mb/s MIL-STD-1553 bus in European spacecraft data handling with a 100-200 Mb/s switched packet network.",
+  "changed": "Made spacecraft onboard data handling a routed packet network rather than a shared command/response bus, with time itself riding the same links as a special control code.",
+  "aged": "Very well: twenty years of missions, with SpaceFibre now scaling the same architecture to multigigabit lanes.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Each direction uses two LVDS differential pairs, Data and Strobe. Data-strobe encoding guarantees exactly one of them changes in every bit period, so the XOR of D and S gives the clock — no separate clock pair and no skew budget between clock and data." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Characters are 10 bits: parity, a data/control flag, then 8 bits. Control codes include FCT (flow-control token), ESC, NULL and the packet delimiters EOP and EEP — codes that data can never produce, so a receiver finds packet edges without ambiguity. NULLs keep idle links alive and let receivers track disconnects." },
+    "topology": { "approach": "Switched fabric", "summary": "Links are strictly point-to-point; routers (crossbar switches using wormhole routing) join them into a network so several paths carry traffic at once. A packet's leading path bytes tell each router which output port to take, and are consumed hop by hop." },
+    "access": { "approach": "None (point-to-point)", "summary": "A link serves exactly two ends, and the FCT credit scheme keeps a sender from overrunning a receiver. Contention happens only inside a router, which arbitrates between packets headed for the same output port." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Routes are not discovered: system software loads routing tables into each router over RMAP, or the packet header carries the path explicitly. There is no enumeration protocol; the network means what the tables and headers say." },
+    "flow": { "approach": "Credits", "summary": "A receiver grants credit for 8 characters with each FCT (flow-control token), so a fast instrument can never overrun a slow sink; a sender may transmit only what its credit count allows." },
+    "error": { "approach": "Parity", "summary": "Every character carries parity, and a parity fault or a missing transition triggers a disconnect: the link resets and the packet in flight is retransmitted from its start. There is no CRC — the scheme bets on clean LVDS and short, well-shielded hops." },
+    "timing": { "approach": "Time-synchronized", "summary": "Time-codes — 8-bit tick counters sent as special control characters — flood through the routers to every node, so instruments share one time base without a separate discrete time harness. Wormhole routing keeps per-hop latency small and predictable." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The first data character of a packet is a Protocol Identifier: 1 is RMAP, 2 is the CCSDS packet transfer protocol. Below that, destination path or logical addresses route the packet; the two layers separate transport from payload meaning." },
+    "software": { "approach": "Memory-mapped registers", "summary": "RMAP (remote memory access protocol) reads and writes memory locations in any node over the network, so software configures instruments as if their registers were local — decades before that pattern got its current fabric names." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "Data-strobe encoding: the clock travels with the data",
+    "cells": ["idle", "0", "1", "0", "0", "1", "1", "0", "1"],
+    "signals": [
+      { "name": "D (data)", "bits": [0, 0, 1, 1, 1, 0, 1, 0, 0] },
+      { "name": "S (strobe)", "bits": [0, 1, 1, 0, 1, 1, 1, 0, 0] }
+    ],
+    "marks": [ { "at": 2.5, "label": "Exactly one of D and S changes in every bit period" }, { "at": 5.5, "label": "The receiver XORs D and S to regenerate the clock — no clock wire, no skew to manage" } ],
+    "notes": ["When the data bit is 1, D toggles; when it is 0, S toggles. Either way the clock (D xor S) ticks once per bit."]
+  },
+  "tryIt": {
+    "intro": "SpaceWire hardware flies on spacecraft, but its two most instructive artifacts — the pinout that shows there is no clock pair, and the SpaceFibre rate statement — are on free public pages.",
+    "steps": [
+      { "os": "any", "title": "Trace the 9-pin pinout", "do": "Open the SpaceWire page on Wikipedia and read the connector pinout table.", "expect": "Pins 1/6 are DIN±, 2/7 SIN±, 4/8 SOUT±, 5/9 DOUT±, pin 3 ground: four LVDS pairs and no clock pin, because the clock is recovered from Data and Strobe." },
+      { "os": "any", "title": "Read the SpaceFibre rate in the standard", "do": "Open the ECSS-E-ST-50-11C page on ecss.nl; the standard PDF is free to download.", "expect": "The ECSS page describes data rates of up to 5 Gbit/s at a 6.25 Gbit/s data signalling rate per lane — the 20% overhead is the 8b/10b coding." }
+    ]
+  },
+  "prompts": [
+    "Why does data-strobe encoding suit a spacecraft better than a forwarded clock like DDR's?",
+    "Walk one packet from an instrument through two routers using path addressing: which bytes disappear, and when?",
+    "SpaceFibre kept SpaceWire's packet format but changed everything below it. Which of its additions — virtual channels, QoS, frame retries — mattered most?"
+  ],
+  "related": ["mil1553", "arinc429", "lvds", "tsn"],
+  "references": [
+    { "label": "SpaceWire — Wikipedia", "url": "https://en.wikipedia.org/wiki/SpaceWire" },
+    { "label": "ECSS-E-ST-50-11C SpaceFibre — ECSS", "url": "https://ecss.nl/standard/ecss-e-st-50-11c-spacefibre-very-high-speed-serial-link" }
+  ]
+}

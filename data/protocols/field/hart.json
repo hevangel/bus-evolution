@@ -1,0 +1,76 @@
+{
+  "id": "hart",
+  "name": "HART (Highway Addressable Remote Transducer)",
+  "short": "HART",
+  "family": "field",
+  "lineage": "hart",
+  "core": false,
+  "year": 1986,
+  "status": "current",
+  "statusNote": "In nearly every process transmitter; WirelessHART gateways and HART-IP hosts extend it",
+  "type": "FSK digital signalling superimposed on a 4-20 mA current loop",
+  "width": "1 pair (the existing loop); 1 radio channel for WirelessHART",
+  "pins": "Two loop wires, no dedicated connector: HART clips onto the 4-20 mA pair through a 250 ohm resistor or a HART modem. WirelessHART uses standard IEEE 802.15.4 2.4 GHz radios instead.",
+  "domains": ["field"],
+  "signaling": "analog",
+  "media": ["copper", "wireless"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0012, "peakOneWay": 0.25, "note": "First entry: the digital FSK channel on one 4-20 mA pair — 1200 bit/s, half duplex, while the analogue value keeps flowing underneath. Last entry: one WirelessHART radio link at the IEEE 802.15.4 rate of 250 kb/s. HART-IP rides ordinary Ethernet over TCP or UDP port 5094, so its rate is whatever the LAN provides and it stays out of the ladder. Year = specification release (HART was opened in 1986; WirelessHART shipped with HART 7 in 2007 and later became IEC 62591)." },
+  "versions": [
+    { "year": 1986, "label": "Bell 202 FSK · 1200 bit/s", "oneWay": 0.0012 },
+    { "year": 2007, "label": "WirelessHART (HART 7) · 250 kb/s", "oneWay": 0.25 }
+  ],
+  "mentalModel": "A modem conversation on top of a 4-20 mA loop: the analogue current still tells the controller the process value, while 1200 Hz and 2200 Hz tones carry commands and diagnostics on the same two wires.",
+  "whyInvented": "Smart transmitters arrived in the 1980s with configuration data and diagnostics, but the loop carried only one analogue value. Rosemount superimposed Bell 202 FSK on the loop so a handheld or host could talk to the transmitter without disturbing the measurement, and made the protocol open in 1986.",
+  "coreTradeoff": "The installed 4-20 mA wiring and the analogue fallback stay fully usable, in exchange for about 1200 bit/s — enough for configuration and slow variables, never for control data.",
+  "aiAngle": "Most flow, pressure and level transmitters in a process plant still speak HART. Data pipelines that read field devices end in a HART multiplexer, a WirelessHART gateway or HART-IP on port 5094, so these byte-level details still turn up in real integrations.",
+  "solved": "Made the huge installed base of 4-20 mA loops digitally addressable without touching the wiring.",
+  "changed": "Kept the analogue signal valid while digital commands rode the same pair — a hybrid no pure fieldbus offered.",
+  "aged": "Very well: forty years on the same loop, now with WirelessHART and Ethernet-APL branches growing from it.",
+  "problems": {
+    "physical": { "approach": "Modulated analog channel", "summary": "Two sine tones at 1200 Hz (1) and 2200 Hz (0), shifted onto the loop by about +/-0.5 mA around the 4-20 mA value. The tones average to zero, so the analogue reading is untouched. WirelessHART instead uses the IEEE 802.15.4 radio at 2.4 GHz with AES-128 encryption." },
+    "framing": { "approach": "Start & stop bits", "summary": "Bytes are UART characters with one start bit, 8 data bits, odd parity and one stop bit. Frames add a preamble of 0xFF bytes, a delimiter, a 1-byte or 5-byte address, a command byte, a byte count, data and a checksum." },
+    "topology": { "approach": "Multidrop", "summary": "Point-to-point at polling address 0 keeps the live 4-20 mA value; multidrop pins the loop current at a fixed 4 mA and hangs up to 15 devices (addresses 1-15) on one pair — HART 7 widened addressing to 0-63. WirelessHART devices form a self-organising mesh instead." },
+    "access": { "approach": "Master–slave", "summary": "Two masters may exist (a primary host and a handheld), but devices speak only when polled; a transaction is one request and one response. In burst mode a device repeats one variable continuously, about two updates per second." },
+    "discovery": { "approach": "Software ID registers", "summary": "Command 0 asks a device for its identification: manufacturer code, device type and a unique 38-bit identifier that becomes the long address. Universal commands work on every device; common commands cover most transmitters; device-specific commands go deeper." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "One request, one response, then the master may talk again; the byte-count field frames the payload. There is no windowing — at 1200 bit/s a transaction takes roughly half a second, and nobody on a loop is in a hurry." },
+    "error": { "approach": "Checksum", "summary": "Every frame ends with a checksum that is the XOR of all bytes from delimiter to data, and each byte already carries odd parity. A failed or missing response is simply retried by the master." },
+    "timing": { "approach": "No guarantees", "summary": "The digital channel is for configuration, slow variables and diagnostics; the 4-20 mA signal carries the real-time control value. Reading the full variable set takes seconds, so nothing on the digital side promises a deadline." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The command byte selects among dozens of variables on one device — dynamic variables, units, ranges — and the address selects the device. WirelessHART wraps the same commands in 802.15.4 mesh frames routed hop by hop." },
+    "software": { "approach": "Port I/O", "summary": "A host talks through a HART modem on a serial COM port, so the driver is plain byte I/O plus a state machine; device meaning comes from DD (device description) files, the HART counterpart of an IODD. HART-IP moves the same commands to TCP or UDP port 5094." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "One HART request frame",
+    "rows": [
+      { "name": "Master to device", "fields": [
+        { "label": "Preamble 0xFF", "size": "5-20 B", "w": 3, "role": "timing" },
+        { "label": "Delimiter", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "Address (polling or unique)", "size": "1 or 5 B", "w": 2, "role": "addr" },
+        { "label": "Command", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "Byte count", "size": "1 B", "w": 1, "role": "control" },
+        { "label": "Data", "size": "0-255 B", "w": 4, "role": "data" },
+        { "label": "Checksum (XOR)", "size": "1 B", "w": 1, "role": "error" }
+      ] }
+    ],
+    "notes": ["Command 0 returns the unique identifier; a bit in the delimiter says whether the address is a 1-byte polling address or the 5-byte unique address."]
+  },
+  "tryIt": {
+    "intro": "HART needs loop hardware, but two of its artifacts live on any PC: the serial-port view a HART modem uses, and a Wireshark capture of HART-IP.",
+    "steps": [
+      { "os": "windows", "title": "List the serial ports a HART modem would use", "cmd": "Get-PnpDevice -Class Ports | Format-Table FriendlyName, Status -AutoSize", "expect": "A machine without serial hardware usually lists nothing; this one shows `Communications Port (COM1) OK`. A USB HART modem would add an entry such as `USB Serial Device (COM4)`, and the HART application would drive that COM port at 1200 bit/s." },
+      { "os": "any", "title": "Open a real HART-IP capture", "do": "Download hart_ip.pcap from wiki.wireshark.org/SampleCaptures and open it in Wireshark, then filter on tcp.port == 5094 || udp.port == 5094.", "expect": "You see both a UDP and a TCP session carrying HART frames: the 0xFF preamble, delimiter, address, command, byte count, data and checksum fields from the diagram above." }
+    ]
+  },
+  "prompts": [
+    "Why does HART keep the 4-20 mA signal valid in point-to-point mode but pin the loop at 4 mA in multidrop mode?",
+    "Compare HART command 0 with IO-Link's identity records in ISDU: what does each tell the host, and when?",
+    "WirelessHART kept the HART application layer but replaced the wire entirely. What breaks, and what does the mesh buy?"
+  ],
+  "related": ["mbus", "iolink", "rs485", "profinet"],
+  "references": [
+    { "label": "HART Communication Protocol — Wikipedia", "url": "https://en.wikipedia.org/wiki/Highway_Addressable_Remote_Transducer_Protocol" },
+    { "label": "HART-IP — Wireshark Wiki (port 5094, sample capture)", "url": "https://wiki.wireshark.org/HART-IP" }
+  ]
+}

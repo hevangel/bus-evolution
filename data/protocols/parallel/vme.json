@@ -1,0 +1,79 @@
+{
+  "id": "vme",
+  "name": "VMEbus",
+  "short": "VME",
+  "family": "parallel",
+  "lineage": "vme",
+  "core": false,
+  "year": 1981,
+  "status": "niche",
+  "statusNote": "Military, aerospace, physics instrumentation and industrial control",
+  "type": "Asynchronous parallel backplane bus with daisy-chained arbitration",
+  "width": "16/32-bit data, 16/24/32-bit address (64/64 in VME64); Eurocard 3U/6U boards",
+  "pins": "Two 96-pin DIN 41612 connectors: P1 carries the data transfer bus (D00-D15, A01-A23, AS*, DS0*/DS1*, DTACK*, BERR*, WRITE*), arbitration (BBSY*, BG0IN/OUT*-BG3IN/OUT*), interrupt (IRQ1*-7*, IACK*, IACKIN/OUT*) and utility lines. P2 adds D16-D31 and A24-A31.",
+  "domains": ["chassis", "field"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 320, "peakOneWay": 2560, "note": "Whole backplane, one transfer at a time: D32 up to 40 MB/s originally, up to 320 MB/s with 2eSST block transfers." },
+  "versions": [
+    { "year": 1981, "label": "Original VME · D32 · up to 40 MB/s", "oneWay": 320 },
+    { "year": 1995, "label": "VME64 (ANSI/VITA 1, approved 1995) · D64 · 80 MB/s", "oneWay": 640 },
+    { "year": 1997, "label": "VME64x (ANSI/VITA 1.1) · 2eVME · 160 MB/s", "oneWay": 1280 },
+    { "year": 1999, "label": "2eSST (ANSI/VITA 1.5, VME320) · 320 MB/s", "oneWay": 2560 }
+  ],
+  "mentalModel": "A backplane with no clock: every card is a slave until a master addresses it, and every single transfer ends only when the slave itself says DTACK - so old cards and new cards run at their own speeds on the same cage.",
+  "whyInvented": "Motorola's 68000 needed a memory bus its processors could plug into, and industrial makers wanted the rugged Eurocard mechanical format that DEC and others had proven. Motorola, Mostek and Signetics merged Motorola's VERSAbus electricals with Eurocard mechanics in 1981.",
+  "coreTradeoff": "Asynchronous handshake means any speed mix of cards works, in exchange for one strobe round-trip per transfer - source-synchronous tricks like 2eSST had to be bolted on later to go fast.",
+  "aiAngle": "Not directly, but VME is where the patterns you meet in modern fabrics were invented: bus grants, daisy-chained interrupt acknowledge and address-space widths all reappear in PCIe and CXL questions.",
+  "solved": "Gave 68000-era industry one rugged, processor-independent card cage bus instead of dozens of proprietary backplanes.",
+  "changed": "Made bus speed independent of any clock: the slave closes each transfer with DTACK whenever its electronics are ready.",
+  "aged": "Slowly and stubbornly: 40 years on, VME crates still run radar arrays and particle-physics experiments, upgraded internally with newer carriers.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "TTL single-ended lines on a 96-pin DIN backplane: 16/32 data, 24/32 address, strobes and handshakes. Later VME320 rewired timing assumptions (matched backplanes) but kept the same pins." },
+    "framing": { "approach": "Control-line handshake", "summary": "A cycle opens when the master drives the address and asserts AS*, and data phases begin when DS0*/DS1* fall. WRITE* says read or write. There is no encoded frame; the control lines define the cycle." },
+    "topology": { "approach": "Multidrop", "summary": "Up to 21 slots on one shared backplane. Every card taps every line; slot 1's grant-in inputs come from the arbiter and each slot passes grants down the chain to the next." },
+    "access": { "approach": "Daisy-chain grant", "summary": "Four priority levels, each a BGxIN*/BGxOUT* pair threaded through the slots. The arbiter grants level n; the request nearest slot 1 catches it and blocks the rest, so priority is physical position. Round-robin arbiters reshuffle the levels instead." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "Each card's base address, address space (A16/A24/A32) and interrupt level are set with jumpers or switches; VME64x later added geographic addressing so slot position could set the address. There is no enumeration." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "The slave holds DTACK* low only when data is actually valid, so a slow slave simply takes longer; if a transfer exceeds the bus timer, BERR* reports a bus error instead." },
+    "error": { "approach": "None", "summary": "No parity or CRC on data transfers. BERR* signals protocol and timeout errors (no slave answered, bad address modifier); data integrity is the designer's problem, which is why critical systems add their own checks." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "The defining feature: no bus clock gates the data. Transfer speed is the round-trip of DS*/DTACK* through the backplane, so any mix of card speeds works and nothing is ever wasted waiting for a fixed clock." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Address modifier codes on each cycle select short I/O, standard A24, extended A32 (later A64) spaces, so memory, registers and CR/CSR space share one bus with different widths." },
+    "software": { "approach": "Memory-mapped registers", "summary": "A master's CPU reads slave cards as ordinary memory at the configured base addresses; Linux maps them through /dev/vme. Interrupts arrive on the IRQ lines and are acknowledged with a daisy-chained IACK cycle that walks the cage asking who raised it." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "A VME read: asynchronous, ends only when the slave answers",
+    "cells": ["Idle", "Address", "AS", "DS", "wait", "DTACK", "Data", "DS up", "DTACK up", "AS up", "Idle"],
+    "signals": [
+      { "name": "AS*", "bits": [1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1] },
+      { "name": "DS0*", "bits": [1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1] },
+      { "name": "DTACK*", "bits": [1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1] }
+    ],
+    "marks": [
+      { "at": 4, "label": "The slave stalls as long as it needs: no clock counts wait states" },
+      { "at": 5, "label": "DTACK* low means data on D[31:0] is valid" },
+      { "at": 7, "label": "Master latches the data, then releases DS0* and AS*" }
+    ],
+    "notes": ["If no slave ever answers, the bus timer raises BERR* and the master faults instead of hanging forever."]
+  },
+  "tryIt": {
+    "intro": "VME hardware lives in racks most people never touch, so the practical view is (a) seeing what buses a PC enumerates by contrast, and (b) reading the spec's handshake, which is short and beautiful.",
+    "steps": [
+      { "os": "windows", "title": "See what a PC enumerates - and what it does not", "cmd": "Get-PnpDevice -PresentOnly | Group-Object Class | Sort-Object Name | Format-Table Name, Count", "expect": "A table of device classes (Net, DISPLAY, USB ...). VME appears nowhere: VME crates are self-contained systems whose cards are enumerated by their own single-board computer, not by Windows." },
+      { "os": "any", "title": "Read the data transfer bus protocol", "do": "Download ANSI/VITA 1 (VME64) from vita.com and read the DTB section: address strobe, data strobes, DTACK, BERR and the daisy-chained bus grants. It is one of the clearest handshake specs ever written.", "expect": "Timing diagrams where every cycle ends with DTACK* low from the slave - and no clock anywhere in the picture." },
+      { "os": "any", "title": "Watch a cage work", "do": "If you visit a lab with a VME crate, ask to see the interrupt-acknowledge sequence: the IACK daisy chain walks slot by slot until the interrupting card puts its vector on the bus.", "expect": "The IACKIN*/IACKOUT* jumpers thread every slot in order; the first card that owns the interrupt stops the chain and answers with its status vector." }
+    ]
+  },
+  "prompts": [
+    "Why does asynchronous handshaking (DTACK) make mixed-speed cards trivial to support, and what does it cost at high speeds?",
+    "How does VME's daisy-chained bus grant differ from PCI's central REQ#/GNT# arbitration?",
+    "How did 2eSST (VME320) reach 320 MB/s on a 40-year-old connector without changing the pinout?"
+  ],
+  "related": ["pci", "unibus", "gpib", "multibus", "futurebus"],
+  "references": [
+    { "label": "VMEbus — Wikipedia", "url": "https://en.wikipedia.org/wiki/VMEbus" },
+    { "label": "VITA: history of VMEbus standards", "url": "https://www.vita.com/History" }
+  ]
+}

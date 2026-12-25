@@ -1,0 +1,73 @@
+{
+  "id": "aloha",
+  "name": "ALOHA (pure and slotted)",
+  "short": "ALOHA",
+  "family": "wireless",
+  "core": false,
+  "year": 1971,
+  "status": "niche",
+  "statusNote": "The 1971 network died in 1976; the random-access idea lives on in LoRaWAN, RFID and Wi-Fi",
+  "type": "Random-access packet radio channel",
+  "width": "One 100 kHz UHF channel per direction, 9600 bit/s",
+  "pins": "No cable: each remote site had a full-duplex UHF radio and antenna, and its terminals connected to it by RS-232 at 9600 bit/s. At the center, the Menehune had one radio per channel.",
+  "domains": ["lan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0096, "peakOneWay": 0.0096, "note": "One 100 kHz channel at 9600 bit/s, the rate of both the random-access inbound channel and the broadcast outbound channel; no faster version ever shipped. Year convention: the year the first random-access packets were sent." },
+  "versions": [
+    { "year": 1971, "label": "ALOHAnet UHF channel · 9600 bit/s", "oneWay": 0.0096 }
+  ],
+  "mentalModel": "Shout whenever you have something to say, and if nobody heard you, wait a random moment and shout again. The whole protocol is that sentence plus one formula.",
+  "whyInvented": "The University of Hawaii wanted terminals on the outer islands to reach a central IBM System/360 over radio, and a leased line for each one was unthinkable. Abramson's answer was to stop arbitrating the channel at all.",
+  "coreTradeoff": "Zero coordination cost, in exchange for a channel you can only run at a fraction of its bit rate: pure ALOHA peaks at 18.4 percent, slotted at 36.8, and past the peak added load brings more collisions, not more traffic.",
+  "aiAngle": "LoRaWAN and RFID still run pure and slotted ALOHA, and NB-IoT's random-access preamble is a slotted cousin. Sizing a fleet of reporting devices against one shared channel is the same offered-load-versus-throughput arithmetic.",
+  "solved": "Let hundreds of scattered terminals share one radio channel with no polling, no token and no schedule.",
+  "changed": "Introduced random access: transmit at will, retransmit after a collision — the foundation of every contended radio channel since.",
+  "aged": "Oddly well: the network died in 1976, but random access is now the default uplink for things that sleep.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Two 100 kHz channels in the UHF band. Terminals transmitted at 9600 bit/s on 407.350 MHz whenever a packet was ready, and the Menehune rebroadcast everything, plus acknowledgements, on a paired channel near 413 MHz. Full-duplex radios meant replies never contended." },
+    "framing": { "approach": "Flags & escaping", "summary": "Packets were ASCII text bounded by control characters: a short control header plus up to 80 characters of data, 704 bits at the maximum — 73 ms of channel time at 9600 bit/s. The delimiter characters could not appear inside the data, so they marked the frame. No checksum rode on the channel." },
+    "topology": { "approach": "Multidrop", "summary": "One shared radio channel that every terminal tapped, with the Menehune hub at the center. Physically a star around a hub; in channel terms, one medium and only one talker at a time." },
+    "access": { "approach": "Random access (unsensed)", "summary": "Transmit the instant a packet is ready; if no acknowledgement returns within the round trip, retransmit after a random delay. Pure ALOHA gives S = G·e^(−2G), peaking at 18.4% of the channel at load G = 0.5; Roberts's 1972 slots lift the peak to 36.8% at G = 1. Past the peak the channel is unstable: more load, more collisions." },
+    "discovery": { "approach": "None (hardwired)", "summary": "A terminal was wired to its controller and registered by login; the channel carried no discovery or capability exchange. The Menehune knew each user by port and forwarded data to the IBM System/360." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "One packet out, then wait: the Menehune acknowledged every good packet on the broadcast channel. Silence meant retry after a random backoff, so a slow or busy receiver simply delayed senders instead of being overrun." },
+    "error": { "approach": "None", "summary": "No link-level check: the acknowledgement was the only proof of delivery. A packet lost to collision, noise or a powered-off receiver looked identical, and the same random retransmission covered all three." },
+    "timing": { "approach": "No guarantees", "summary": "Best effort by design. Interactive typing shared the channel with file transfers, and contention made latency unpredictable; the only promise was eventual retransmission." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Every packet named its terminal, and the Menehune multiplexed dozens of users over one channel. From 1973 it also exchanged packets with ARPANET through a gateway, so the radio carried traffic bound for a network its users never saw." },
+    "software": { "approach": "Port I/O", "summary": "Users saw ordinary TTY terminals. The Menehune, an HP 2100 minicomputer with 32K of 16-bit words of core, drove the radios by programmed I/O and interrupts and shuttled packets to and from the IBM System/360, all in custom assembly." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "Two terminals, one channel: collision and random retry",
+    "cells": ["idle", "pkt", "pkt", "pkt", "pkt", "pkt", "pkt", "backoff", "backoff", "pkt", "pkt", "pkt", "ack", "idle"],
+    "signals": [
+      { "name": "Terminal A", "bits": [0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0] },
+      { "name": "Terminal B", "bits": [0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0] }
+    ],
+    "marks": [
+      { "at": 3.5, "label": "B starts inside A's packet: both are lost" },
+      { "at": 7, "label": "Each terminal backs off for a random time" },
+      { "at": 10, "label": "A's retry arrives alone: the Menehune acknowledges it on the broadcast channel" }
+    ],
+    "notes": ["A 704-bit packet took 73 ms at 9600 bit/s. Out of frame: B retransmits a moment later, alone, and succeeds."]
+  },
+  "tryIt": {
+    "intro": "ALOHA leaves no hardware to probe, but its two throughput curves differ by one exponent, and a spreadsheet is enough to see why slots doubled the channel.",
+    "steps": [
+      { "os": "any", "title": "Compute the two ALOHA curves", "do": "In any spreadsheet, put an offered load G = 0 to 4 in steps of 0.05 down column A. In B1 enter =A1*EXP(-2*A1) for pure ALOHA and in C1 enter =A1*EXP(-A1) for slotted ALOHA, then fill both down and plot columns B and C against A.", "expect": "The pure curve peaks at `0.184` near `G = 0.5`; the slotted curve peaks at `0.368` near `G = 1`. Slotting doubles the usable channel, and both curves collapse toward zero as the offered load keeps rising." },
+      { "os": "any", "title": "Read the original description", "do": "Open the Wikipedia article on ALOHAnet and read the sections describing the network and the Menehune.", "expect": "You will find the Menehune (an HP 2100 minicomputer), two 100 kHz UHF channels, transmissions in bursts at `9600 bit/s`, and packets retransmitted after a random wait when no acknowledgement comes back." }
+    ]
+  },
+  "prompts": [
+    "Why does a pure ALOHA channel peak at 18.4 percent while the slotted version reaches 36.8, and what exactly does slotting remove?",
+    "Ethernet added carrier sense and collision detection to ALOHA. Which assumption of ALOHAnet did each improvement relax?",
+    "Where does slotted ALOHA still run today: RFID tag inventories, LoRaWAN uplinks, or both, and why does it suit battery-powered devices?"
+  ],
+  "related": ["ethernet", "wifi", "rfid", "lora"],
+  "references": [
+    { "label": "ALOHAnet — Wikipedia", "url": "https://en.wikipedia.org/wiki/ALOHAnet" },
+    { "label": "Franklin Kuo: Computer Networks — The ALOHA System", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6753009" }
+  ]
+}

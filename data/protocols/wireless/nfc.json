@@ -1,0 +1,73 @@
+{
+  "id": "nfc",
+  "name": "NFC (ISO/IEC 14443, FeliCa & 18092)",
+  "short": "NFC",
+  "family": "wireless",
+  "lineage": "nfc",
+  "core": false,
+  "year": 2002,
+  "status": "current",
+  "statusNote": "In nearly every phone for payments and tickets; card emulation, tag reading and peer-to-peer all ride the same coil",
+  "type": "13.56 MHz inductive link between an initiator and a target, active or passive",
+  "width": "One half-duplex bit stream over one 13.56 MHz field",
+  "pins": "No connector: each side carries a printed or wound loop antenna tuned to 13.56 MHz. In a phone the NFC controller hangs off the SoC over I²C/SPI/UART and drives the coil.",
+  "domains": ["peripheral"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.106, "peakOneWay": 0.848, "note": "One initiator–target pair. The year shown is when each rate appeared in the standard cited: ECMA-340 (December 2002) introduced NFCIP-1 with NFC-A at 106 kb/s; ISO/IEC 18092:2004 specifies NFC-F (FeliCa) at 212 and 424; ISO/IEC 14443-3 Amendment 1 (2005) made 212, 424 and 848 kb/s optional for NFC-A, negotiated by PPS. MIFARE DESFire EV1 cards (2010) were the first mass-market tags to run 848." },
+  "versions": [
+    { "year": 2002, "label": "ECMA-340 NFCIP-1 · NFC-A · 106 kb/s", "oneWay": 0.106 },
+    { "year": 2004, "label": "ISO/IEC 18092 · NFC-F (FeliCa) · 424 kb/s", "oneWay": 0.424 },
+    { "year": 2005, "label": "ISO/IEC 14443-3 Amd 1 · NFC-A · 848 kb/s", "oneWay": 0.848 }
+  ],
+  "mentalModel": "A loosely coupled transformer, not a radio: the reader's coil is the primary of an air-core transformer and the card is the secondary, a few centimetres away. One coil plays three roles in a day — reader/writer of tags, emulated payment card, peer-to-peer pipe to another phone.",
+  "whyInvented": "Contactless smartcards (ISO/IEC 14443 Type A/B, Sony FeliCa) had proved the inductive link for tickets and payments. Philips and Sony wanted phones to play both sides, so their joint proposal became ECMA-340 NFCIP-1 in December 2002, fast-tracked to ISO/IEC 18092:2004; Nokia, Philips and Sony then founded the NFC Forum in March 2004.",
+  "coreTradeoff": "Tags that need no battery of their own and a read radius deliberately limited to a few centimetres, paid for with sub-megabit rates and a link a wallet's thickness can break — the short range is at once the security feature and the ceiling.",
+  "aiAngle": "Tap-to-pay, tap-to-pair and scan-to-configure all land in code you may touch; a roll of NFC tags is the cheapest way to give software physical affordances, and payment is the canonical case of a hardened application stack on an air interface that authenticates nothing.",
+  "solved": "Made the contactless card link bidirectional and standardised one air interface for reading tags, emulating a card and talking peer-to-peer.",
+  "changed": "Put an initiator/target protocol with active and passive modes on top of the card standards, so the same coil can be reader, card or peer.",
+  "aged": "Very well: the 2002 interface still runs in every payment terminal and phone; what changed since lives above it (NFC Forum tag types 1-5, HCE, tokenisation).",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Inductive coupling at 13.56 MHz, not a propagating wave — that is why range is centimetres. Type A's downlink is 100%-ASK modified Miller, and the card answers by load modulation on an fc/16 = 847.5 kHz subcarrier; Type B uses 10%-ASK NRZ-L; NFC-F (FeliCa) uses Manchester at 212/424 kb/s." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "Type A frames open after a field pause, give every byte an odd parity bit and close with a 16-bit CRC-A; 7-bit short frames carry the opening SENS_REQ/ALL_REQ commands. Type B delimits frames with dedicated SOF/EOF patterns and protects everything with CRC-B." },
+    "topology": { "approach": "Point-to-point", "summary": "One initiator, one target at a time. Several cards in the field are not a network: the anticollision loop resolves exactly one, and the rest wait for the next sweep." },
+    "access": { "approach": "Master–slave", "summary": "Only the initiator transmits unsolicited; the target answers when addressed. Type A anticollision is a binary search: cascade levels CL1-CL3 collect 4-, 7- or 10-byte UIDs (SEL_CMD 93/95/97 stepping the levels, a cascade tag marking the seam) until one target is left." },
+    "discovery": { "approach": "Software ID registers", "summary": "No enumeration table: whatever answers the sweep presents its UID, then its SENS_RES/SEL_RES bytes announce NFCIP-1 support or the tag type. The NFC Forum's Type 1-5 definitions (Topaz, MIFARE Ultralight, FeliCa, ISO 14443-4, ISO 15693) tell the phone which stack to load next." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "ISO-DEP moves one I-block at a time: a chained reply is acknowledged with an R-block before the next block leaves the target, and the initiator holds its retry until the negotiated frame waiting time expires." },
+    "error": { "approach": "CRC (detect only)", "summary": "An odd parity bit on every byte plus a CRC-A (Type A) or CRC-B (Type B) on every frame; there is no link-layer recovery — the initiator simply retransmits the command." },
+    "timing": { "approach": "Common clock", "summary": "Every bit duration is a fraction of the same 13.56 MHz carrier (fc/128 for 106 kb/s, then fc/64, fc/32, fc/16 for the higher rates), so both sides stay bit-aligned with no second channel; the frame waiting time bounds how long a target may stall." },
+    "tunneling": { "approach": "Tunneling", "summary": "ISO-DEP (ISO/IEC 14443-4, also called T=CL) carries whole ISO 7816-4 APDUs as payload — that is how Type 4 tags expose files and how a phone in card-emulation mode presents a payment application. NDEF records ride above whichever tag type is underneath." },
+    "software": { "approach": "Application library", "summary": "Phones drive the NFC controller with the NFC Forum's NCI command set over I²C/SPI/UART; Android's NFC service, HCE and the wallets sit on top. Desktop readers ship as SDKs around chips like NXP's PN5xx series, exposing ISO 14443 frames rather than raw bits." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "NFC in passive mode: a transformer whose secondary talks back",
+    "left": { "label": "Initiator", "sub": "reader / phone — generates the 13.56 MHz field" },
+    "right": { "label": "Target", "sub": "card / tag — powered by that field" },
+    "wires": [
+      { "label": "100% ASK, modified Miller · 106 kb/s (Type A)", "dir": "right", "note": "the field stays on in passive mode" },
+      { "label": "load modulation on an 847.5 kHz subcarrier", "dir": "left", "note": "the target switches a shunt load across its own coil" },
+      { "label": "ISO-DEP I-blocks (Type A/B) · NFC-F packets (FeliCa)", "dir": "both", "note": "in active mode each side generates its own field in turn" }
+    ]
+  },
+  "tryIt": {
+    "intro": "NFC lives in phones and readers, but the traces it leaves are checkable on any PC, and a tag costs about a coin.",
+    "steps": [
+      { "os": "windows", "title": "Look for contactless hardware", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'NFC|Near Field|Smart Card'", "expect": "On a desktop without contactless hardware the command completes silently — this Windows 11 machine returns no rows at all, and a SmartCardReader class query comes back empty too. A laptop with a contactless reader lists entries such as `Alcor Micro USB Smart Card Reader`." },
+      { "os": "any", "title": "Read a tag with a phone", "do": "On any NFC-capable Android phone, install the NFC Tools app and hold a transit card, payment card or NFC sticker against the back of the phone.", "expect": "The app names the technology and shows the records, for example `ISO 14443-3 (Type A)` plus any NDEF text or URL — the UID-then-read exchange described above, seen from the reader's side." },
+      { "os": "any", "title": "Feel the 4 cm limit", "do": "With the phone still reading, slide the card slowly away from the back of the phone until the read stops working.", "expect": "Reads succeed only within a few centimetres (about 4 cm against a phone): the tag is drawing power from a magnetic near-field, and the coupling collapses long before a radio's range would." }
+    ]
+  },
+  "prompts": [
+    "Why is NFC range measured in centimetres when Bluetooth reaches metres from a battery a tenth the size of a card?",
+    "How does a phone emulate a contactless card, and what changes with HCE instead of a secure element?",
+    "Compare Type A's binary-search anticollision with EPC Gen2's slotted ALOHA: which degrades better with 200 tags in the field?"
+  ],
+  "related": ["rfid", "uwb", "bluetooth", "i2c"],
+  "references": [
+    { "label": "ECMA-340: Near Field Communication Interface and Protocol (NFCIP-1)", "url": "https://www.ecma-international.org/publications-and-standards/standards/ecma-340/" },
+    { "label": "Near-field communication — Wikipedia", "url": "https://en.wikipedia.org/wiki/Near-field_communication" }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "gddr",
+  "name": "GDDR SDRAM interface (graphics DDR to GDDR7)",
+  "short": "GDDR",
+  "family": "board",
+  "lineage": "gddr",
+  "core": false,
+  "year": 1999,
+  "status": "current",
+  "statusNote": "The memory on virtually every discrete GPU and console; GDDR7 ships in RTX 50-class cards since 2025",
+  "type": "Source-synchronous parallel memory bus with deep prefetch, soldered point-to-point",
+  "width": "32-bit chips (GDDR5/6: two 16-bit channels; GDDR7: four independent channels); GPU buses of 128-512 bits",
+  "pins": "A GDDR6 chip is a 180-ball FBGA soldered around the GPU: two independent 16-bit channels, each with its own command/address bus, differential CK and WCK pairs and strobes, plus DBI/ODT controls. Twelve chips make a 384-bit bus. No socket, no SPD, no slot anywhere.",
+  "domains": ["board", "chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 38400, "peakOneWay": 14336000, "note": "One direction of one flagship GPU's whole memory bus, at the per-pin rate that GPU shipped; the GPU and its bus width are named in each label (years are first products). Samsung announced the first DDR SGRAM chips in 1998; the first DDR-memory GPU below is 1999. Between GDDR6X and GDDR7, Samsung's GDDR6W (2022) doubled capacity and I/O per chip footprint with fan-out packaging." },
+  "versions": [
+    { "year": 1999, "label": "graphics DDR · GeForce 256 DDR · 128-bit @ 300 MT/s · 4.8 GB/s", "oneWay": 38400 },
+    { "year": 2004, "label": "GDDR3 · GeForce 6800 Ultra · 256-bit @ 1100 MT/s · 35.2 GB/s", "oneWay": 281600 },
+    { "year": 2006, "label": "GDDR4 · Radeon X1950 XTX · 256-bit @ 2000 MT/s · 51.2 GB/s", "oneWay": 409600 },
+    { "year": 2008, "label": "GDDR5 (JESD212) · Radeon HD 4870 · 256-bit @ 3600 MT/s · 115.2 GB/s", "oneWay": 921600 },
+    { "year": 2016, "label": "GDDR5X (JESD232) · GeForce GTX 1080 · 256-bit @ 10000 MT/s · 320 GB/s", "oneWay": 2560000 },
+    { "year": 2018, "label": "GDDR6 (JESD250) · RTX 2080 Ti · 352-bit @ 14000 MT/s · 616 GB/s", "oneWay": 4928000 },
+    { "year": 2020, "label": "GDDR6X · RTX 3090 · 384-bit @ 19500 MT/s · 936 GB/s", "oneWay": 7488000 },
+    { "year": 2025, "label": "GDDR7 (JESD239) · RTX 5090 · 512-bit @ 28 Gb/s/pin · 1792 GB/s", "oneWay": 14336000 }
+  ],
+  "mentalModel": "DDR commands with no DIMM in sight: cheap, block-accessible SGRAM chips soldered on short matched traces around the GPU die, each contributing a narrow channel to an ever wider bus.",
+  "whyInvented": "A socket or DIMM connector cannot carry a 20 Gb/s single-ended signal, so graphics memory was never going to be upgradeable. GPU vendors instead bought bandwidth by the chip: small, cheap SGRAM dies placed around the GPU, each adding 32 bits of bus width, with capacity set at board design time.",
+  "coreTradeoff": "Ever deeper prefetch (4n, 8n, 16n) lets a slow, cheap DRAM core feed a fast interface — per-pin rates climbed from 0.3 to 28 Gb/s — paid for in random-access latency and burst granularity: a read always delivers a whole burst (32 bytes per GDDR6 channel) whether the shader needed a float or not.",
+  "aiAngle": "Every GPU datasheet's memory bandwidth is a GDDR figure: width times per-pin rate. The same arithmetic sizes inference systems — an RTX 3060 Ti's 448 GB/s against an H100's HBM — and the soldered-vs-stacked decision is exactly why big-model accelerators pay the HBM premium.",
+  "solved": "Gave graphics, then AI cards, more bandwidth than any socketed memory could deliver, generation after generation, while keeping the DRAM die itself cheap.",
+  "changed": "Applied ever-deeper prefetch to a graphics SGRAM interface and standardized chips meant to be soldered onto the GPU's own PCB, not plugged into slots.",
+  "aged": "Extremely well: GDDR has outlived every rival around it, and GDDR7's PAM3 keeps the single-ended parallel idea alive at 28 Gb/s per pin.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "32 single-ended DQ per chip referenced to VDDQ, terminated on die (ODT), with DBI cutting toggling from GDDR5 on. GDDR6X moved to PAM4 (two bits per symbol) and GDDR7 to PAM3 — still single-ended, still soldered, because the short matched traces around the die are what make 28 Gb/s per pin possible. Samsung's GDDR6W (2022) doubles capacity per footprint with fan-out wafer-level packaging." },
+    "framing": { "approach": "Fixed-length words", "summary": "Commands are fixed words on the chip's CA bus (ACT, RD, WR, PRE, REF, MRS); data returns as fixed bursts — BL4 in GDDR3, BL8 in GDDR4 and GDDR5, BL16 from GDDR5X and GDDR6 on. Read and write share the DQ wires, so the bus pays a turnaround gap between a write burst and the next read; GDDR3's separate unidirectional RDQS/WDQS strobes shortened exactly that gap." },
+    "topology": { "approach": "Point-to-point", "summary": "Each channel runs from the GPU's PHY to one chip and nowhere else — no slots, no stubs, no electrical loading of a shared bus. A 384-bit card is twelve chips, every channel point-to-point on its own traces; capacity changes mean a new board." },
+    "access": { "approach": "Master–slave", "summary": "The GPU's memory controllers issue every command and own the schedule, interleaving the two channels of each chip and bank groups across chips to keep turnaround gaps rare." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Nothing enumerates: the driver and firmware are written against the board's exact chips, and mode registers are programmed at boot. There is no SPD EEPROM and nothing to hot-plug — the memory is part of the GPU's design, like an on-die cache." },
+    "flow": { "approach": "None", "summary": "No backpressure, like DDR: correctness is the controller honoring tRCD/tRP/tRFC and turnaround timings. The controller schedules around the shared DQ bus — writes are grouped so read-to-write turnarounds cost the fewest dead cycles." },
+    "error": { "approach": "None", "summary": "The standard defines no link error detection on DQ; DBI is there for power and signal integrity, not correctness. GDDR6/7 add optional chip-level ECC hooks and workstation drivers run ECC on top, but consumer cards ship unprotected — a flipped bit lands in a pixel, which is why that is acceptable here and not in main memory." },
+    "timing": { "approach": "Embedded clock", "summary": "Source-synchronous like DDR: a differential CK clocks commands while WCK and per-channel strobes travel with the data and are phase-trained at boot. As per-pin rates climbed past 10 Gb/s, training, equalization and PAM signalling took over the timing budget — the interface, not the DRAM core, is the hard part." },
+    "tunneling": { "approach": "None", "summary": "One purpose: physical addresses inside the GPU's frame buffer and textures. Everything else — display, video, PCIe traffic into VRAM — is multiplexed by the GPU's crossbar before it reaches a channel." },
+    "software": { "approach": "Memory-mapped registers", "summary": "VRAM is flat address space inside the GPU, but the host only maps a BAR1 window of it (256 MB-class on consumer cards); everything beyond goes through the driver's DMA engine. That is why a GPU's 8 GB never appears in the host's physical memory map." }
+  },
+  "diagram": {
+    "kind": "tree",
+    "title": "One 384-bit GDDR6X bus: twelve soldered chips",
+    "root": { "label": "GPU die", "sub": "12 memory controllers; each chip = two independent 16-bit channels", "children": [
+      { "label": "Chip 0", "sub": "32-bit" },
+      { "label": "Chip 1", "sub": "32-bit" },
+      { "label": "Chip 2", "sub": "32-bit" },
+      { "label": "Chip 3", "sub": "32-bit" },
+      { "label": "Chip 4", "sub": "32-bit" },
+      { "label": "Chip 5", "sub": "32-bit" },
+      { "label": "Chip 6", "sub": "32-bit" },
+      { "label": "Chip 7", "sub": "32-bit" },
+      { "label": "Chip 8", "sub": "32-bit" },
+      { "label": "Chip 9", "sub": "32-bit" },
+      { "label": "Chip 10", "sub": "32-bit" },
+      { "label": "Chip 11", "sub": "32-bit" }
+    ] },
+    "notes": ["RTX 3090's exact arrangement: 384 bits at 19500 MT/s = 936 GB/s. Every trace is a few centimeters of PCB — the reach budget, not the pins, is the design constraint."]
+  },
+  "tryIt": {
+    "intro": "Any discrete GPU carries GDDR; every number below comes from this machine's RTX 3060 Ti, an 8 GB GDDR6 card with a 256-bit bus.",
+    "steps": [
+      { "os": "windows", "title": "Ask the GPU its name and memory size", "cmd": "nvidia-smi --query-gpu=name,memory.total,pcie.link.gen.current --format=csv", "expect": "Output like `NVIDIA GeForce RTX 3060 Ti, 8192 MiB, 1` — 8 GB of GDDR6 behind a 256-bit bus. The link generation often reads `1` at idle because the GPU downshifts the PCIe link to gen1 to save power." },
+      { "os": "windows", "title": "Watch AdapterRAM lie about it", "cmd": "Get-CimInstance Win32_VideoController | Format-List Name, AdapterRAM", "expect": "`AdapterRAM : 4293918720` — exactly 4 GiB for an 8 GB card. The field is a 32-bit value and saturates, so it is wrong above 4 GB; a machine with no discrete GPU lists its integrated controller here instead." },
+      { "os": "any", "title": "Do the width-times-rate arithmetic", "do": "Open the TechPowerUp GPU database, find any card, and read its Memory bus and Memory clock lines.", "expect": "The RTX 3060 Ti lists `256 bit` and `14000 MT/s effective`; 256 x 14000 / 8 = 448 GB/s, the figure every review quotes." }
+    ]
+  },
+  "prompts": [
+    "Why does deeper prefetch raise per-pin rate but hurt random access, and how do GPUs hide the fixed burst?",
+    "Why did GDDR6X adopt PAM4 while GDDR7 chose PAM3, and what does each cost in equalization and power?",
+    "Compare twelve GDDR6X chips around a GPU with two HBM stacks beside it: trace length, packaging cost, bandwidth per watt."
+  ],
+  "related": ["ddr", "hbm", "lpddr", "rdram", "pcie4"],
+  "references": [
+    { "label": "JEDEC GDDR6 SGRAM standard (JESD250D)", "url": "https://www.jedec.org/standards-documents/docs/jesd250d" },
+    { "label": "GDDR SDRAM — Wikipedia", "url": "https://en.wikipedia.org/wiki/GDDR_SDRAM" },
+    { "label": "Micron ships GDDR6X for RTX 3090 (PAM4)", "url": "https://investors.micron.com/news/press-release/2020/Worlds-Fastest-Discrete-Graphics-Memory-From-Micron-Powers-NVIDIAs-Breakthrough-Gaming-Speeds-09-01-2020/default.aspx" }
+  ]
+}

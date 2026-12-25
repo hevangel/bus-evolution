@@ -1,0 +1,83 @@
+{
+  "id": "mipi",
+  "name": "MIPI CSI-2 and DSI",
+  "short": "MIPI",
+  "family": "board",
+  "lineage": "mipi",
+  "core": false,
+  "year": 2005,
+  "status": "current",
+  "statusNote": "Nearly every phone camera and phone display; laptop sensors, dashcams, robots",
+  "type": "Packetized serial display/camera link over MIPI D-PHY or C-PHY",
+  "width": "1-4 differential data lanes (D-PHY); 1-3 trios (C-PHY); plus a clock lane on D-PHY",
+  "pins": "Per D-PHY lane: one differential pair (D-P, D-N); a dedicated differential clock lane accompanies the data lanes. C-PHY replaces pairs with 3-wire trios carrying an embedded clock. Connectors are board-to-board flex or the camera module's pins - 20-50 pins including power and I2C control.",
+  "domains": ["board", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 4000, "peakOneWay": 17100, "note": "One direction, host to peripheral: 4 D-PHY lanes at 1-2.5 Gb/s each, or up to 3 C-PHY trios at about 5.7 Gb/s each. Low-power mode runs alongside at a few Mb/s." },
+  "versions": [
+    { "year": 2005, "label": "CSI-2 1.0 / DSI 1.0 · D-PHY up to 1 Gb/s per lane · 4 Gb/s", "oneWay": 4000 },
+    { "year": 2011, "label": "D-PHY 1.1 · 1.5 Gb/s per lane · 6 Gb/s", "oneWay": 6000 },
+    { "year": 2014, "label": "CSI-2 1.3 · D-PHY 2.0 · 2.5 Gb/s per lane · 10 Gb/s", "oneWay": 10000 },
+    { "year": 2016, "label": "CSI-2 2.0 · C-PHY · about 5.7 Gb/s per trio · 17.1 Gb/s", "oneWay": 17100 }
+  ],
+  "mentalModel": "A sensor or display that talks in packets instead of pixel clocks: the image data leaves in headered bursts with error checks, while a separate control channel carries commands in the same wires' idle time.",
+  "whyInvented": "Mobile phones needed camera and display links that were light, thin and low-power, with pixel-clock parallel buses the obvious thing to kill. MIPI's member companies standardized one PHY family (D-PHY, then C-PHY) and two payload protocols: CSI for cameras, DSI for displays.",
+  "coreTradeoff": "Very low power and thin flex cables, paid for in strict timing: lane skew, Ultra Low Power transitions and short reach (tens of centimeters) confine MIPI to inside-the-device wiring.",
+  "aiAngle": "Every camera that feeds a vision model arrives over CSI-2 - phone ISPs, ADAS stacks, robot perception kits - and the MIPI camera command set (CCS) is how you address those sensors from a driver.",
+  "solved": "Replaced parallel RGB/pixel-clock buses with thin, low-power packet links for the two moving-pixel peripherals of a phone: camera in, display out.",
+  "changed": "Made pixel transport packet-based, so one physical link carries image data, embedded timing info and control commands with error checks.",
+  "aged": "Very well: lane rates and packet formats grew (C-PHY, RAW compression in CSI-2 3.0), but a 2005-style 4-lane CSI-2 camera still works in principle on a modern phone SoC.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "D-PHY: NRZ differential pairs at 80 Mb/s to 2.5 Gb/s (later 4.5 Gb/s), with an LP single-ended mode for control. C-PHY: 3-wire trios encoding 2.28 bits per symbol with the clock embedded in the transitions." },
+    "framing": { "approach": "Preamble & length", "summary": "Each packet opens with a SoT sync sequence. Short packets (4-byte header) carry events; long packets add a word count that says exactly how many payload bytes follow, then CRC. DSI's video mode also frames by line timings." },
+    "topology": { "approach": "Point-to-point", "summary": "One host controller, one peripheral, no switches. Sharing is emulated: up to 4 virtual channels (32 in newer revisions) let several logical streams share the physical lanes." },
+    "access": { "approach": "None (point-to-point)", "summary": "The host owns the lanes; only the peripheral's read responses travel backward, using the same lanes' LP mode or turnaround. Nothing arbitrates because nothing contends." },
+    "discovery": { "approach": "Firmware tables", "summary": "Lane count, rates and endpoint addresses come from device tree or ACPI; camera sensors are then configured over their I2C side (CCS/SMIA registers), and DSI panels receive init sequences from panel drivers. No in-band enumeration." },
+    "flow": { "approach": "None", "summary": "Video traffic is isochronous by contract: the host must not exceed the negotiated rate and the display must keep up, because there is no backpressure - overrun pixels are simply lost or corrupted." },
+    "error": { "approach": "ECC", "summary": "Packet headers carry an 8-bit ECC that corrects single-bit and detects double-bit errors; long-packet payloads get CRC-16 (CRC-32 optional since CSI-2 3.0). Pixel payload corruption is detected, never retransmitted - a dropped frame is the recovery." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "Video mode delivers a fixed number of pixels per line period, forever, paced by the D-PHY clock lane; DSI command mode panels self-refresh from a frame buffer instead. Either way latency and jitter are bounded by construction." },
+    "tunneling": { "approach": "Virtual channels", "summary": "The VC field tags each packet's stream, so one camera's pixels, its embedded data (AE statistics) and an IR sensor can share lanes; DSI carries DCS panel commands and pixels over the same link." },
+    "software": { "approach": "Media framework", "summary": "Linux binds CSI-2 receivers into the V4L2 media-controller graph and DSI panels into DRM/KMS; userspace opens /dev/video or a DRM connector and never sees the packets." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "CSI-2 short and long packets",
+    "rows": [
+      { "name": "Short packet, 4-byte header", "fields": [
+        { "label": "Data ID (event type + VC)", "size": "1 byte", "w": 1, "role": "control" },
+        { "label": "Word count / event data", "size": "2 bytes", "w": 2, "role": "control" },
+        { "label": "ECC", "size": "1 byte", "w": 1, "role": "error" }
+      ] },
+      { "name": "Long packet, image data", "fields": [
+        { "label": "Data ID (pixel type + VC)", "size": "1 byte", "w": 1, "role": "control" },
+        { "label": "Word count = payload length", "size": "2 bytes", "w": 2, "role": "control" },
+        { "label": "ECC", "size": "1 byte", "w": 1, "role": "error" },
+        { "label": "Payload (pixels)", "size": "word count bytes", "w": 8, "role": "data" },
+        { "label": "CRC-16", "size": "2 bytes", "w": 2, "role": "error" }
+      ] }
+    ],
+    "notes": ["Every packet is prefixed by a SoT sync pattern per lane; DSI reuses the same shapes for DCS display commands."]
+  },
+  "tryIt": {
+    "intro": "Phone hardware hides MIPI, but a Raspberry Pi with its camera cable is a complete CSI-2 lab, and Windows can tell you what your own webcam uses.",
+    "steps": [
+      { "os": "windows", "title": "Identify your camera's bus", "cmd": "Get-PnpDevice -Class Camera -PresentOnly", "expect": "`USB Video Device` means a UVC USB webcam; laptops with MIPI sensors show entries like `Intel(R) MIPI Camera` instead. On a machine with no camera, PowerShell reports that no matching objects were found." },
+      { "os": "linux", "title": "List CSI cameras on a Raspberry Pi", "cmd": "v4l2-ctl --list-devices", "expect": "The sensor as `imx219` or `imx708` plus its `/dev/video0`-style nodes - install v4l-utils if missing. Those nodes are the CSI-2 receiver." },
+      { "os": "linux", "title": "See what the sensor sends", "cmd": "v4l2-ctl -d /dev/video0 --list-formats-ext", "expect": "Rows like `[0]: 'SRGGB10'` (raw Bayer) with frame sizes and rates - the payload formats that ride inside CSI-2 long packets." }
+    ]
+  },
+  "prompts": [
+    "Why does D-PHY need a separate clock lane while C-PHY embeds the clock, and what does each cost?",
+    "How do virtual channels let one camera module serve multiple consumers (ISP, statistics, preview)?",
+    "Compare DSI video mode and command mode: where does the frame buffer live in each, and why does it matter for power?"
+  ],
+  "related": ["hdmi", "i2c", "displayport", "cameralink", "jesd204", "rffe"],
+  "references": [
+    { "label": "MIPI CSI-2 specification overview", "url": "https://www.mipi.org/specifications/csi-2" },
+    { "label": "Camera Serial Interface — Wikipedia", "url": "https://en.wikipedia.org/wiki/Camera_Serial_Interface" },
+    { "label": "Display Serial Interface — Wikipedia", "url": "https://en.wikipedia.org/wiki/Display_Serial_Interface" }
+  ]
+}

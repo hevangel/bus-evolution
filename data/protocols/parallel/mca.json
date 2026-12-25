@@ -1,0 +1,71 @@
+{
+  "id": "mca",
+  "name": "MCA (Micro Channel Architecture)",
+  "short": "MCA",
+  "family": "parallel",
+  "lineage": "mca",
+  "core": false,
+  "year": 1987,
+  "status": "obsolete",
+  "statusNote": "Died with the PS/2 line; its ideas, software setup and level-triggered interrupts, were absorbed by PCI",
+  "type": "Synchronous shared parallel bus",
+  "width": "16-bit or 32-bit @ 10 MHz",
+  "pins": "116 pins (16-bit) or 182 pins (32-bit), with power and ground interleaved through the connector for EMI shielding; separate address and data lines, ADL/CMD/S0/S1 control, ARB[3:0] arbitration, CHRDY, CHCK, and the SETUP line.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 160, "peakOneWay": 320, "note": "Whole shared bus, one transaction at a time; line rate = 10 MHz x width" },
+  "versions": [
+    { "year": 1987, "label": "16-bit @ 10 MHz · 20 MB/s", "oneWay": 160 },
+    { "year": 1987, "label": "32-bit @ 10 MHz · 40 MB/s", "oneWay": 320 }
+  ],
+  "mentalModel": "Solid engineering — quiet EMI, software configuration, real bus mastering with fair arbitration — wrapped in a closed licensing decision that the market rejected.",
+  "whyInvented": "IBM wanted to leapfrog ISA technically and simultaneously reclaim control of the PC clone market with proprietary royalties.",
+  "coreTradeoff": "Better electrical design and software configuration, in exchange for breaking ISA backward compatibility and alienating the entire clone ecosystem.",
+  "aiAngle": "The classic reminder that technical superiority rarely defeats an open, lower-friction ecosystem with a massive installed base.",
+  "solved": "Fixed ISA's lack of bus mastering, its IRQ conflicts and its noisy unbuffered signalling.",
+  "changed": "Added software configuration (POS registers instead of jumpers) and level-triggered, shareable interrupts.",
+  "aged": "Badly, commercially: technically strong ideas (POS presaged plug-and-play), but dead within about eight years.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "Separate 32-bit address and data lines with single-ended signalling and interleaved power and ground pins to cut EMI; cards are keyed, latched and edge-sensitive rather than TTL-loose." },
+    "framing": { "approach": "Control-line handshake", "summary": "Each cycle has an address-load phase strobed by ADL, a status phase on S0/S1, and a data phase qualified by CMD; matched-memory streaming later added burst phases on the same lines." },
+    "topology": { "approach": "Multidrop", "summary": "Slots tap one bus on the planar; a central arbitration control point sits beside it and coordinates every master including the DMA controllers." },
+    "access": { "approach": "Central arbiter", "summary": "Masters contend on the ARB[3:0] lines toward a central arbitration control point, which grants the bus among up to 15 masters with fairness modes so no master starves." },
+    "discovery": { "approach": "Software ID registers", "summary": "Every card carries a 16-bit adapter ID readable through Programmable Option Select registers; the SETUP line isolates a card and the Reference Diskette's ADF file writes the chosen configuration into POS — no jumpers." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "CHRDY, and card-driven CD CHRDY, stretch any cycle with wait states; the arbiter can also preempt a master between bursts." },
+    "error": { "approach": "Parity", "summary": "Optional parity covers address and data; any card can raise CHCK (channel check) to report a hardware fault to the arbitration logic for handling or shutdown." },
+    "timing": { "approach": "Common clock", "summary": "A synchronous bus clocked at a fixed 10 MHz: ADL, S0/S1 and CMD are all aligned to that clock, and CHRDY stretches individual cycles for slower cards." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "M/-IO separates memory from I/O cycles, matched-memory tags mark burst transfers, and POS registers live in their own I/O range away from card registers." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Drivers talk to card registers at I/O or memory ranges assigned by the Reference Diskette; the setup program writes POS registers at I/O 0x94-0x96 and 0x100-0x102 before enabling the card." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "Central arbitration with software-configured cards",
+    "ends": ["PS/2 planar (central arbitration)", "Bus end"],
+    "label": "Micro Channel · A[31:0] / D[31:0] · ADL/CMD/S0/S1 · ARB[3:0] · CHRDY · 10 MHz",
+    "nodes": [
+      { "label": "Slot 1", "sub": "Token Ring" },
+      { "label": "Slot 2", "sub": "disk controller" },
+      { "label": "Slot 3", "sub": "XGA video" },
+      { "label": "Slot 4", "sub": "empty" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No Micro Channel survives in ordinary machines, but the collector community keeps the whole configuration model documented and runnable in emulators.",
+    "steps": [
+      { "os": "any", "title": "Visit the MCA archive", "do": "Browse ardent-tool.com, the collector site for PS/2 and Micro Channel hardware: adapter description files (ADFs), Reference Diskettes and photos of MCA cards.", "expect": "Every adapter page lists its 16-bit adapter ID and its POS settings — the configuration that once lived on the Reference Diskette." },
+      { "os": "windows", "title": "The ideas that escaped", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "A list of PCI devices with software-assigned resources; shareable level-triggered interrupts and jumper-free setup are MCA ideas PCI later adopted." }
+    ]
+  },
+  "prompts": [
+    "Why did interleaving ground pins through the connector reduce MCA's EMI problems?",
+    "Why did level-triggered interrupts solve ISA's interrupt-sharing failure?"
+  ],
+  "related": ["isa16", "eisa", "pci", "nubus"],
+  "references": [
+    { "label": "Micro Channel architecture — Wikipedia", "url": "https://en.wikipedia.org/wiki/Micro_Channel_architecture" },
+    { "label": "Ardent Tool of Texas (MCA documentation)", "url": "https://ardent-tool.com/" }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "multibus",
+  "name": "Multibus I & Multibus II",
+  "short": "Multibus",
+  "family": "parallel",
+  "lineage": "multibus",
+  "core": false,
+  "year": 1974,
+  "status": "obsolete",
+  "statusNote": "Multibus I retired; Multibus II survives in a few transit and industrial systems",
+  "type": "Two backplane generations: an asynchronous multi-master bus (IEEE 796), then a synchronous 32-bit bus with message passing (IEEE 1296)",
+  "width": "Multibus I: 8/16-bit data, 16-24-bit address; Multibus II: 32-bit multiplexed address/data",
+  "pins": "Multibus I: P1 edge connector, 86 pins, carrying the 8/16-bit data bus, 20 address lines, the command strobes (MRDC#, MWTC#, IORC#, IOWC#), XACK#, and the arbitration lines (BREQ#, BPRN#, BPRO#, CBRQ#, BCLK#, BUSY#); a 60-pin P2 adds the upper four address lines (16 MB) and the iLBX bus. Multibus II: DIN 41612 type C connectors, 96 pins, on 3U x 220 mm or 6U x 220 mm Eurocards.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 40, "peakOneWay": 320, "note": "Whole-bus burst maximums. Multibus I's asynchronous interlocked handshake tops out at 5 megawords per second (Johnson's Multibus Design Guidebook, 1984): 5 MB/s on the original 8-bit data path, 10 MB/s with the 16-bit path of IEEE 796. Multibus II is the synchronous 32-bit iPSB at a 10 MHz bus clock: 40 MB/s. Ladder years are when the bus shipped (1974) and when IEEE 1296 was published (1987)." },
+  "versions": [
+    { "year": 1974, "label": "Multibus I · 8-bit · max 5 MW/s · 5 MB/s", "oneWay": 40 },
+    { "year": 1987, "label": "Multibus II (IEEE 1296) · 32-bit @ 10 MHz · 40 MB/s", "oneWay": 320 }
+  ],
+  "mentalModel": "A workshop backplane where every board is a peer: masters arbitrate for the bus and slaves answer with XACK#, so an 8080 CPU and a DMA disk controller take turns at their own speeds — until Multibus II replaces the handshake with one 10 MHz clock, a central arbiter and packet-style messages.",
+  "whyInvented": "Intel needed a standard backplane so its iSBC single-board computers could mix CPUs, memory and I/O from any vendor. The 1974 bus grew into IEEE 796 (1983) with more than 100 board makers; then 32-bit systems outgrew the handshake bus, and IEEE 1296 (1987) rebuilt it as a synchronous, self-configuring 32-bit bus.",
+  "coreTradeoff": "Multibus I bought cheap, forgiving asynchronous transfers at the cost of a slow round trip per word; Multibus II bought 40 MB/s bursts and plug-and-play configuration at the cost of synchronous design discipline, a central arbiter and expensive 220 mm boards.",
+  "aiAngle": "Multibus II's interconnect space is the direct ancestor of today's self-describing cards: a per-slot block of configuration registers that firmware reads to identify and initialize each board — the same shape as PCIe configuration space enumeration.",
+  "solved": "Gave the single-board-computer industry one multi-master backplane (Multibus I), then one synchronous, self-configuring one (Multibus II).",
+  "changed": "Made the backplane independent of the CPU: in Multibus I any of 16 masters can win the bus, and in Multibus II every slot identifies itself through registers, not through its position in a grant chain.",
+  "aged": "Briefly: Multibus I dominated industrial SBCs into the 1990s; Multibus II arrived just as VME and later CompactPCI took the market.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "TTL single-ended lines on an 86-pin P1: 16 data, 20 address (24 via P2), command strobes and XACK#. Multibus II drives 32 multiplexed AD lines from 'Fast' TTL on a 96-pin DIN 41612 type C connector, all sampled on the 10 MHz bus clock." },
+    "framing": { "approach": "Control-line handshake", "summary": "Multibus I: the master drives an address and a command strobe (MRDC*, MWTC*, IORC*, IOWC*), the slave returns data and asserts XACK*, and the cycle closes when XACK falls. Multibus II: fixed address and data phases on AD<31:0> qualified by control lines each 100 ns clock." },
+    "topology": { "approach": "Multidrop", "summary": "One backplane, everything taps everything: up to 16 bus masters share a Multibus I segment. Multibus II keeps the single-segment shape, with every board reachable by its slot's geographic address." },
+    "access": { "approach": "Central arbiter", "summary": "Two schemes coexist in Multibus I: a parallel arbiter collects BREQ* from each master and asserts BPRN* to the winner, or a serial daisy chain passes BPRN* through BPRO* slot by slot. CBRQ* lets the arbiter re-grant only when someone is waiting. Multibus II resolves requests with one central arbiter." },
+    "discovery": { "approach": "Software ID registers", "summary": "Multibus I cards carry no identity: base addresses come from jumpers. Multibus II defines an interconnect space, a standardized block of configuration registers per board reachable by geographic address, holding module ID, slot and configuration data that firmware reads at startup." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "Every Multibus I transfer closes with XACK* from the slave, so slow memory simply answers later and nothing is ever overrun. Multibus II's message transfers detect errors and retry packets instead of stalling the bus." },
+    "error": { "approach": "None", "summary": "Neither bus checks data words: Multibus I has no parity or CRC at all, and Multibus II detects and reports transfer errors (its message space retries whole packets) but the data itself carries no checksum." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "Multibus I has no data clock: BCLK (about 10 MHz) times only arbitration, and transfers run at XACK's pace. Multibus II flips to a common 10 MHz clock with fixed-width phases, which is exactly what lets 32-bit bursts reach 40 MB/s." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Address spaces split the traffic: Multibus I distinguishes memory from 64 KB of I/O; Multibus II defines memory, I/O, message and geographic spaces, so interprocessor mail, registers and memory share one bus with different semantics." },
+    "software": { "approach": "Memory-mapped registers", "summary": "A CPU master reads slave memory and device registers as ordinary memory at jumpered or configured addresses; iRMX and the iSBC firmware drove cards through their CSRs, and Multibus II firmware finds each board's registers via the interconnect space." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "Multibus I: masters arbitrate, slaves answer with XACK",
+    "ends": ["Arbiter (slot 1)", "Bus end"],
+    "label": "ADR0-23 · DAT0-15 · MRDC*/MWTC*/IORC*/IOWC* · XACK* · BREQ*/BPRN*/BPRO* · BCLK*",
+    "nodes": [
+      { "label": "iSBC 86 CPU", "sub": "bus master" },
+      { "label": "RAM slave", "sub": "answers with XACK*" },
+      { "label": "Disk controller", "sub": "DMA master" },
+      { "label": "iSBX multimodule", "sub": "I/O mezzanine on an SBC" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Multibus crates are museum hardware, but the standards are free to read, and the machine you are on still models itself as a list of buses.",
+    "steps": [
+      { "os": "windows", "title": "See how today's OS models buses", "cmd": "Get-CimInstance Win32_Bus | Select-Object -ExpandProperty DeviceID", "expect": "A short list such as `PNP_BUS_0`, `ACPIBus_BUS_0`, `PCI_BUS_0`, `PCI_BUS_12`. Windows still keeps a bus table — but no Multibus segment will ever appear: its crate was enumerated by its own single-board computer, not by the PC." },
+      { "os": "any", "title": "Read the arbitration chapter of the Intel spec", "do": "Download the June 1982 Intel Multibus specification from bitsavers (https://bitsavers.trailing-edge.com/pdf/intel/_busSpec/9800683D_Intel_Multibus_Specification_Jun82.pdf) and read how BREQ, BPRN and BPRO work.", "expect": "Two grant schemes: a parallel arbiter that collects BREQ* and asserts one BPRN*, and a serial chain that passes BPRN* through BPRO* slot by slot — with CBRQ* so the arbiter re-grants only when a master is actually waiting." },
+      { "os": "any", "title": "Read what Multibus II became", "do": "Read the Multibus II section of Wikipedia's Multibus article (https://en.wikipedia.org/wiki/Multibus).", "expect": "It quotes the `IEEE-1296 32-bit/10 MHz bus, at 40 Mbyte/s` and the DIN 41612 type C backplane connectors that carried it." }
+    ]
+  },
+  "prompts": [
+    "Why did Multibus I support two arbitration schemes (serial chain and parallel arbiter), and when does each win?",
+    "Compare Multibus II's interconnect space with PCI configuration space: what problem was each solving, a decade apart?",
+    "Why did an asynchronous bus (Multibus I) get replaced by a synchronous one (Multibus II), and why did VME's asynchronous design survive instead?"
+  ],
+  "related": ["s100", "vme", "isa8", "futurebus"],
+  "references": [
+    { "label": "Multibus — Wikipedia", "url": "https://en.wikipedia.org/wiki/Multibus" },
+    { "label": "IEEE 1296-1987 (Multibus II) — IEEE SA", "url": "https://standards.ieee.org/ieee/1296/1971" },
+    { "label": "R. Johnson, The Multibus Design Guidebook (1984) — bitsavers", "url": "https://bitsavers.trailing-edge.com/pdf/intel/_busSpec/Johnson_The_Multibus_Design_Guidebook_1984.pdf" }
+  ]
+}

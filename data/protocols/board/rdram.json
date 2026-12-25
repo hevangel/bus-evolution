@@ -1,0 +1,74 @@
+{
+  "id": "rdram",
+  "name": "Direct Rambus DRAM (RDRAM interface)",
+  "short": "RDRAM",
+  "family": "board",
+  "lineage": "rdram",
+  "core": false,
+  "year": 1999,
+  "status": "obsolete",
+  "statusNote": "Gone from PCs since about 2003; its successor XDR carried the PlayStation 3",
+  "type": "Narrow, packet-switched, terminated memory channel at high per-pin rates",
+  "width": "16-bit channel (18-bit with ECC); PC boards ran one or two channels",
+  "pins": "184-pin RIMMs: 16 data bits plus clock forwarded from the controller, a 2-wire serial presence bus, and termination resistors at the channel's far end — which is why every slot must be filled, with resistor-only continuity RIMMs in empty slots. 32-bit RIMM modules carried two channels on one module.",
+  "domains": ["chassis", "board"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "daisy-chain",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 12800, "peakOneWay": 51200, "note": "One RIMM channel, one direction: 16 data bits at the channel's transfer rate (PC800 = a 400 MHz clock on both edges; PC600 and PC700 grades shipped first, but PC800 is the figure Intel's late-1999 boards quoted). PC1066 and PC1200 shipped in 2002. The last rung is Rambus XDR as shipped in the PlayStation 3 (November 2006): one 16-bit slice of its 64-bit, 3.2 GHz-per-pin interface (6.4 of the console's 25.6 GB/s). Dual-channel chipsets (i840, i850) doubled the total; the channel is the unit here." },
+  "versions": [
+    { "year": 1999, "label": "Direct RDRAM · PC800 · 16-bit @ 800 MT/s · 1.6 GB/s", "oneWay": 12800 },
+    { "year": 2002, "label": "PC1066 · 16-bit @ 1066 MT/s · 2.1 GB/s", "oneWay": 17056 },
+    { "year": 2002, "label": "PC1200 · 16-bit @ 1200 MT/s · 2.4 GB/s", "oneWay": 19200 },
+    { "year": 2006, "label": "XDR (PlayStation 3) · 16-bit @ 3.2 GHz · 6.4 GB/s", "oneWay": 51200 }
+  ],
+  "mentalModel": "A memory bus run like a network: one narrow daisy-chained channel, packetized commands, current-mode signalling with termination at the far end — the opposite bet to widening the bus.",
+  "whyInvented": "Rambus bet in 1990 that DRAM cores would stay slow while interfaces could run very fast, so it priced a royalty-bearing controller-plus-channel design: 16 lines at several times SDRAM's per-pin rate, commands serialized into packets. Consoles proved it first — Nintendo's N64 (1996) ran a 9-bit channel at 500 MT/s, Sony's PlayStation 2 (2000) two 16-bit channels for 3.2 GB/s — and Intel signed on in 1996-1998 to make it the PC's next memory standard.",
+  "coreTradeoff": "Six times PC133's per-pin rate on a quarter the wires, paid for in latency (packetized round trips, narrow bus), in termination and packaging on every module, and in royalties on every chip.",
+  "aiAngle": "The bet — narrow, packetized, high-per-pin-rate channels with termination instead of wide shared buses — is how die-to-die links and UCIe are designed today, and reading RDRAM's collapse is the cheapest lesson in what an open standard buys that a licensed one does not.",
+  "solved": "Gave the Pentium 4 a 3.2 GB/s dual-channel memory in November 2000, when DDR chipsets were still at 2.1 GB/s single-channel.",
+  "changed": "Replaced pin-per-signal DRAM commands with packetized requests on one terminated, current-mode 16-bit channel — a network fabric, not a shared bus.",
+  "aged": "Badly on the desktop: royalties, licensing lawsuits and a price premium of up to 4x PC133 lost to DDR by 2003, though the packetized narrow-channel idea resurfaced as XDR in the PlayStation 3.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "16 (or 18) single-ended RSL lines, current-mode with a small swing referenced to VREF, terminated at the far end of the chain. 800 MT/s per pin in 1999 — about 6x PC133's pin rate — was possible only because the channel is short, tapped by RIMMs in a chain, and never stubbed by sockets left open." },
+    "framing": { "approach": "Fixed-length words", "summary": "Everything moves as packets on the one channel: a fixed-format request packet names the operation, address and count, and row-activate and column-access travel as separate packets. There is no RAS/CAS pin to decode — the packet is the command, and the same channel carries the response." },
+    "topology": { "approach": "Daisy chain", "summary": "Controller at one end, RIMMs tapped down the chain, termination at the far end. Leave a slot empty and the channel reflects; continuity RIMMs exist purely to carry the termination. Device position in the chain, not a switch, decides who sits where." },
+    "access": { "approach": "Master–slave", "summary": "Only the memory controller initiates; RDRAMs answer with data packets. The narrow channel forces the controller to pipeline row-activate and column packets across devices on the chain to keep it busy." },
+    "discovery": { "approach": "Software ID registers", "summary": "At initialization the controller walks the channel, reads serial presence-detect, assigns each RDRAM its device ID by slot position and loads timing into mode registers. Nothing hot-plugs; the layout is known the moment the board is built." },
+    "flow": { "approach": "None", "summary": "No ready line and no credits, as with DDR: the controller owns all scheduling and must honor each device's timing registers. Correctness and throughput are the controller's problem; the channel simply carries packets in both directions on the controller's clock." },
+    "error": { "approach": "None", "summary": "The channel defined no parity or CRC on data. ECC existed only as a system option on 18-bit channels; the 16-bit modules most desktops bought had none, so a flipped bit went straight to the CPU or framebuffer." },
+    "timing": { "approach": "Common clock", "summary": "The controller forwards the clock down the channel and each RDRAM's DLL aligns its I/O to it on both edges (DDR). That shared, forwarded discipline is what let 16 lines carry what SDRAM needed 64 lines and a DIMM socket to carry." },
+    "tunneling": { "approach": "None", "summary": "One purpose: reads and writes against physical addresses. Even the Intel chipsets that translated SDRAM traffic (the 820's MTH) had to make SDRAM look like Rambus packets — and that translator was what Intel recalled in May 2000." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Flat physical memory to the operating system; the i820/i850 chipsets hid the packetized channel entirely. Software never saw a packet — which is why the fight over RDRAM was fought with purchase orders and lawsuits, not drivers." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "title": "One Direct Rambus channel: controller, RIMMs, termination",
+    "nodes": [
+      { "label": "Memory controller", "sub": "forwards the clock, sends request packets" },
+      { "label": "RIMM slot 1", "sub": "PC800 RDRAM, 16-bit" },
+      { "label": "RIMM slot 2", "sub": "PC800 RDRAM, 16-bit" },
+      { "label": "Continuity RIMM", "sub": "no chips — carries the termination resistors" }
+    ],
+    "notes": ["Every slot filled is not optional: the termination at the end of the chain is what absorbs the reflections on 800 MT/s single-ended signalling."]
+  },
+  "tryIt": {
+    "intro": "RDRAM left PCs two decades ago; what you can do today is prove your machine has none and redo the channel arithmetic that made Intel bet on it.",
+    "steps": [
+      { "os": "windows", "title": "Confirm no RIMMs are present", "cmd": "Get-CimInstance Win32_PhysicalMemory | Format-Table Manufacturer, PartNumber, Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType -Auto", "expect": "Two rows of type `26` (DDR4 DIMMs) on this desktop. RDRAM would report SMBIOS type 16 — and a 1999-2002 RIMM board predates this whole API." },
+      { "os": "any", "title": "Redo the PC800 arithmetic", "do": "Multiply the channel out: 400 MHz x 2 edges x 2 bytes.", "expect": "1.6 GB/s per channel — exactly what Intel's i820 boards quoted, and half of the 3.2 GB/s the i850 delivered when the Pentium 4 launched in November 2000." },
+      { "os": "any", "title": "See the chain in a board photo", "do": "Look at any photo of a 1999-2002 Pentium III/4 motherboard with RIMMs (retro-PC sites and auction listings have plenty): memory sits in 2-4 closely spaced vertical slots, every one filled.", "expect": "All slots populated with no gaps — the last one is a blank-looking continuity RIMM, because an empty slot would terminate the channel wrong." }
+    ]
+  },
+  "prompts": [
+    "Why did Rambus bet on a narrow, fast, terminated channel while DDR widened the bus — and which bet does today's silicon use?",
+    "What did the i820's MTH translate, and why did its 2000 recall matter more than the chipset's delays?",
+    "Compare RDRAM's packetized commands with DDR's activate/read/write command bus: pins, latency, scheduling freedom."
+  ],
+  "related": ["ddr", "gddr", "lpddr", "hbm"],
+  "references": [
+    { "label": "RDRAM — Wikipedia", "url": "https://en.wikipedia.org/wiki/RDRAM" },
+    { "label": "Rambus: RDRAM memory architecture", "url": "https://www.rambus.com/memory-interface-chips/rdram-memory-architecture/" }
+  ]
+}

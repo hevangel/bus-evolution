@@ -1,0 +1,78 @@
+{
+  "id": "isdn",
+  "name": "ISDN (Integrated Services Digital Network)",
+  "short": "ISDN",
+  "family": "telecom",
+  "lineage": "isdn",
+  "core": false,
+  "year": 1988,
+  "status": "obsolete",
+  "statusNote": "Withdrawn nearly everywhere: AT&T stopped in 2021, Deutsche Telekom by 2020-22, Verizon by 2026",
+  "type": "Circuit-switched digital local loop: 64 kb/s B channels plus an out-of-band packet-signalling D channel",
+  "width": "BRI: two 64 kb/s B channels + one 16 kb/s D channel (144 kb/s user rate in 192 kb/s line frames)",
+  "pins": "One twisted pair from the exchange to the NT1 (U interface, 2B1Q at 160 kb/s). The NT1 feeds a passive four-wire S/T bus (RJ-45 pins 3-6) on which up to eight terminals share the D channel. PRI lands on a T1 (RJ48C) or E1 (120-ohm pair or 75-ohm coax).",
+  "domains": ["wan"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 0.128, "peakOneWay": 1.472, "note": "Usable payload across all B channels, per direction. BRI: 2 x 64 = 128 kb/s with both B channels bonded (the line itself carries 144 kb/s: 2B+D). US/Japan PRI: 23B+D on a T1 = 1.472 Mb/s usable; Europe's 30B+2D variant carries 1.92 Mb/s usable on a 2.048 Mb/s E1. Years are of the first public service: NTT's INS-Net 64 and INS-Net 1500, both April 1988" },
+  "versions": [
+    { "year": 1988, "label": "BRI · 2B+D · 128 kb/s bonded", "oneWay": 0.128 },
+    { "year": 1988, "label": "PRI · 23B+D · 1.472 Mb/s usable", "oneWay": 1.472 }
+  ],
+  "mentalModel": "Two clean 64 kb/s digital phone lines and a signalling side-channel to the exchange on the same copper pair the analog phone used: calls are set up with data messages (Q.931) instead of tones, and the B channels can be bonded into one 128 kb/s pipe for data.",
+  "whyInvented": "By the 1980s the telephone core was digital end to end except the last mile, where analog phones and modems wasted a digital plant's clarity. ISDN (CCITT I-series, work begun 1980, published in stages in the Red Book of 1984 and the Blue Book of 1988) digitized the local loop so one pair carried two voice/data channels plus signalling.",
+  "coreTradeoff": "Guaranteed 64 kb/s digital channels and fast message-based call setup, paid for with telco-managed complexity (NT1 boxes, SPIDs, TEIs) and a rate fixed at the DS0 — 128 kb/s bonded, which a single ADSL rung buried almost overnight.",
+  "aiAngle": "ISDN is where today's habits were rehearsed: out-of-band control prefigures SIP and SS7, BONDING and Multilink PPP prefigure channel bonding, and ATM cells were invented for broadband-ISDN. Payment terminals once spoke X.25 over the D channel (X.31) in a handful of countries.",
+  "solved": "Brought the digital network to the customer's wiring: end-to-end 64 kb/s channels and message-based call control on one existing pair.",
+  "changed": "Moved signalling out of the voice channel: a dedicated D channel sets calls up with packets while B channels carry the payload.",
+  "aged": "Gone completely: at its peak it ran some 25 million channels, but every ISDN line has now been retired — its signalling discipline survives in SIP and SS7.",
+  "problems": {
+    "physical": { "approach": "Multi-level (PAM)", "summary": "The U interface sends 2B1Q: four line levels carrying two bits per symbol at 80 kBd, 160 kb/s over one pair with echo cancellation. The S/T bus uses pseudo-ternary AMI on two pairs (transmit, receive), 192 kb/s line rate carrying the 144 kb/s user rate." },
+    "framing": { "approach": "Flags & escaping", "summary": "On the D channel, LAPD (Q.921) frames data like HDLC: flag 0x7E, bit stuffing, an address field carrying SAPI and TEI, and an FCS. The B channels have no framing of their own — the physical layer hands over a clean 64 kb/s stream and Q.931 merely opens the pipe." },
+    "topology": { "approach": "Multidrop", "summary": "Up to eight terminals tap one passive S/T bus behind the NT1 (I.430). The exchange sees a single line; terminals are told apart by a TEI the network assigns dynamically over LAPD." },
+    "access": { "approach": "CSMA/CD", "summary": "Only the D channel is contended. A terminal counts ones on the echoed D bits and may claim the channel only after seeing enough of them (its priority class); while transmitting it watches the echo, and one that sent 1 but reads 0 yields and retries. B channels need no arbitration — Q.931 grants each call its own 64 kb/s." },
+    "discovery": { "approach": "Network protocols", "summary": "The network assigns each terminal a TEI over LAPD; North American lines also require SPIDs typed into each device so the switch knows which features to attach. Call addresses are ordinary E.164 phone numbers carried in Q.931 SETUP messages on the D channel." },
+    "flow": { "approach": "Sliding window", "summary": "LAPD acknowledges numbered I-frames with a window of 7 (127 with extended numbering). B-channel data has no link-level flow control; bonding modes (BONDING, Multilink PPP) add sequence handling across both B channels themselves." },
+    "error": { "approach": "CRC + retransmit", "summary": "LAPD carries FCS-16 and retransmits lost frames (REJ/SREJ). The B channel is a bare 64 kb/s circuit — the digital loop is clean enough for voice and fax as-is, and data users ran V.120 or end-to-end checks of their own." },
+    "timing": { "approach": "Common clock", "summary": "The exchange clock reaches every terminal through the NT1: 4,000 fixed 48-bit frames per second with B1, B2 and D slots interleaved. Each call's 64 kb/s is clocked by the network end to end, which is why bonded B channels stay bit-aligned." },
+    "tunneling": { "approach": "Time-division", "summary": "Each 250 microsecond frame interleaves two B-channel bytes, the D bit and overhead, so one pair carries two calls and the signalling at once; PRIs scale the trick to 23B+D on T1 or 30B+2D on E1. X.25 rode the D channel for POS terminals (X.31) and AO/DI always-on access." },
+    "software": { "approach": "Application library", "summary": "Applications reached ISDN through CAPI (a common driver API), NDIS WAN miniports with AT-style commands, or vendor card SDKs. The Linux kernel's ISDN subsystem was removed in 2026; Windows still ships the WAN Miniports PPP left behind." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The I.430 frame: two calls and the signalling, interleaved",
+    "rows": [
+      {
+        "name": "S/T bus frame · 48 bits every 250 µs · repeats 4,000 times a second",
+        "fields": [
+          { "label": "B1", "size": "8 + 8 bits (two slots)", "w": 16, "role": "data" },
+          { "label": "B2", "size": "8 + 8 bits (two slots)", "w": 16, "role": "data" },
+          { "label": "D", "size": "4 bits (16 kb/s)", "w": 4, "role": "control" },
+          { "label": "Framing, echo & DC", "size": "12 bits: F, FA, L, E x4, A, N, M, S", "w": 12, "role": "timing" }
+        ]
+      }
+    ],
+    "notes": ["Line rate 192 kb/s; user payload 2B+D = 144 kb/s. The four E bits echo the D bits back to every terminal, which is how the eight terminals on the passive bus arbitrate the D channel."]
+  },
+  "tryIt": {
+    "intro": "ISDN hardware is extinct on desks, but a complete D-channel trace is downloadable, and the call-control standard is free from the ITU.",
+    "steps": [
+      { "os": "windows", "title": "Look for ISDN devices", "cmd": "Get-PnpDevice -PresentOnly | Where-Object { $_.FriendlyName -match 'ISDN' } | Format-Table Status, Class, FriendlyName", "expect": "No rows on this machine — the output is empty. An ISDN card would appear here as an entry such as `AVM ISDN-Controller` under the Net class." },
+      { "os": "any", "title": "Read a D-channel trace", "do": "Download `toshiba.general.gz` from the Wireshark SampleCaptures page (wiki.wireshark.org/SampleCaptures, ISDN section) and open it in Wireshark.", "expect": "Alongside Ethernet and PPP you get LAPD-encapsulated frames: Q.931 SETUP, CALL PROC, ALERTING and CONNECT — a phone call made of packets." },
+      { "os": "any", "title": "Get the call-control standard", "do": "Download ITU-T Q.931 from itu.int (recommendations are free) and skim the message list and the call-clearing causes.", "expect": "The message names read like a call's life story — SETUP, CALL PROCEEDING, ALERTING, CONNECT, DISCONNECT, RELEASE — with numbered causes such as `No route to destination`." }
+    ]
+  },
+  "prompts": [
+    "Compare ISDN's D-channel signalling with SS7 and SIP: what does out-of-band control buy over in-band tones?",
+    "Why does bonding two 64 kb/s B channels need sequence handling (BONDING or Multilink PPP) at all?",
+    "ISDN delivered 128 kb/s over copper in 1988 — why did ADSL beat it by a factor of 60 on the same pair in 1999?"
+  ],
+  "related": ["dialup", "x25", "dsl", "atm"],
+  "references": [
+    { "label": "ISDN — Wikipedia (deployment history, BRI/PRI channel structure)", "url": "https://en.wikipedia.org/wiki/ISDN" },
+    { "label": "ITU-T Q.931: ISDN user-network interface layer 3 specification", "url": "https://www.itu.int/rec/T-REC-Q.931" },
+    { "label": "ITU-T I.430: Basic user-network interface — Layer 1 specification", "url": "https://www.itu.int/rec/T-REC-I.430" }
+  ]
+}

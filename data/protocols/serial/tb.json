@@ -1,0 +1,73 @@
+{
+  "id": "tb",
+  "name": "Thunderbolt / USB4",
+  "short": "Thunderbolt / USB4",
+  "family": "serial",
+  "lineage": "tb",
+  "core": true,
+  "year": 2011,
+  "status": "current",
+  "statusNote": "Mainstream on laptops, docks and eGPUs; 80 Gb/s USB4 v2 / Thunderbolt 5 silicon shipping since 2023-2024",
+  "type": "Tunneled serial cable fabric",
+  "width": "2 high-speed lanes per direction",
+  "pins": "24-pin reversible USB-C connector: two differential TX/RX lane pairs, CC configuration pins, SBU sideband, VBUS power. Thunderbolt 1-2 used the Mini DisplayPort connector with the same four lanes.",
+  "domains": ["peripheral", "chassis"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "daisy-chain",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 20000, "peakOneWay": 80000, "note": "One cable, one direction: 2 lanes x 10 Gb/s at launch, 2 lanes x 40 Gb/s for USB4 v2 / Thunderbolt 5 (PAM-3), before DisplayPort and PCIe tunnel overhead" },
+  "versions": [
+    { "year": 2011, "label": "Thunderbolt 1 · 2 lanes x 10 Gb/s", "oneWay": 20000 },
+    { "year": 2013, "label": "Thunderbolt 2 · channel aggregation", "oneWay": 20000 },
+    { "year": 2015, "label": "Thunderbolt 3 · 2 lanes x 20 Gb/s", "oneWay": 40000 },
+    { "year": 2019, "label": "USB4 · Gen 3x2 · 40 Gb/s", "oneWay": 40000 },
+    { "year": 2022, "label": "USB4 v2 / Thunderbolt 5 · Gen 4 · 80 Gb/s", "oneWay": 80000 }
+  ],
+  "mentalModel": "One reversible cable acting as a virtual backplane: it tunnels PCIe, DisplayPort and USB traffic, and hands out power, all at once.",
+  "whyInvented": "Laptops got too thin for dedicated display, storage and expansion ports. Tunneling protocols over one high-speed cable solved the port-sprawl problem.",
+  "coreTradeoff": "Active retimers, stricter cable quality and DMA security concerns (an IOMMU is now mandatory), in exchange for one cable doing everything.",
+  "aiAngle": "Protocol tunneling is a core modern systems theme: reuse one optimized physical layer to carry wildly different traffic types — the same idea CXL applies inside the chassis.",
+  "solved": "Brought internal PCIe and DisplayPort bandwidth outside the chassis over one thin cable.",
+  "changed": "Unified external storage, eGPUs, displays and power delivery over one reversible connector.",
+  "aged": "Very well: merged into USB4, now the default expansion interface on laptops.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Two differential lane pairs per direction: 10-20 Gbaud NRZ with 64b/66b or 128b/132b coding through Thunderbolt 3 and USB4; the 80 Gb/s generation moves to PAM-3 at about 25.6 Gbaud to keep existing passive cables in spec." },
+    "framing": { "approach": "Preamble & length", "summary": "Every transport packet starts with a header that carries its length and routing path, so a router can forward it hop by hop; preambles train the receiver per packet burst." },
+    "topology": { "approach": "Daisy chain", "summary": "Devices chain up to six deep: each router passes traffic through to the next, and the host connection manager builds a path through the chain for every tunnel." },
+    "access": { "approach": "Switched fabric", "summary": "Every link serves exactly its two routers; the switch decision is made by each hop forwarding on the path tags written by the host's connection manager." },
+    "discovery": { "approach": "Auto-negotiation", "summary": "USB-C CC pins negotiate power, role and alternate mode; the sideband channel and link training settle speed, then the connection manager enumerates the daisy-chained routers and declares their tunnels." },
+    "flow": { "approach": "Credits", "summary": "Link-layer credits throttle each hop, and the connection manager additionally reserves bandwidth per tunnel so a large display transfer cannot starve a disk write." },
+    "error": { "approach": "CRC + retransmit", "summary": "CRC with link-layer packet retry through Thunderbolt 4 and USB4 v1; from the 80 Gb/s generation (USB4 v2 / Thunderbolt 5, PAM-3) a Reed-Solomon FEC repairs the small errors retry alone would turn into replays." },
+    "timing": { "approach": "Embedded clock", "summary": "Clock recovery from the data streams; isochronous DisplayPort traffic gets its guarantee from the connection manager's bandwidth reservation, not from the wire." },
+    "tunneling": { "approach": "Tunneling", "summary": "The defining feature: native PCIe, DisplayPort and USB3 packets are carried whole as payload of the link protocol, and USB4 adds host-to-host networking tunnels." },
+    "software": { "approach": "Memory-mapped registers", "summary": "The OS sees ordinary PCIe devices through the tunnel (with IOMMU protection mandatory), USB devices through xHCI, and the Thunderbolt/USB4 domain through a small driver stack that runs the connection manager." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "One cable, three tunnels",
+    "left": { "label": "Host", "sub": "connection manager + root router" },
+    "right": { "label": "Device or next hop", "sub": "router" },
+    "wires": [
+      { "label": "2 high-speed lane pairs", "dir": "both", "note": "10-40 Gb/s per lane per direction" },
+      { "label": "SBU sideband", "dir": "both" },
+      { "label": "CC pins (role, alt mode, power)", "dir": "right" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Any recent laptop is a working Thunderbolt/USB4 system; the software layers are visible from both PowerShell and Linux.",
+    "steps": [
+      { "os": "windows", "title": "Find the Thunderbolt/USB4 silicon", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'Thunderbolt|USB4'", "expect": "Entries like `Thunderbolt(TM) Controller` or a `USB4 Host Router`; an empty list on machines without the hardware." },
+      { "os": "linux", "title": "See what a chain reports", "cmd": "lsusb -t", "expect": "A tree of buses with speeds such as `5000M` or `10000M`; Thunderbolt docks appear here as USB4 hubs with their downstream ports." }
+    ]
+  },
+  "prompts": [
+    "Why did Thunderbolt force operating systems to take IOMMU/DMA security seriously?",
+    "Why does USB4 v2 / Thunderbolt 5 add Forward Error Correction at 80 Gb/s instead of relying only on retry?"
+  ],
+  "related": ["usb", "pcie1", "displayport", "ethernet", "firewire"],
+  "references": [
+    { "label": "Thunderbolt — Wikipedia", "url": "https://en.wikipedia.org/wiki/Thunderbolt_(interface)" },
+    { "label": "USB4 — Wikipedia", "url": "https://en.wikipedia.org/wiki/USB4" }
+  ]
+}

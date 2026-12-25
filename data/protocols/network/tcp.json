@@ -1,0 +1,108 @@
+{
+  "id": "tcp",
+  "name": "TCP (Transmission Control Protocol), with UDP for contrast",
+  "short": "TCP",
+  "family": "network",
+  "lineage": "tcp",
+  "core": true,
+  "year": 1974,
+  "status": "current",
+  "statusNote": "Carries most of the internet; every OS ships it, and QUIC now re-implements its ideas over UDP",
+  "type": "Connection-oriented, reliable, ordered byte stream between two sockets, tunneled inside IP",
+  "width": "Two unbounded byte streams (one per direction); segments to 64 KB before window scaling, sized by MSS (~1460 B on Ethernet)",
+  "pins": "No wires of its own: TCP is a software contract between endpoint kernels. It addresses peers by a 4-tuple of IP addresses and 16-bit port numbers and rides whatever link layer IP rides.",
+  "domains": ["wan", "lan"],
+  "signaling": "serial",
+  "media": ["copper", "fiber", "wireless"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 0.056, "peakOneWay": 100000, "note": "TCP defines no rate; this ladder is the typical network of each era — ARPANET's 56 kb/s trunks in 1974, then Ethernet. Real throughput is capped by the congestion window divided by round-trip time, which is why fast links need big windows and scaled options." },
+  "versions": [
+    { "year": 1974, "label": "Cerf & Kahn paper; RFC 675 · ARPANET 56 kb/s trunks", "oneWay": 0.056 },
+    { "year": 1981, "label": "RFC 791/793 · TCP/IP standardized", "oneWay": 0.056 },
+    { "year": 1988, "label": "Jacobson congestion control (BSD Tahoe) · Ethernet era", "oneWay": 10 },
+    { "year": 1995, "label": "Fast Ethernet era", "oneWay": 100 },
+    { "year": 1999, "label": "Gigabit era (window scaling, RFC 1323, essential)", "oneWay": 1000 },
+    { "year": 2002, "label": "10 GbE era (SACK, ECN widespread)", "oneWay": 10000 },
+    { "year": 2010, "label": "100 GbE era (CUBIC default; BBR appears 2016)", "oneWay": 100000 }
+  ],
+  "mentalModel": "A virtual cable between two programs: you write bytes in one end and they come out the other, in order and undamaged, no matter how many routers, retransmissions and rate changes happen in between. UDP is the same socket without the promises.",
+  "whyInvented": "ARPANET could lose, duplicate and reorder packets on any line, and applications had to cope one at a time. Cerf and Kahn's 1974 design, refined in RFC 793 (1981), moved the coping into one layer so the network below could stay dumb and unreliable.",
+  "coreTradeoff": "Reliability, ordering and congestion courtesy for everyone, paid for in latency: acknowledgements, head-of-line blocking and conservative window growth cap throughput, which is exactly why QUIC and RDMA exist.",
+  "aiAngle": "Every dataset download, checkpoint upload, API call and web dashboard for an AI system runs over TCP (or QUIC, its rework). Diagnosing a slow training-data pipeline means reading cwnd, RTT and retransmission counters, not link speed.",
+  "solved": "Made a lossy packet network usable as an ordered, reliable byte stream for every application at once.",
+  "changed": "Introduced the sliding window with congestion control: send only what the receiver's window and your inferred congestion window allow, then grow additively and back off multiplicatively on loss (Jacobson, 1988).",
+  "aged": "Extremely well: 50 years old and still the default; the 1981 header is unchanged, with options layered on (scaling, SACK, timestamps) and QUIC (RFC 9000, 2021) now carrying the same ideas over UDP with less head-of-line blocking.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "None of its own — TCP sees an abstract byte pipe. On a typical deployment the bits underneath are Ethernet's differential NRZ or PAM4 pairs; on another day they are fiber or radio, and TCP neither knows nor cares." },
+    "framing": { "approach": "Preamble & length", "summary": "A segment is a 20-byte TCP header plus payload; its length comes from the IP Total Length field, not from TCP. There are no message boundaries at all — a 'frame' is just a numbered slice of one endless byte stream. Sequence numbers both order and deduplicate it." },
+    "topology": { "approach": "Point-to-point", "summary": "Exactly two sockets per connection, addressed by IP and port. Between them lies any switched fabric of routers, but TCP only ever speaks to its far endpoint; multipath, reroutes and topology changes are invisible." },
+    "access": { "approach": "None (point-to-point)", "summary": "Two ends, no medium to arbitrate — the layers below decide that. What TCP does add is social access control: the congestion window throttles every flow so millions of connections share router buffers without one starve-merchant winning." },
+    "discovery": { "approach": "Auto-negotiation", "summary": "The three-way handshake opens in both directions: SYN, SYN-ACK, ACK, each carrying capability options — MSS, window scale, SACK-permitted, timestamps. Both ends state what they support and proceed with the common subset; there is no enumeration beyond 'is anything listening on that port'." },
+    "flow": { "approach": "Sliding window", "summary": "The receiver advertises free buffer space in every segment; the sender keeps only that many unacknowledged bytes in flight, advancing the window as ACKs arrive. Window scaling (RFC 1323) multiplies the 16-bit field up to 1 GB, which long fast paths need; UDP offers none of this — fire and forget." },
+    "error": { "approach": "Checksum", "summary": "A 16-bit ones'-complement checksum over header, data and pseudo-header catches corruption — weak by modern standards, which is why TCP used to rely on link CRCs too. A bad segment is dropped; the missing ACK (or SACK gap) triggers retransmission from the sender's queue. UDP computes the same checksum but discards, never resends." },
+    "timing": { "approach": "No guarantees", "summary": "Delivery is reliable and ordered but its arrival time is whatever the network gives — TCP guarantees correctness, never latency or bandwidth. Timestamps (RFC 1323) measure RTT for RTO calculation; that is measurement, not a promise." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "16-bit port numbers tag each stream, so one machine multiplexes thousands of conversations over one IP address; the 4-tuple identifies each. QUIC inverts the trick: it tunnels a TCP-like stream layer inside UDP datagrams so streams can multiplex without head-of-line blocking." },
+    "software": { "approach": "Kernel network stack", "summary": "Applications call socket APIs — connect, send, recv — and the kernel owns sequence numbers, timers and buffers. The NIC DMAs segments into ring buffers; offloads (checksum, segmentation) push parts of the stack back into hardware." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "Where a TCP segment lives: one Ethernet frame, one IP packet, one TCP header",
+    "rows": [
+      {
+        "name": "Ethernet II header",
+        "fields": [
+          { "label": "Destination MAC", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "Source MAC", "size": "6 B", "w": 2, "role": "addr" },
+          { "label": "EtherType 0x0800 (IPv4)", "size": "2 B", "w": 1, "role": "control" }
+        ]
+      },
+      {
+        "name": "IPv4 header (delimits the segment)",
+        "fields": [
+          { "label": "Ver/IHL + DSCP", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Total Length", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "ID / flags / fragment offset", "size": "4 B", "w": 2, "role": "control" },
+          { "label": "TTL + protocol 6 (TCP) or 17 (UDP)", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Header checksum", "size": "2 B", "w": 1, "role": "error" },
+          { "label": "Source IP", "size": "4 B", "w": 2, "role": "addr" },
+          { "label": "Destination IP", "size": "4 B", "w": 2, "role": "addr" }
+        ]
+      },
+      {
+        "name": "TCP header",
+        "fields": [
+          { "label": "Source port", "size": "2 B", "w": 1, "role": "addr" },
+          { "label": "Destination port", "size": "2 B", "w": 1, "role": "addr" },
+          { "label": "Sequence number", "size": "4 B", "w": 2, "role": "id" },
+          { "label": "Acknowledgment number", "size": "4 B", "w": 2, "role": "id" },
+          { "label": "Data offset + flags (SYN, ACK, FIN, PSH...)", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Receive window", "size": "2 B", "w": 1, "role": "control" },
+          { "label": "Checksum", "size": "2 B", "w": 1, "role": "error" },
+          { "label": "Options (MSS, scaling, SACK, timestamps)", "size": "0–40 B", "w": 2, "role": "control" },
+          { "label": "Payload (stream slice)", "size": "0– MSS B", "w": 4, "role": "data" }
+        ]
+      }
+    ],
+    "notes": ["UDP replaces the bottom row with 8 bytes: source port, destination port, length, checksum — and no sequence, acknowledgement or window. Everything TCP promises lives in those absent fields."]
+  },
+  "tryIt": {
+    "intro": "TCP is the easiest protocol of all to observe: every machine runs dozens of connections right now.",
+    "steps": [
+      { "os": "windows", "title": "List live connections as 4-tuples", "cmd": "Get-NetTCPConnection -State Established | Select-Object -First 10 LocalAddress,LocalPort,RemoteAddress,RemotePort", "expect": "Ten rows of IP:port pairs — each one a complete TCP connection identified by its 4-tuple." },
+      { "os": "windows", "title": "Test a port the way TCP does", "cmd": "Test-NetConnection example.com -Port 443", "expect": "`TcpTestSucceeded : True` — the three-way handshake to that port completed; a firewall drop instead times out." },
+      { "os": "linux", "title": "Read the congestion controller's state", "cmd": "ss -tin state established", "expect": "Per-socket lines like `cubic wscale:7,7 rto:204 rtt:4.5/9 ... cwnd:10 ...` — the algorithm, smoothed RTT and congestion window of every live connection. `ss` ships with iproute2." },
+      { "os": "linux", "title": "Count retransmissions since boot", "cmd": "nstat -az TcpRetransSegs", "expect": "A counter line `TcpRetransSegs <n>` — every segment the checksum caught and the timers resent." }
+    ]
+  },
+  "prompts": [
+    "Why does a 100 Gb/s link across the ocean need window scaling, and what throughput does a 64 KB window allow at 100 ms RTT?",
+    "Explain additive-increase/multiplicative-decrease: why is backing off by half on loss stable while growing by one segment per RTT is fair?",
+    "What does QUIC fix by moving TCP's ideas from the kernel into user-space UDP, and what does it pay?"
+  ],
+  "related": ["ethernet", "wifi", "infiniband", "ppp", "roce"],
+  "references": [
+    { "label": "RFC 9293: TCP Specification (2022)", "url": "https://www.rfc-editor.org/rfc/rfc9293" },
+    { "label": "Transmission Control Protocol — Wikipedia", "url": "https://en.wikipedia.org/wiki/Transmission_Control_Protocol" }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "uwb",
+  "name": "UWB (IEEE 802.15.4a/4z)",
+  "short": "UWB",
+  "family": "wireless",
+  "lineage": "uwb",
+  "core": false,
+  "year": 2002,
+  "status": "niche",
+  "statusNote": "Ranging hardware in flagship phones, tags and car keys since 2019; the 480 Mb/s data era died in 2009",
+  "type": "Ultra-wideband radio: nanosecond impulses (or hopped OFDM) under a -41.3 dBm/MHz mask from 3.1 to 10.6 GHz",
+  "width": "One 499.2 MHz channel at a time, half-duplex",
+  "pins": "No connector: a wideband antenna plus a single UWB transceiver chip; in phones it hangs off the host over SPI/UART (Qorvo DW3xxx, NXP Trimension) and Android reaches it through the UCI interface.",
+  "domains": ["peripheral", "lan"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 100, "peakOneWay": 480, "note": "One link. Years mark the fastest UWB silicon of the year: XtremeSpectrum's four-chip Trinity set, announced June 2002 and shipped to OEMs as evaluation kits, ran 100 Mb/s; WiMedia MB-OFDM reached retail in September 2007 with the first Certified Wireless USB kit (IOGEAR GUWH104K, 480 Mb/s PHY). WiMedia's planned second generation (1024-1320 Mb/s PHY rates) never shipped; the alliance wound down in March 2009. The 802.15.4z ranging chips that inherited the field run at 6.8 or 7.8 Mb/s, on purpose." },
+  "versions": [
+    { "year": 2002, "label": "Trinity (XtremeSpectrum) impulse radio · 100 Mb/s", "oneWay": 100 },
+    { "year": 2007, "label": "WiMedia MB-OFDM (ECMA-368) · 480 Mb/s", "oneWay": 480 }
+  ],
+  "mentalModel": "Not a tuned channel but a shout spread over gigahertz: nanosecond-scale pulses sit below the noise floor of every narrower radio, and the receiver timestamps their arrival to a fraction of a nanosecond. One nanosecond of clock error is about 30 cm of range error, which is the entire point.",
+  "whyInvented": "Impulse radios had waited decades for permission; the FCC's February 14, 2002 Report and Order opened 3.1-10.6 GHz for unlicensed UWB at -41.3 dBm/MHz and started a land rush. Two camps formed for data: XtremeSpectrum/Motorola's single-band DS-UWB and Intel/TI's multiband OFDM (WiMedia), which won the IEEE vote, shipped Wireless USB, and then lost the market to USB 3 and Wi-Fi. The IEEE's data effort (802.15.3a) dissolved in 2006, but 802.15.4a (2007) wrote UWB into the low-rate WPAN standard with ranging as a first-class capability — the lineage 802.15.4z hardened in 2020, and the FiRa Consortium (founded August 2019) turned into phone-grade products, starting with Apple's U1 in September 2019.",
+  "coreTradeoff": "Centimetre-grade distance measurement through a signal other radios dismiss as noise, paid for with tens of metres of range, a strict power mask, and a first commercial life that died when plain megabits was the goal.",
+  "aiAngle": "Indoor positioning is the use case: UWB hands the software a measured distance (or a synchronized-anchor TDoA fix) instead of raw signal strength, so tracking, keyless entry and Find-My-style precision finding become constraint problems over clean geometry rather than noise regression.",
+  "solved": "Gave short-range radio a way to measure distance directly by timing pulses instead of guessing from signal strength.",
+  "changed": "Legalised gigahertz-wide transmission at powers other radios treat as noise, and made secure timestamps part of the PHY: the 802.15.4z scrambled timestamp sequence comes from AES-128 so an attacker cannot forge the time of flight.",
+  "aged": "Twice: the data era (100-480 Mb/s) was over by 2009, and the standard was reborn after 2019 as a ranging sensor — slower than its first incarnation, and successful because of it.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "802.15.4 HRP sends nanosecond-scale BPM/BPSK pulses across a 499.2 MHz channel; commercial gear uses channels 5 (6489.6 MHz) and 9 (7987.2 MHz), all under -41.3 dBm/MHz. WiMedia's MB-OFDM instead hopped a 528 MHz-wide OFDM signal across band groups." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "An HRP frame opens with a sync field and a start-of-frame delimiter whose first pulse is the RMARKER, the instant the receiver timestamps. 802.15.4z adds a scrambled timestamp sequence (STS): a pseudorandom, AES-128-generated pulse pattern of 32-2048 symbols that only the two ranging partners can predict." },
+    "topology": { "approach": "Point-to-point", "summary": "A ranging session is a controller–controlee pair. Site-wide positioning adds a star of fixed anchors for downlink TDoA, where the tag transmits blindly and the synchronized anchors compare arrival times." },
+    "access": { "approach": "CSMA/CA", "summary": "The 802.15.4 MAC backs off randomly before transmitting (slotted or unslotted CSMA-CA) and can reserve guaranteed time slots in beaconed PANs; FiRa's scheduling keeps ranging rounds and the BLE coordination channel from colliding with application traffic." },
+    "discovery": { "approach": "Network protocols", "summary": "802.15.4 itself has beacon scans and association, but phones discover UWB peers over Bluetooth LE: the advertisement carries the session parameters — channel, preamble code, STS key — and both sides then start the UWB session in step." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Each MAC frame may request an immediate ACK, and a ranging exchange is stop-and-wait by construction: poll, response, final, each one timestamped, never more than one in flight per measurement." },
+    "error": { "approach": "CRC (detect only)", "summary": "A 16-bit CRC (FCS) protects each frame; 802.15.4z adds an optional BCH code to the HRP PHY. The MAC retries a frame a few times, and ranging precision comes from averaging many exchanges, not from any correction code." },
+    "timing": { "approach": "Time-synchronized", "summary": "The whole point: single- or double-sided two-way ranging (SS-TWR/DS-TWR) turns round-trip time into distance, and downlink TDoA needs anchors sharing one clock. The STS exists because a predictable timestamp is forgeable — replay defence here is a PHY feature." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Frames carry PAN IDs and 16-bit short addresses; the UWB link itself carries ranging rounds and small application payloads, while session setup and results travel over the BLE side channel." },
+    "software": { "approach": "Application library", "summary": "Phones expose the chip through the UCI command set (Android's android.uwb HAL; Apple's NearbyInteraction); embedded ranging is an SDK around Qorvo DW3xxx or NXP parts, configured into FiRa sessions rather than driven frame by frame." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "An 802.15.4z HRP ranging frame (SP2 order)",
+    "rows": [
+      { "name": "Ranging frame with STS", "fields": [
+        { "label": "SYNC + SFD · RMARKER", "size": "preamble + start-of-frame delimiter", "w": 3, "role": "timing" },
+        { "label": "STS (AES-128 scrambled)", "size": "32-2048 symbols", "w": 4, "role": "id" },
+        { "label": "PHR", "size": "header", "w": 2, "role": "control" },
+        { "label": "RMARKER", "size": "timestamp point", "w": 1, "role": "timing" },
+        { "label": "Payload", "size": "up to 127 octets", "w": 4, "role": "data" },
+        { "label": "FCS", "size": "2 octets", "w": 1, "role": "error" }
+      ] }
+    ],
+    "notes": ["Commercial devices use channels 5 (6489.6 MHz) and 9 (7987.2 MHz), each 499.2 MHz wide; the RMARKERs are what the receiver timestamps, and 1 ns of error is about 30 cm of range.", "The STS position varies by ranging mode: it can also ride after the payload, or be the whole frame (SP3, no payload at all) — an attacker who cannot predict it cannot fake a shorter flight time."]
+  },
+  "tryIt": {
+    "intro": "Desktops have no UWB silicon, so the honest checks are a phone with a U-series chip and the PC's report of finding nothing.",
+    "steps": [
+      { "os": "windows", "title": "Look for UWB hardware", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'UWB|Ultra Wideband'", "expect": "Empty on an ordinary desktop — this Windows 11 machine returns no rows. Only a UWB developer card (USB or M.2) would appear here; phones do their UWB through their own HAL, not through Windows." },
+      { "os": "any", "title": "Try precision finding", "do": "With a U1-equipped iPhone (11 or newer) or a Galaxy S21+ and an AirTag or SmartTag+, open the finder (Find My > Items > Find; SmartThings Find), walk a few metres away, then sweep the phone slowly around you.", "expect": "A distance readout that updates in decimetres and an on-screen arrow that snaps toward the tag as the phone sweeps — the measured part is the UWB round-trip time; Bluetooth alone only ever says warmer or colder." }
+    ]
+  },
+  "prompts": [
+    "Why can UWB report range to about 10 cm when Bluetooth RSSI cannot manage better than a few metres?",
+    "Which distance-manipulation attacks does the scrambled timestamp sequence stop, and what does double-sided ranging add?",
+    "Why did 480 Mb/s Wireless USB lose to USB 3 and Wi-Fi Direct, and what kept the silicon alive afterwards?"
+  ],
+  "related": ["nfc", "rfid", "bluetooth", "usb"],
+  "references": [
+    { "label": "FCC 02-48: First Report and Order on ultra-wideband transmission systems (February 14, 2002)", "url": "https://docs.fcc.gov/public/attachments/FCC02-48A1.pdf" },
+    { "label": "IEEE Std 802.15.4z-2020 (Enhanced Ultra Wideband and ranging)", "url": "https://standards.ieee.org/ieee/802.15.4z/10230/" },
+    { "label": "Ultra-wideband — Wikipedia", "url": "https://en.wikipedia.org/wiki/Ultra-wideband" }
+  ]
+}

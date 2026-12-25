@@ -1,0 +1,80 @@
+{
+  "id": "midi",
+  "name": "MIDI (Musical Instrument Digital Interface)",
+  "short": "MIDI",
+  "family": "board",
+  "core": false,
+  "year": 1983,
+  "status": "current",
+  "statusNote": "Every music device since the 1980s; MIDI 2.0 (2020) rides on USB",
+  "type": "Asynchronous serial event stream over an isolated current loop",
+  "width": "1 bit at a time, 31,250 bit/s; bytes are 10 bits on the wire",
+  "pins": "5-pin DIN connector, of which three pins are used: pin 4 and 5 carry the 5 mA current loop, pin 2 is shield/ground on the source only. The receiver side is isolated behind an opto-coupler.",
+  "domains": ["peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "daisy-chain",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.03125, "peakOneWay": 0.03125, "note": "MIDI 1.0's wire has one fixed rate and has never changed. MIDI 2.0 (2020) defines no wire of its own: it runs over USB, Ethernet or PCIe, and those links set the ceiling." },
+  "versions": [
+    { "year": 1983, "label": "MIDI 1.0 · 31,250 bit/s current loop · unchanged since", "oneWay": 0.03125 }
+  ],
+  "mentalModel": "A player-piano roll sent over a wire: MIDI carries events (note on, note off, pedal down), never sound. The 1983 link is one slow serial line with a current loop for isolation; MIDI 2.0 is the same message model on USB.",
+  "whyInvented": "Before 1983, every synth vendor had its own incompatible control interface, so playing two keyboards together meant custom adapters. Dave Smith and Ikutaro Kakehashi pushed a single spec that all manufacturers agreed to royalty-free.",
+  "coreTradeoff": "A fixed, dead-simple 31.25 kb/s link that any 1980s microcontroller could drive, in exchange for bandwidth so tight that chord dumps cause audible delays and only three bytes fit per millisecond.",
+  "aiAngle": "Every DAW, virtual instrument and MIDI controller you use still speaks the 1983 event model; if you build anything that touches music software, you will parse these status bytes eventually.",
+  "solved": "Let any keyboard from any vendor control any synthesizer through one cable and one message format.",
+  "changed": "Standardized musical performance as discrete events with channels, so one wire could drive a whole studio of instruments.",
+  "aged": "Very well: the 31,250 bit/s wire and the byte layout have not moved in 40 years. The current loop became USB, and MIDI 2.0 (2020) adds resolution and capability exchange on faster transports without breaking old gear.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Not a voltage at all: the sender drives a 5 mA current loop, logic 0 being current on, and the receiver reads it through an opto-isolator. Isolation kills the ground loops that plague audio rigs." },
+    "framing": { "approach": "Start & stop bits", "summary": "Each byte is 1 start + 8 data + 1 stop at 31,250 bit/s (+/-1%). A message is a status byte (bit 7 set) followed by one or two data bytes (bit 7 clear); running status omits repeated status bytes." },
+    "topology": { "approach": "Daisy chain", "summary": "Instruments have IN, OUT and THRU jacks; THRU repeats what arrived at IN, so a keyboard can chain to several synths. Each link is point-to-point and isolated, so the chain can be arbitrarily long." },
+    "access": { "approach": "None (point-to-point)", "summary": "Each cable has exactly one talker at its OUT end and one listener at its IN end. There is no arbitration and no collision - the sender just streams events." },
+    "discovery": { "approach": "Fixed addresses", "summary": "No enumeration. A device listens on one of 16 channel numbers set by its front panel. SysEx identity messages exist, but you must broadcast them and hope the device answers." },
+    "flow": { "approach": "None", "summary": "There is no handshake or backpressure. The receiver must consume about 3,125 bytes per second or events pile up; fast chord dumps over a daisy chain are the classic way to hear this limit." },
+    "error": { "approach": "None", "summary": "No parity, no checksum, no retransmit. The only safety is the stop bit framing check, and the standard's response to corruption is to drop the event and move on - silence beats a stuck note." },
+    "timing": { "approach": "No guarantees", "summary": "Events take effect when they arrive. MIDI Beat Clock (24 pulses per quarter note) and MIDI Time Code exist, but they are payloads on the same slow link, not a scheduling mechanism." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The 4-bit channel field in every status byte multiplexes 16 independent streams of events over one wire, which is how one keyboard drives a whole rack." },
+    "software": { "approach": "Media framework", "summary": "Operating systems run a MIDI stack: Windows MIDI services or Core Audio list ports and timestamp events, applications open a port and read event buffers, and USB-MIDI class devices plug into the same API." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "MIDI bytes: how a Note-On message rides the 10-bit wire frame",
+    "rows": [
+      { "name": "Wire frame, per byte", "fields": [
+        { "label": "Start bit (0)", "size": "1 bit", "w": 1, "role": "control" },
+        { "label": "Data byte, LSB first", "size": "8 bits", "w": 8, "role": "data" },
+        { "label": "Stop bit (1)", "size": "1 bit", "w": 1, "role": "control" }
+      ] },
+      { "name": "Status byte, e.g. Note-On on channel 1", "fields": [
+        { "label": "Bit 7 = 1 marks status", "size": "1 bit", "w": 1, "role": "control" },
+        { "label": "Message type (1000 = Note-On, 1100 = CC ...)", "size": "3 bits", "w": 3, "role": "control" },
+        { "label": "Channel 0-15", "size": "4 bits", "w": 4, "role": "id" }
+      ] },
+      { "name": "Data byte, e.g. note number 60", "fields": [
+        { "label": "Bit 7 = 0 marks data", "size": "1 bit", "w": 1, "role": "control" },
+        { "label": "Value, 0-127", "size": "7 bits", "w": 7, "role": "data" }
+      ] }
+    ],
+    "notes": ["A Note-On is three bytes: 0x90, note, velocity. The bit-7 rule lets a receiver resync anywhere in a stream: status bytes always have bit 7 set, data bytes never do."]
+  },
+  "tryIt": {
+    "intro": "MIDI hardware is cheap and the OS support is built in. A USB keyboard makes every step below trivially real.",
+    "steps": [
+      { "os": "windows", "title": "Look for MIDI devices", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'MIDI'", "expect": "With a USB keyboard or audio interface attached, its name appears, for example `USB Midi Keyboard`. Without one the list may be empty." },
+      { "os": "linux", "title": "List MIDI ports through ALSA", "cmd": "amidi -l", "expect": "Rows like `hw:0,0,0    Midi Through Port-0` - install alsa-utils if the tool is missing. A USB keyboard adds a port named after the device." },
+      { "os": "any", "title": "Watch the bytes", "cmd": "amidi -p hw:0,0,0 -d", "expect": "Each key press dumps hex like `90 3c 64` (Note-On, note 60, velocity 100) and release dumps `80 3c 00` - the 1983 format on a 2020s device." }
+    ]
+  },
+  "prompts": [
+    "Why does MIDI use a current loop with opto-isolation instead of RS-232-style voltages?",
+    "How does the bit-7 status/data rule let a receiver recover sync in the middle of a byte stream?",
+    "What problems of MIDI 1.0 (7-bit values, one channel voice per note, no bandwidth negotiation) does MIDI 2.0 over USB actually fix?"
+  ],
+  "related": ["uart", "usb", "i2s", "soundwire"],
+  "references": [
+    { "label": "MIDI 1.0 Detailed Specification — MIDI Association", "url": "https://midi.org/midi-1-0-detailed-specification" },
+    { "label": "MIDI — Wikipedia", "url": "https://en.wikipedia.org/wiki/MIDI" }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "id": "scsi",
+  "name": "Parallel SCSI (Small Computer System Interface)",
+  "short": "SCSI",
+  "family": "storage",
+  "lineage": "scsi",
+  "core": false,
+  "year": 1981,
+  "status": "legacy",
+  "statusNote": "Gone from new designs; LVD HBAs and drives still run in old servers",
+  "type": "Shared parallel bus with phases and a REQ/ACK handshake",
+  "width": "8- or 16-bit data plus control lines",
+  "pins": "50-pin Centronics/DB50 (narrow) or 68-pin P (wide), 80-pin SCA for hot-plug. Signal lines: data 0-15, parity, BSY, SEL, C/D, I/O, MSG, REQ, ACK, ATN, RST and TERMPWR. One ribbon carries several connectors, daisy-chained and terminated at both ends.",
+  "domains": ["storage", "chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 12, "peakOneWay": 5120, "note": "Whole bus, shared. Rates to Ultra are narrow (8-bit); from Ultra2 they are wide (16-bit) LVD. Ultra-640 was standardized but never shipped in volume." },
+  "versions": [
+    { "year": 1981, "label": "SASI · asynchronous · about 1.5 MB/s", "oneWay": 12 },
+    { "year": 1986, "label": "SCSI-1 (ANSI X3.131) · 5 MB/s synchronous", "oneWay": 40 },
+    { "year": 1990, "label": "SCSI-2 · Fast-10 · 10 MB/s narrow", "oneWay": 80 },
+    { "year": 1995, "label": "Ultra SCSI (SPI) · 20 MB/s narrow", "oneWay": 160 },
+    { "year": 1998, "label": "Ultra2 SCSI (SPI-2) · LVD · 80 MB/s wide", "oneWay": 640 },
+    { "year": 1998, "label": "Ultra160 (SPI-3) · double transitions · 160 MB/s wide", "oneWay": 1280 },
+    { "year": 2001, "label": "Ultra320 (SPI-4) · 320 MB/s wide", "oneWay": 2560 },
+    { "year": 2003, "label": "Ultra-640 (SPI-5) · 640 MB/s wide", "oneWay": 5120 }
+  ],
+  "mentalModel": "A courtly conversation on a shared cable: devices arbitrate politely for the bus, a REQ/ACK handshake paces every byte, and whoever won selection is the talker - with priorities baked into the wiring as device IDs.",
+  "whyInvented": "Shugart Associates' hard drives each needed a full controller board. Larry Boucher's team designed SASI (1979-1981) so one controller could serve several drives; when the design reached the ANSI X3T9.2 committee it was generalized to any peripheral and renamed SCSI.",
+  "coreTradeoff": "One cable serving many devices of many kinds, in exchange for shared bandwidth, manual ID and termination setup, and a bus that shrinks in length and speed as you load it.",
+  "aiAngle": "The physical bus is history, but the SCSI command set runs on unchanged inside SAS, Fibre Channel and iSCSI, and sg3-utils can drive it directly. When a data-center disk misbehaves, what you read is SCSI sense data.",
+  "solved": "Replaced one controller board per drive with one intelligent bus shared by any mix of disks, tapes, scanners and CD-ROMs.",
+  "changed": "Made the peripheral a peer that answers commands from an initiator - target, LUN, status, sense - instead of a dumb slave wired to one controller.",
+  "aged": "In parts: the cable and terminators are gone, but the command set quietly runs SAS, Fibre Channel and iSCSI to this day.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "The 1986 bus drove 8 or 16 open-collector data lines against ground with a shared parity line. High-voltage differential appeared early; Ultra2 (1998) moved the mainstream to low-voltage differential (LVD), which is what let 80 MB/s cross 12 meters of cable." },
+    "framing": { "approach": "Control-line handshake", "summary": "Bus phases - arbitration, selection, command, data, status, message - are marked by the MSG, C/D and I/O control lines rather than anything inside the data. During a data phase, the target's REQ and the initiator's ACK alternate to pace each byte or word." },
+    "topology": { "approach": "Multidrop", "summary": "Every device taps the same cable - pass-through connectors make it look like a chain, but electrically it is one bus that must be terminated at both ends. Narrow allows 8 IDs, wide allows 16; each ID can hold several LUNs." },
+    "access": { "approach": "Wired-AND priority", "summary": "Contenders assert BSY and their own ID bit; the lines are OR-driven, so each device sees whether a higher-priority ID is also asserted and backs off without corrupting anything. The highest ID wins arbitration, which is why host adapters traditionally took ID 7." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "IDs were set by jumper or switch on every device. The initiator probes each ID with an INQUIRY command and modern targets answer REPORT LUNS with their LUN list. There is no enumeration - you ask and hope." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "REQ/ACK qualifies every transfer, so a slow target paces a fast initiator byte by byte. Targets can also disconnect from the bus during long seeks and reselect the initiator later, releasing the shared cable while they think." },
+    "error": { "approach": "Parity", "summary": "One parity line covers data and control lines; Ultra160 added a CRC over the bus. Any detected error becomes CHECK CONDITION status plus sense data, and the initiator's driver decides whether to retry." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "No clock exists on the bus; the REQ/ACK interlock takes as long as the slowest side needs. Synchronous mode replaced strict stop-and-wait with negotiated timing windows and an offset counter, reaching 80 MHz double-transition at Ultra320." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Tagged command queuing lets one initiator keep many commands outstanding to one LUN, each carrying a tag so completions can arrive out of order and targets can reorder seeks." },
+    "software": { "approach": "DMA", "summary": "The driver builds a command descriptor block (CDB) and a scatter-gather list in memory; the HBA arbitrates, selects, and DMAs the data without CPU help, then interrupts with status and sense bytes." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "One cable, one conversation at a time",
+    "ends": ["Host adapter end", "Terminated end"],
+    "label": "50/68-pin cable · DATA0-15 · PAR · BSY · SEL · MSG · C/D · I/O · REQ · ACK · ATN · TERMPWR",
+    "nodes": [
+      { "label": "Host adapter", "sub": "ID 7 · initiator" },
+      { "label": "Disk", "sub": "ID 0 · boot" },
+      { "label": "CD-ROM", "sub": "ID 3" },
+      { "label": "Tape", "sub": "ID 4" },
+      { "label": "Terminator", "sub": "active, both ends" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Almost nobody owns parallel SCSI anymore, so the tour is: read what Linux sees on its serial descendants, list the SCSI-class controllers Windows knows, and read the spec itself - T10 still publishes the drafts.",
+    "steps": [
+      { "os": "windows", "title": "List SCSI-class host adapters", "cmd": "Get-CimInstance Win32_SCSIController | Select-Object Name, Manufacturer, DriverVersion", "expect": "One row per SCSI-class adapter. On a plain desktop you may see the SATA/AHCI controller listed in this class; a SAS HBA shows its name here too." },
+      { "os": "linux", "title": "See the SCSI device tree (install lsscsi and sg3-utils first)", "cmd": "sudo apt install -y sg3-utils lsscsi && lsscsi", "expect": "Lines like `[0:0:0:0] disk ATA ... /dev/sda` - host:channel:target:LUN, exactly the initiator/target/LUN model." },
+      { "os": "linux", "title": "Send a real INQUIRY command", "cmd": "sudo sg_inq /dev/sda", "expect": "`Vendor identification:` and `Product identification:` lines - the INQUIRY data every SCSI target must answer with." },
+      { "os": "any", "title": "Read the bus phases from the source", "do": "Download the SCSI-2 or SAS working draft from t10.org, which publishes its drafts free, and find the bus phases section.", "expect": "Arbitration, selection, reselection, command, data, status and message phases, each with its control-line pattern." }
+    ]
+  },
+  "prompts": [
+    "Walk through a complete SCSI read command from arbitration through status and message phases.",
+    "Why did LVD replace single-ended signalling, and what did it cost?",
+    "How do SCSI command tags and sense data survive unchanged inside SAS, Fibre Channel and iSCSI?"
+  ],
+  "related": ["sas", "fchannel", "ata"],
+  "references": [
+    { "label": "T10 Technical Committee (SCSI standards)", "url": "https://www.t10.org/" },
+    { "label": "SCSI - Wikipedia", "url": "https://en.wikipedia.org/wiki/SCSI" }
+  ]
+}

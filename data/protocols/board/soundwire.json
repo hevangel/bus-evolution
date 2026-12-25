@@ -1,0 +1,73 @@
+{
+  "id": "soundwire",
+  "name": "MIPI SoundWire",
+  "short": "SoundWire",
+  "family": "board",
+  "lineage": "soundwire",
+  "core": false,
+  "year": 2015,
+  "status": "current",
+  "statusNote": "The audio link in most new Intel laptops and many phones: codecs, amps and microphone arrays",
+  "type": "Two-pin DDR multidrop bus for audio and control",
+  "width": "1 clock + 1 data line (multi-lane option up to 8 data lanes)",
+  "pins": "Two CMOS signals: the bus clock and one data line, shared by the master and up to 11 slaves. The multi-lane option adds data lines (up to 8 in common implementations) for wide or long links; a monitor/debug interface is optional. CMOS I/Os with clock scaling and clock-stop power modes.",
+  "domains": ["board", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 19.2, "peakOneWay": 24.576, "note": "Per data lane, double data rate: two bits per clock, so 19.2 Mb/s at a 9.6 MHz clock and 24.576 Mb/s at 12.288 MHz. MIPI describes SoundWire as operating at clock rates up to 12.288 MHz in its v1.2 announcement, and the Linux kernel documentation of the 1.0/1.1 generation quotes bus bandwidth restrictions of about 19.2 to 24.576 Mb/s; what v1.0 itself capped is not public. The ladder uses the fastest lane rate documented for each generation (introduced 2014, kernel records the ratification in 2015)" },
+  "versions": [
+    { "year": 2015, "label": "SoundWire 1.0 · 9.6 MHz clock, 19.2 Mb/s lanes", "oneWay": 19.2 },
+    { "year": 2019, "label": "SoundWire 1.2 · 12.288 MHz clock, 24.576 Mb/s lanes", "oneWay": 24.576 }
+  ],
+  "mentalModel": "I²S turned into a network: one shared clock and a single data line where every frame is a grid of bitslots, and each port on each codec owns the slots its sample stream needs — every frame, forever.",
+  "whyInvented": "Phones and thin laptops were carrying audio over I²S plus I²C plus vendor-specific buses, all eating pins and solder joints. MIPI's audio group (the people behind Slimbus) rebuilt it as one low-power, scalable bus that carries PCM and PDM streams and all control traffic for amps, codecs and microphone arrays.",
+  "coreTradeoff": "Up to eleven audio peripherals and their control traffic on two wires, paid for with a frame scheduler in the master, negotiated clock scaling, and slots that must add up before the stream is allowed to start.",
+  "aiAngle": "Microphone arrays that feed always-listening voice models hang off SoundWire links, and speaker-protection algorithms read the amp's temperature and pressure state over the same control words. If always-on audio detection drains a laptop's battery, the clock-stop behaviour of this bus is why.",
+  "solved": "Put PCM/PDM audio and device control for a whole audio subsystem on one two-wire bus with a defined enumeration.",
+  "changed": "Replaced fixed I²S slots with a programmable frame of bitslots, allocated per port and renegotiated as streams change.",
+  "aged": "Very well: the 2014 architecture absorbs new audio features (SDCA device classes) without new wires.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "CMOS single-ended clock and data with software-configurable drive strength, slew rate and clock gears (v1.2 added standard registers for the PHY knobs). Data is DDR — two bits per clock — so the clock runs slow and switchable, which is where the power savings come from." },
+    "framing": { "approach": "Fixed-length words", "summary": "The link runs a continuous frame of rows × columns bitslots whose shape is agreed at startup; the first slots of each frame carry the 48-bit control word (sync, commands, status), and the rest belong to data ports selected by per-port HStart/HStop descriptors." },
+    "topology": { "approach": "Multidrop", "summary": "One clock and one data line serve up to 11 slaves (device numbers 0-15, with broadcast and group numbers reserved); wide links use the optional multi-lane extension, up to 8 data lanes in common implementations." },
+    "access": { "approach": "Master–slave", "summary": "The master generates SCLK and every frame; slaves fill only the bitslots their ports were allocated. A second master on the wire shows up as a bus clash the master counts and reports." },
+    "discovery": { "approach": "Software ID registers", "summary": "Attached slaves answer a broadcast with a 48-bit DevID (4-bit spec version, 4-bit instance/unique ID, 16-bit MIPI manufacturer, 16-bit part, 8-bit class); the master hands each a Device Number between 1 and 11, and the DisCo/ACPI description tells the OS what the board wired up." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Every command word gets an ACK/NAK from the addressed slave, and bulk register access over Data Port 0 can answer OK_NotReady so the master waits; the audio payload itself has no ACK because it is isochronous." },
+    "error": { "approach": "Parity", "summary": "The 48-bit control word ends in a parity bit, and slaves raise parity and bus-clash interrupts the master reads in the status field. Audio payload carries no check — a corrupted sample is a click, not an error." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The frame repeats at the programmed rate and each port owns its slots every frame, so a 48 kHz stream is delivered every period without queuing. Clock Stop modes 0 and 1 park the bus between phrases and wake it without losing configuration." },
+    "tunneling": { "approach": "None", "summary": "One purpose: PCM/PDM audio plus the control words that configure it. Newer device-class devices move bulk data such as firmware over the same ports (BPT streams), but no foreign protocol rides the frame." },
+    "software": { "approach": "Media framework", "summary": "The kernel's SoundWire subsystem (ASoC) enumerates slaves from ACPI/DisCo descriptions, computes the frame shape from the active streams, and drives codecs and amps as ALSA devices; Intel controllers expose one link per PCI function." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "One link for the whole audio subsystem",
+    "ends": ["Sound card / SoC (master)", "Bus end"],
+    "label": "SCLK · SDATA (optional lanes)",
+    "nodes": [
+      { "label": "Codec", "sub": "headphone + speakers" },
+      { "label": "Smart amp", "sub": "protection telemetry" },
+      { "label": "Mic ADC", "sub": "PDM microphone array" },
+      { "label": "Bluetooth bridge", "sub": "voice transport" }
+    ]
+  },
+  "tryIt": {
+    "intro": "SoundWire lives between the audio controller and the codecs on laptops and phones, so an ordinary PC sees only its absence or its drivers.",
+    "steps": [
+      { "os": "windows", "title": "Look for SoundWire hardware and drivers", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'SoundWire'", "expect": "On a desktop without SoundWire audio, only the empty table headers print — as on this AMD machine. A laptop with SoundWire codecs lists its controller and codec devices (Intel SST SoundWire links with Realtek or Cirrus parts) among its sound and system devices." },
+      { "os": "any", "title": "Read the kernel's SoundWire summary", "do": "Open the Linux kernel SoundWire documentation (docs.kernel.org/driver-api/soundwire/summary.html) and read the first section.", "expect": "It calls SoundWire `a 2-pin multi-drop interface`, says `The SoundWire protocol supports up to eleven Slave interfaces`, gives each slave `up to 14 Data Ports` with `13 Data Ports are dedicated to audio transport`, and quotes bus bandwidth restrictions around `19.2..24.576Mbits/s`." }
+    ]
+  },
+  "prompts": [
+    "Given a 48 kHz, 8-channel, 24-bit stream plus control overhead, compute the frame shape and check it fits a 24.576 Mb/s lane.",
+    "Compare SoundWire's clock scaling and clock stop with I²S fixed clocks: what does the driver have to manage that I²S never did?",
+    "Why does SoundWire give every command a per-slave ACK but leave the audio payload unchecked?"
+  ],
+  "related": ["i2s", "rffe", "i2c"],
+  "references": [
+    { "label": "Linux kernel SoundWire summary", "url": "https://docs.kernel.org/driver-api/soundwire/summary.html" },
+    { "label": "MIPI SoundWire specification overview", "url": "https://www.mipi.org/specifications/soundwire" },
+    { "label": "MIPI blog: SoundWire v1.2 announcement (May 2019)", "url": "https://www.mipi.org/blog/mipi-soundwire-v1.2-boosts-flexibility-for-integrating-mobile-audio-interfaces" }
+  ]
+}

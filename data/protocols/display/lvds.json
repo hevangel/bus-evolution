@@ -1,0 +1,73 @@
+{
+  "id": "lvds",
+  "name": "LVDS (TIA/EIA-644 & flat-panel links)",
+  "short": "LVDS",
+  "family": "display",
+  "lineage": "lvds",
+  "core": false,
+  "year": 1995,
+  "status": "legacy",
+  "statusNote": "Panel links survive in TVs and industrial boards; eDP and MIPI DSI took laptops and phones",
+  "type": "Low-swing differential signalling standard, and the flat-panel links built on it",
+  "width": "One differential pair per bit stream; a panel link is 3-8 data pairs plus a forwarded clock pair",
+  "pins": "Two wires per stream: a 100 ohm differential pair terminated by a single 100 ohm resistor at the receiver. Panel links add one forwarded-clock pair; the notebook pinouts (SPWG and JEIDA) used 3 or 4 data pairs plus the clock on a thin flex cable through the hinge. OpenLDI defined a 36-position connector carrying 8 data pairs (A0-A7), the CLK1/CLK2 clock pairs, DDC/EDID and USB.",
+  "mentalModel": "LVDS is a rule for one pair: a 3.5 mA current that always flows, steered one way or the other, read as polarity across a 100 ohm resistor. Everything called LVDS in a datasheet — panel links, Camera Link, SCSI LVD — is some serializer repeating that rule.",
+  "whyInvented": "By 1992 Apple needed video streams to bypass the NuBus, and the QuickRing that Apple and National Semiconductor built was the first LVDS chip. Full-swing single-ended logic and PECL burned too much power and radiated too much for fast data over ordinary boards and thin cables.",
+  "coreTradeoff": "LVDS buys fast edges, low power and low noise with 350 mV swings and a constant current, and pays for it with a terminated transmission line, tightly length-matched pairs, and a clock that either gets its own pair or has to be embedded by a higher layer.",
+  "aiAngle": "When a display, a car camera or a sensor link misbehaves, the oscilloscope picture is still LVDS's: a small fast differential swing and, on the older descendants, a forwarded clock. Knowing which family a SerDes descends from tells you what to suspect first — skew on LVDS descendants, equalization on the newer ones.",
+  "solved": "Gave the mid-1990s a way to move hundreds of megabits per second over cheap twisted pairs for milliwatts of power.",
+  "changed": "Made the terminated differential pair, not the flat parallel ribbon, the default way to move pixels and fast data between chips.",
+  "aged": "Partly: the 350 mV physics is inside most SerDes today, but the panel links that made LVDS famous lost laptops to eDP after Intel and AMD dropped LVDS panel support in 2013.",
+  "domains": ["board", "peripheral"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 655, "peakOneWay": 784, "note": "One LVDS pair, one direction — a whole panel link is several pairs carrying pixels one way only. 655 Mb/s is the recommended maximum in TIA/EIA-644; OpenLDI (May 1999) allows a 112 MHz pixel clock, seven bits per pair per clock, or 784 Mb/s. Years are spec publication dates. LVDS-class silicon has since run faster, but no later published standard raised the official number." },
+  "versions": [
+    { "year": 1995, "label": "TIA/EIA-644 · 655 Mb/s", "oneWay": 655 },
+    { "year": 1999, "label": "OpenLDI · 7 bits x 112 MHz · 784 Mb/s", "oneWay": 784 }
+  ],
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "The driver is a 3.5 mA current source steered through an H-bridge into a 100 ohm termination at the receiver, so the pair always carries a constant current and a swing of about 350 mV around a 1.2 V common mode. The receiver reads only polarity. Small swings switch fast, radiate little and cost milliwatts: about 8.75 mW at 2.5 V versus 90 mW for RS-422." },
+    "framing": { "approach": "Fixed-length words", "summary": "LVDS itself frames nothing — TIA-644 is a physical layer only. Panel links send a fixed 7-bit cell on each data pair during every pixel-clock period, with HSYNC, VSYNC and DE riding inside the cells. There is no start or stop marker: the receiver locks to the forwarded clock and counts cells." },
+    "topology": { "approach": "Point-to-point", "summary": "One driver, one receiver, one pair — the standard never imagined anything else. Engineers who wanted more invented Bus LVDS (double termination, drivers up to 12 mA) and M-LVDS (TIA-899), which AdvancedTCA uses to hand out clocks across a backplane." },
+    "access": { "approach": "None (point-to-point)", "summary": "Two ends, one talker. The transmitter owns the pair all the time, so there is nothing to arbitrate and no turn-taking of any kind." },
+    "discovery": { "approach": "None (hardwired)", "summary": "A panel link is wired for one panel: the bit-to-pair mapping follows the SPWG or JEIDA pinout and never changes. OpenLDI added EDID over a separate DDC pair so a source could read which modes the display supports, the way VGA always did." },
+    "flow": { "approach": "None", "summary": "The panel consumes pixels at exactly the rate the pixel clock delivers them. If the resolution drops, the clock slows down; there is no buffer, no credit and no pause mechanism." },
+    "error": { "approach": "None", "summary": "No parity, no CRC, no retransmit on a panel link — a corrupted pixel is one wrong-coloured dot for one frame. Differential reception and a short, individually shielded cable are the entire protection scheme." },
+    "timing": { "approach": "Common clock", "summary": "The transmitter forwards the pixel clock on its own pair, so every data pair must be length-matched to it within picoseconds at 85-112 MHz. That skew budget, not the differential swing, is what capped panel LVDS — and why later links embed the clock instead." },
+    "tunneling": { "approach": "None", "summary": "One payload: pixels. Sync and enable bits share the same cells and nothing else is multiplexed. Panel control and backlight live on separate I2C and PWM wires." },
+    "software": { "approach": "Media framework", "summary": "Software never touches the pairs. The OS display stack (DRM/KMS on Linux, the Windows display driver) programs the SoC's display controller for a mode, and the serializer streams whatever the framebuffer shifts out. Panel bring-up is choosing the right SPWG/JEIDA mapping, not writing a driver." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "A notebook panel link: one-way pairs with a forwarded clock",
+    "left": { "label": "GPU / SoC serializer", "sub": "21-35 parallel bits in" },
+    "right": { "label": "Panel timing controller", "sub": "parallel pixels out" },
+    "wires": [
+      { "label": "3-4 LVDS data pairs, 7 bits per pixel clock (up to 784 Mb/s per pair)", "dir": "right" },
+      { "label": "1 forwarded clock pair, pixel clock up to 112 MHz", "dir": "right" },
+      { "label": "EDID/DDC (OpenLDI) and backlight PWM on separate wires", "dir": "left" }
+    ]
+  },
+  "tryIt": {
+    "intro": "LVDS pairs live inside devices, so there is nothing to plug in. You can still see the circuit on paper, read the rate rule in a real spec, and confirm that a modern PC exposes no LVDS link anywhere.",
+    "steps": [
+      { "os": "windows", "title": "Show the GPU and its current display mode", "cmd": "Get-CimInstance Win32_VideoController | Format-List Name, VideoModeDescription, AdapterRAM", "expect": "An RTX-class GPU driving its monitor over DisplayPort or HDMI: `Name : NVIDIA GeForce RTX 3060 Ti`, `VideoModeDescription : 3840 x 2160 x 4294967296 colors`. Windows lists no LVDS panel link at all — machines of this generation have already moved to eDP and DP." },
+      { "os": "any", "title": "See the current loop on paper", "do": "Open the Wikipedia LVDS article and look at the first figure, 'Basic LVDS circuit operation'.", "expect": "A constant current flows out of the driver, through the pair and the 100 Ω termination at the receiver, and back along the other wire — the loop that makes the two wires' fields cancel and keeps the supply current flat." },
+      { "os": "any", "title": "Read the rate rule in the OpenLDI spec", "do": "Open the OpenLDI Specification v0.95 (May 13, 1999) and read section 5.4, 'Serialization'.", "expect": "'The serial data stream on each signal line shall be at a bit rate that is seven times the pixel clock.' With the spec's 112 MHz pixel-clock ceiling that is 7 x 112 MHz = 784 Mb/s per pair." }
+    ]
+  },
+  "prompts": [
+    "Why does a 350 mV differential swing switch faster and radiate less than a 3 V single-ended signal, and what does the constant-current driver do for the power supply?",
+    "Compare a forwarded-clock link (panel LVDS) with an embedded-clock link (PCIe, MIPI D-PHY): what does the extra clock pair buy, and what does it cost in skew and wires?",
+    "Panel LVDS lost laptops to eDP and external displays to DVI and HDMI. Was the problem the signalling or the wiring count?"
+  ],
+  "related": ["displayport", "fpdlink", "mipi", "vga"],
+  "references": [
+    { "label": "Low-voltage differential signaling — Wikipedia", "url": "https://en.wikipedia.org/wiki/Low-voltage_differential_signaling" },
+    { "label": "OpenLDI Specification v0.95, May 13, 1999", "url": "https://glenwing.github.io/docs/OpenLDI-0.95.pdf" },
+    { "label": "FPD-Link — Wikipedia", "url": "https://en.wikipedia.org/wiki/FPD-Link" }
+  ]
+}

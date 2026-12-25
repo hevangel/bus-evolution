@@ -1,0 +1,79 @@
+{
+  "id": "ucie",
+  "name": "UCIe (Universal Chiplet Interconnect Express)",
+  "short": "UCIe",
+  "family": "fabric",
+  "lineage": "ucie",
+  "core": false,
+  "year": 2022,
+  "status": "current",
+  "statusNote": "In chiplet programs across the consortium; spec at 4.0 (November 2026), which added memory-die profiles but no faster rates",
+  "type": "Short-reach die-to-die interconnect: protocol, flit adapter and package-length PHY",
+  "width": "Clusters of 16 lanes plus forwarded clock, valid and track; one to four clusters per link",
+  "pins": "Per 16-lane cluster, each direction: 16 single-ended data lanes, a differential forwarded clock (FW-CLK), one valid and one track signal. One I3C-style sideband per die pair on two pins (SDA/SCL) plus repair redundancy. 45-55 um bump pitch on standard organic substrate, 25 um-class on silicon interposers and EMIB, down to about 10 um for 3D hybrid bonding.",
+  "domains": ["chip"],
+  "signaling": "parallel",
+  "media": ["silicon", "copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 256000, "peakOneWay": 1024000, "note": "One 16-lane cluster, one direction, at the line rate of the fastest rate each spec release defined: 16 GT/s in UCIe 1.0 on standard 2D packaging (advanced packaging already reached 32 GT/s), 32 GT/s with 2.0 (Aug 2024), 64 GT/s with 3.0 (Aug 2025). Releases 1.1 (2023) and 4.0 (2026) added no new rates. There is no encoding tax on these figures; header and CRC bytes ride inside each flit." },
+  "versions": [
+    { "year": 2022, "label": "UCIe 1.0 · 16 lanes @ 16 GT/s · 256 Gb/s", "oneWay": 256000 },
+    { "year": 2024, "label": "UCIe 2.0 · 16 lanes @ 32 GT/s · 512 Gb/s", "oneWay": 512000 },
+    { "year": 2025, "label": "UCIe 3.0 · 16 lanes @ 64 GT/s · 1 Tb/s", "oneWay": 1024000 }
+  ],
+  "mentalModel": "PCIe's protocol stack shrunk to the length of a fingernail: delete the SerDes, run single-ended DDR lanes against a forwarded clock, and spend the savings on bandwidth per millimeter of die edge.",
+  "whyInvented": "Every chiplet maker was inventing a private die-to-die link — Intel's AIB, OCP's Bunch of Wires, vendor-proprietary fabrics. In March 2022 Intel donated AIB to found the UCIe consortium (AMD, Arm, ASE, Google Cloud, Intel, Meta, Microsoft, Qualcomm, Samsung, TSMC), so chiplets could be bought like chips: from anyone, into anyone's package.",
+  "coreTradeoff": "Extreme bandwidth per watt (about 0.5 pJ/bit) and per millimeter of package edge, paid for in reach: the link is a package property, millimeters over bumps and interposers, with no connectors, cables or slots — ever.",
+  "aiAngle": "AI accelerators are the first UCIe customers: compute die, I/O chiplet and memory logic on one package can come from different vendors, and the same per-edge bandwidth math now sizes scale-up boxes the way PCIe slot counts once did.",
+  "solved": "Made multi-vendor chiplet packages interoperable the way plug-in cards were in 1992 — an open die-to-die standard with a compliance program.",
+  "changed": "Standardized the whole die-to-die stack: a protocol layer carrying PCIe, CXL or streaming traffic, a flit-based D2D adapter with CRC and replay, and a PHY whose sideband and training are part of the spec.",
+  "aged": "Too early to judge, but fast: five spec releases in four years and industry-wide interoperability plugfests, with the open questions moved to management, security and memory-die profiles (UCIe 4.0).",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "UCIe-S: 16 single-ended NRZ lanes per cluster clocked on both edges by a forwarded clock (FW-CLK), with valid and track signals to follow voltage and temperature drift — no SerDes, about 0.5 pJ/bit. That is why reach is a package property: 45-55 um bumps on organic substrate, 25 um-class on interposers, 10 um or less for hybrid-bonded 3D." },
+    "framing": { "approach": "Fixed-length words", "summary": "Everything moves as flits: a 68-byte flit (2-byte header + 64 bytes payload + 2-byte CRC) for PCIe non-flit and CXL.io modes, or 256-byte flits for PCIe/CXL Flit Mode with a latency-optimized variant. The header carries protocol and stack IDs, sequence numbers and Ack/Nak completions." },
+    "topology": { "approach": "Point-to-point", "summary": "Die A to die B across one package; wider links are simply more clusters. No switches, no slots — the topology is the wiring diagram of one system-in-package, decided at design time." },
+    "access": { "approach": "None (point-to-point)", "summary": "Two ends, full duplex; the only arbitration is inside each die's adapter between its protocol stacks (enhanced multiprotocol mode interleaves flits from different stacks with NOP fillers)." },
+    "discovery": { "approach": "Link training", "summary": "RESET, SBINIT (sideband up, repaired if needed), MBINIT and MBTRAIN (parameters, clock, per-lane repair and reversal, speed), LINKINIT, then ACTIVE. Capabilities — flit format, retry support, per-protocol bandwidth — are advertised as sideband messages before the first flit." },
+    "flow": { "approach": "Credits", "summary": "The D2D adapter credit-controls each protocol stack across FDI; across the wire, sequence-numbered flits are acknowledged and paused with a pause-of-data-stream indication when the receiver must stall." },
+    "error": { "approach": "CRC + retransmit", "summary": "A 2-byte CRC guards each 64 bytes of payload (guaranteed detection of 3 random bit errors); a mismatch marks the flit invalid and replays it from the sender's retry buffer — a simplified version of PCIe Flit Mode retry. Raw mode on links good enough may skip retry." },
+    "timing": { "approach": "Common clock", "summary": "The transmitter forwards its own clock on FW-CLK; the receiver samples against that copy and tracks drift via the track signal. Speed changes and PHY retraining (PHYRETRAIN) are coordinated over the sideband, which stays alive when the main band is idle." },
+    "tunneling": { "approach": "Tunneling", "summary": "The protocol layer maps CXL.io/cache/mem, PCIe or raw streaming onto UCIe flits; Raw format passes protocol bytes through unchanged, so a chiplet can literally be another vendor's CXL device." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Software sees ordinary PCIe/CXL endpoints and BARs — that reuse is the point, and no new driver model exists. The sideband's register access, health monitoring and (2.0 onward) a management fabric serve the platform, not the driver." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "The UCIe stack: two dies, three layers each",
+    "stacks": [
+      { "name": "Compute die", "layers": [
+        { "label": "Protocol layer", "sub": "PCIe · CXL · streaming" },
+        { "label": "D2D adapter", "sub": "flits · CRC · replay · stack mux" },
+        { "label": "PHY", "sub": "training · lane repair · sideband · AFE" }
+      ] },
+      { "name": "I/O die", "layers": [
+        { "label": "Protocol layer", "sub": "same protocols, mirrored" },
+        { "label": "D2D adapter", "sub": "negotiated on the sideband" },
+        { "label": "PHY", "sub": "16-lane clusters + FW-CLK, valid, track" }
+      ] }
+    ],
+    "notes": ["FDI (flit-aware) joins protocol to adapter; RDI (raw) joins adapter to PHY. The two PHYs meet in the package's bumps — no SerDes anywhere."]
+  },
+  "tryIt": {
+    "intro": "UCIe lives inside packages, so the closest thing on any PC is the chiplet pair you already own — and the spec itself, which is free to read.",
+    "steps": [
+      { "os": "windows", "title": "Meet two chiplets that are not UCIe", "cmd": "Get-CimInstance Win32_Processor | Format-List Name, NumberOfCores, NumberOfEnabledCore", "expect": "`AMD Ryzen 9 5950X 16-Core Processor` with 16 cores: this CPU is two CCD chiplets plus an I/O die joined by AMD's proprietary Infinity Fabric — exactly the problem UCIe standardizes, solved here by one vendor for one product line." },
+      { "os": "any", "title": "Read the real specification", "do": "Download the free UCIe specification from uciexpress.org/specifications and read the chapter list: PHY, D2D adapter, protocol, plus sideband and (2.0 onward) management.", "expect": "The three-layer structure of the diagram above, with sideband chapters defining the I3C-based pins and the link state machine: RESET, SBINIT, MBINIT, MBTRAIN, LINKINIT, ACTIVE, PHYRETRAIN." }
+    ]
+  },
+  "prompts": [
+    "Why does UCIe use single-ended forwarded-clock lanes inside a package but tunnel PCIe that uses SerDes outside it?",
+    "What does the D2D adapter's 2-byte header plus 2-byte CRC per 64 bytes buy, and what does it cost in latency and bandwidth?",
+    "How would chiplets from two vendors negotiate retry support and flit format on a UCIe package, and what happens if they disagree?"
+  ],
+  "related": ["pcie5", "cxl", "nvlink", "pcie6"],
+  "references": [
+    { "label": "UCIe Consortium: specifications", "url": "https://uciexpress.org/specifications/" },
+    { "label": "UCIe — Wikipedia", "url": "https://en.wikipedia.org/wiki/UCIe" },
+    { "label": "UCIe Protocol tutorial, Hot Chips 2023 (PDF)", "url": "https://hc2023.hotchips.org/assets/program/tutorials/ucie/UCIe%20Protocol.pdf" }
+  ]
+}

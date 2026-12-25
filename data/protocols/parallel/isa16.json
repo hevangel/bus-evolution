@@ -1,0 +1,70 @@
+{
+  "id": "isa16",
+  "name": "ISA 16-bit (AT Bus)",
+  "short": "ISA 16-bit",
+  "family": "parallel",
+  "lineage": "pc-slot",
+  "core": true,
+  "year": 1984,
+  "status": "legacy",
+  "statusNote": "Gone from desktops since about 2000; survives as PC/104 in industrial single-board computers",
+  "type": "Synchronous shared parallel bus",
+  "width": "16-bit @ 8.33 MHz",
+  "pins": "98 pins: the 62-pin XT slot plus a 36-pin extension with D8-D15, LA17-LA23, IRQ10-15, DRQ/DACK 5-7, MEMCS16#/IOCS16#, SBHE# and MASTER#.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 96, "peakOneWay": 133, "note": "Whole shared bus, one transfer at a time; line rate = clock x 16 bits (the AT ran 6 MHz; clones standardized 8.33 MHz)" },
+  "versions": [
+    { "year": 1984, "label": "PC/AT · 16-bit @ 6 MHz", "oneWay": 96 },
+    { "year": 1990, "label": "8.33 MHz de facto standard", "oneWay": 133 }
+  ],
+  "mentalModel": "A pragmatic extension: tack a 36-pin rear section onto the 62-pin XT slot so old cards keep working while AT cards double the width and the address range.",
+  "whyInvented": "The 16-bit 80286 CPU was throttled by the 8-bit XT bus. IBM had to double throughput and reach 16 MB of RAM without stranding existing owners.",
+  "coreTradeoff": "Preserved full XT backward compatibility, but inherited edge-triggered IRQ conflicts and a fixed clock that soon lagged the CPU by an order of magnitude.",
+  "aiAngle": "The 36-pin extension pattern is engineering pragmatism worth copying — the same keep-the-old-socket mindset PCIe uses today with x1/x4/x8/x16 slots.",
+  "solved": "Doubled data width and address space (to 16 MB) for the Intel 80286 IBM PC/AT without breaking XT cards.",
+  "changed": "Added a second cascaded 8259 PIC (IRQs 8-15) and a second 8237 DMA controller, plus real bus mastering via MASTER#.",
+  "aged": "Very well: it stayed on motherboards for about 15 years and defined 'legacy PC' resources that still exist.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "The 62 XT lines plus 36 more: a second data byte D8-D15, extended address LA17-LA23 and the 16-bit-cycle tags, all single-ended TTL on the same backplane." },
+    "framing": { "approach": "Control-line handshake", "summary": "Same strobe cycles as the XT bus; a card asserts MEMCS16# or IOCS16# to say it can do a full 16-bit cycle, and SBHE# tags the high byte." },
+    "topology": { "approach": "Multidrop", "summary": "One shared bus daisy-wired down the board; 8-bit cards sit on the front 62 pins of the same slot, so both generations literally share copper." },
+    "access": { "approach": "Central arbiter", "summary": "Two cascaded 8237 DMACs arbitrate DMA requests on DRQ0-7 and grant with DACK; a card can go further, win its DRQ, then drive MASTER# to take the bus for real bus mastering." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "Configuration is still by hand. The 1993 ISA Plug-and-Play spec added a serial-key isolation protocol to enumerate cards, but it was fragile and arrived too late to matter." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "IOCHRDY works as before: a slow card stretches the cycle; default cycles also carry built-in wait states on memory commands." },
+    "error": { "approach": "None", "summary": "Still only IOCHCK# pulsing an NMI for gross failures; bus data itself is unguarded." },
+    "timing": { "approach": "Common clock", "summary": "A fixed bus clock decoupled from the CPU: 6 MHz in the 1984 AT, settling at 8.33 MHz in clones. That fixed clock is why the bus outlived several CPU generations untouched." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "AEN, the four strobes and the 16-bit tags say who owns each cycle and how wide it is; nothing else on the bus carries metadata." },
+    "software": { "approach": "Port I/O", "summary": "Same model as the XT: IN/OUT to a 64 KB port space, IRQ handlers for IRQ0-15, DMA channels programmed through the 8237 registers." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "Two card generations share one set of wires",
+    "ends": ["CPU + dual 8237 DMAC", "Bus end"],
+    "label": "ISA 16 · D[15:0] · LA[23:0]/A[19:0] · IRQ0-15 · DRQ0-7 · IOCHRDY · MASTER#",
+    "nodes": [
+      { "label": "Slot 1", "sub": "8-bit card" },
+      { "label": "Slot 2", "sub": "16-bit disk" },
+      { "label": "Slot 3", "sub": "16-bit NIC" },
+      { "label": "Slot 4", "sub": "empty" }
+    ]
+  },
+  "tryIt": {
+    "intro": "The AT's resource layout never left x86. Windows and Linux still expose IRQ numbers, DMA-style channels and port ranges in the shapes IBM drew in 1984.",
+    "steps": [
+      { "os": "windows", "title": "IRQs and conflicts, 40 years later", "do": "Run msinfo32 and open Hardware Resources → IRQs and Hardware Resources → Conflicts/Sharing.", "expect": "The IRQ table Windows still manages; the AT's two-8259 layout (IRQ 0-15) is the numbering behind entries like `IRQ 16`." },
+      { "os": "linux", "title": "Who is using IRQ 0-15", "cmd": "cat /proc/interrupts", "expect": "Lines like ` 0: 45  IO-APIC 2-edge timer` — IRQ0 is still the timer, exactly where IBM wired it in 1984." }
+    ]
+  },
+  "prompts": [
+    "How did adding a second 8259 PIC and 8237 DMA preserve backward compatibility with 8-bit XT cards?",
+    "Why did ISA 16-bit stay locked at 8.33 MHz even when CPUs hit 100+ MHz?"
+  ],
+  "related": ["isa8", "eisa", "vlb", "pci", "agp", "lpc"],
+  "references": [
+    { "label": "Industry Standard Architecture — Wikipedia", "url": "https://en.wikipedia.org/wiki/Industry_Standard_Architecture" }
+  ]
+}

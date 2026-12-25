@@ -1,0 +1,72 @@
+{
+  "id": "lpc",
+  "name": "LPC & eSPI",
+  "short": "LPC / eSPI",
+  "family": "board",
+  "lineage": "lpc",
+  "core": false,
+  "year": 1998,
+  "status": "legacy",
+  "statusNote": "LPC survives as a fallback in chipsets; eSPI (2016) is the pin-count-reduced successor",
+  "type": "4-bit multiplexed host-to-peripheral bus; superseded by a packetized SPI-derived replacement",
+  "width": "LPC: 7 mandatory signals (LAD[3:0] plus LFRAME#, LRESET#, LCLK); eSPI: 4 minimum wires (CS#, SCLK, 1-4 data lines)",
+  "pins": "LPC: LAD[3:0] carry multiplexed address, data and control nibbles at 33.3 MHz, with LCLK, LRESET#, LFRAME# mandatory and LDRQ# (per-device DMA request), SERIRQ (serial interrupts), CLKRUN#, LPME#, LSMI#, LPCPD# optional. eSPI: chip select, clock and 1, 2 or 4 data lines at 1.8 V, with a dedicated Alert# line per target or a shared wired-OR one.",
+  "domains": ["chassis", "board"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 133, "peakOneWay": 264, "note": "Raw signalling rates of one bus in one direction: LPC is 33.33 MHz × 4 LAD bits = 133 Mb/s (Intel's own eSPI spec quotes 'the fix LPC bandwidth of 133 Mbps'), eSPI is 66 MHz × 4 (quad) data lines = 264 Mb/s, with 20/25/33/50/66 MHz × 1/2/4 as the steps between. Useful throughput is far lower because most cycles carry more overhead than data. Years are specification publication years" },
+  "versions": [
+    { "year": 1998, "label": "LPC · 33.33 MHz × 4 · 133 Mb/s", "oneWay": 133 },
+    { "year": 2016, "label": "eSPI · 66 MHz quad · 264 Mb/s", "oneWay": 264 }
+  ],
+  "mentalModel": "LPC is ISA without the cards: the chipset drives a handful of slow cycles for the things that never needed bandwidth — the Super I/O chip, the keyboard controller, the TPM, the flash. eSPI is the same job re-thought as packets on four wires.",
+  "whyInvented": "ISA slots were gone from boards, but firmware, Super I/O and the embedded controller still spoke ISA cycles. Intel's 1998 LPC kept the software model and cut the ISA bus down to seven mandatory signals; by the 2010s the 33 MHz clock, 3.3 V buffers and the tangle of sideband pins were the cost problem, and Intel's eSPI (spec rev 1.0, January 2016) rebuilt the link as 1.8 V packets.",
+  "coreTradeoff": "LPC bought ISA software compatibility for pennies and paid for it with a fixed 133 Mb/s ceiling and dozens of sideband pins; eSPI bought those pins back by tunneling SMBus, interrupts and GPIO as packets, and paid for it with a layer of headers on every short access.",
+  "aiAngle": "BMCs and embedded controllers still live on this link: eSPI carries the flash reads the BMC shares with the BIOS, tunnels the SMBus messages a BMC needs, and delivers platform virtual wires. When a BMC stops seeing the host, the eSPI virtual-wire state is what to dump.",
+  "solved": "Replaced the ISA bus with a few pins while keeping its port, memory and DMA cycles intact for Super I/O, keyboard controllers and firmware.",
+  "changed": "Multiplexed a whole ISA-class transaction stream through four wires, and then made eSPI carry sideband signalling as in-band packets.",
+  "aged": "Well: LPC still boots machines, but every new chipset counts pins in eSPI instead.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "Four bidirectional LAD[3:0] lines carry one nibble per LCLK period at 33.3 MHz, 3.3 V single-ended, with LFRAME#, LRESET# and LCLK alongside. eSPI keeps the same shape of job on SPI-style wires: chip select, clock and 1-4 data lines at 1.8 V, 20-66 MHz." },
+    "framing": { "approach": "Control-line handshake", "summary": "LFRAME# going low announces a cycle; the first LAD nibble is a START code — 0000 for ISA-style I/O, memory and DMA, 1101/1110 for firmware memory reads and writes, 0101 for TPM locality — followed by direction, address and data nibbles until the host raises LFRAME#." },
+    "topology": { "approach": "Multidrop", "summary": "One shared bus from the chipset; every target decodes the full address itself. There is no enumeration and no expansion slot — the devices that hang there are the ones firmware was built to expect." },
+    "access": { "approach": "Central arbiter", "summary": "The chipset owns the bus and launches every cycle. A peripheral that needs a DMA or bus-master transfer raises its private LDRQ# line, and the host encodes the request as a bus-master cycle; SERIRQ carries the 8259-style interrupts separately." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Nothing on LPC is discovered: firmware knows the Super I/O, EC and TPM sit at fixed I/O ranges and describes them to the operating system through ACPI. eSPI adds no enumeration either — the virtual-wire and channel capabilities are configured by firmware." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "After every byte the target returns a sync nibble on LAD: 0000 ready, 0101 short wait, 0110 long wait, 1010 error. A slow Super I/O or TPM repeats the wait nibbles and stretches the cycle instead of failing it. eSPI replaces this with per-channel flow-control credits." },
+    "error": { "approach": "None", "summary": "No parity and no CRC on LPC; a corrupted cycle is simply wrong. eSPI adds a CRC over packets and a response with error codes, one of the quiet reasons the replacement won." },
+    "timing": { "approach": "Common clock", "summary": "LCLK is a fixed 33.3 MHz, often shared with the PCI clock, giving a raw 133 Mb/s. Firmware reads achieve 10.88-15.63 MB/s and ISA-style DMA writes about 6.67 MB/s; most cycles spend more time on overhead than on data. eSPI scales 20-66 MHz with 1-4 data lines." },
+    "tunneling": { "approach": "Tunneling", "summary": "eSPI's four channels turn sideband pins into packets: the peripheral channel moves I/O, memory and completions; virtual-wire cycles carry GPIO, interrupt and power states (replacing Serial IRQ); the OOB channel embeds whole SMBus packets as data; a flash channel lets the EC and chipset share the SPI flash in real time." },
+    "software": { "approach": "Port I/O", "summary": "LPC exists to move ISA-style port and memory cycles: drivers still in/out a Super I/O's serial-port registers, the EC's keyboard controller lives in fixed I/O space, and the TPM's locality registers sit at well-known addresses. eSPI presents the same cycles as packets." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "The low-bandwidth tail of the chipset",
+    "ends": ["Chipset (host)", "Bus end"],
+    "label": "LAD[3:0] · LFRAME# · LCLK · LRESET# · SERIRQ · LDRQ#",
+    "nodes": [
+      { "label": "Super I/O", "sub": "serial, parallel, floppy" },
+      { "label": "Embedded controller", "sub": "keyboard, power sequencing" },
+      { "label": "TPM", "sub": "locality 0-4 cycles" },
+      { "label": "BIOS flash", "sub": "firmware memory reads" }
+    ]
+  },
+  "tryIt": {
+    "intro": "The LPC-class function still shows up in every Windows device list, under a name that depends on the chipset vendor.",
+    "steps": [
+      { "os": "windows", "title": "Find the LPC-class function in the chipset", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'LPC|eSPI|ISA bridge'", "expect": "On this AMD desktop the row is `OK System PCI standard ISA bridge` — AMD's name for the same LPC-class PCI function. Intel boards list it as `LPC Controller` or `eSPI Controller` under System devices. A machine with neither prints only the table headers." },
+      { "os": "any", "title": "Read why LPC was replaced", "do": "Open Intel's eSPI Base Specification PDF (downloadmirror.intel.com/27055/327432 espi_base_specification R1-5.pdf) and read section 1.1.2, 'LPC Bus Limitations'.", "expect": "It lists the fixed clock — `The frequency of the bus clock is fixed at 33 MHz. The fix LPC bandwidth of 133 Mbps is deemed insufficient` — plus the 3.3 V I/O cost and the sideband pin count that eSPI replaces with virtual wires and tunnelled channels." }
+    ]
+  },
+  "prompts": [
+    "Trace one LPC firmware-memory read cycle nibble by nibble: how many LCLK periods does the payload actually get?",
+    "eSPI tunnels SMBus, GPIO and interrupts as packets — what does a board save, and what can go wrong that discrete wires never suffered from?",
+    "Why did the TPM need its own START code on LPC, and how does locality survive on eSPI?"
+  ],
+  "related": ["isa8", "isa16", "smbus", "spi"],
+  "references": [
+    { "label": "Low Pin Count (LPC) bus — Wikipedia", "url": "https://en.wikipedia.org/wiki/Low_Pin_Count" },
+    { "label": "Intel eSPI Base Specification Rev 1.5 (PDF)", "url": "https://downloadmirror.intel.com/27055/327432%20espi_base_specification%20R1-5.pdf" }
+  ]
+}

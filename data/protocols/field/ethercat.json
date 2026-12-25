@@ -1,0 +1,74 @@
+{
+  "id": "ethercat",
+  "name": "EtherCAT (Ethernet for Control Automation Technology)",
+  "short": "EtherCAT",
+  "family": "field",
+  "core": false,
+  "year": 2003,
+  "status": "current",
+  "statusNote": "Dominant in high-end machine tools, robots and semiconductor equipment",
+  "type": "Standard Ethernet frames processed on the fly while passing through a chain of slaves",
+  "width": "100BASE-TX Ethernet frames with EtherType 0x88A4; up to 65,535 nodes per segment",
+  "pins": "RJ45 or M8/M12 industrial connectors on 100BASE-TX twisted pair. Every slave controller has two or more ports (in and out) so the cable daisy-chains; closing the last port back to the master forms a redundancy ring.",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper", "fiber"],
+  "topology": "daisy-chain",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 100, "peakOneWay": 100, "note": "One 100 Mb/s Ethernet frame streams through the whole chain each cycle; each slave adds about 1 µs of forwarding delay. 1000 distributed digital I/O update in about 30 µs." },
+  "versions": [
+    { "year": 2003, "label": "EtherCAT · Beckhoff design, ETG founded 2003 · 100 Mb/s", "oneWay": 100 },
+    { "year": 2007, "label": "IEC 61158 (type 12) / IEC 61784-2 · same 100 Mb/s frame processing", "oneWay": 100 }
+  ],
+  "mentalModel": "An Ethernet frame that never stops: each slave swallows its own addressable bytes as the frame streams through its hardware and forwards the rest - a train where every station unloads its car without the train slowing down.",
+  "whyInvented": "Industrial motion control needed cycle times of 100 µs and sub-microsecond synchronization that standard switched Ethernet and CAN could not deliver. Beckhoff designed EtherCAT in 2003 so ordinary Ethernet frames could serve as a real-time fieldbus, and founded the EtherCAT Technology Group the same year to steward it (standardized in IEC 61158, published 2007).",
+  "coreTradeoff": "Microsecond cycle times and sub-microsecond clock synchronization over ordinary Ethernet PHYs, paid for with wiring discipline (the frame must pass through every slave) and real EtherCAT slave silicon - an ordinary switch in the path breaks the mechanism.",
+  "aiAngle": "Robot cells, test benches and motion stages in AI/robotics labs almost universally use EtherCAT, and the master is just software on a normal NIC (SOEM, IgH) - you can prototype a control loop on any Linux PC and scan a real bus in an afternoon.",
+  "solved": "Gave industrial control Ethernet-class speed with deterministic sub-millisecond cycles and microsecond synchronization.",
+  "changed": "Turned Ethernet from a switched, store-and-forward network into a flying shift register: the frame itself is the schedule, processed on the fly at each node.",
+  "aged": "Very well: after two decades it is still the default for high-end machine control, the master is still software-only, and TSN Ethernet is only now matching its determinism.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Standard 100BASE-TX PHYs at every port; a slave controller forwards frames port-to-port in hardware with about 1 µs of delay. Store-and-forward switches would destroy the cycle, so EtherCAT runs point-to-point hop by hop (E-BUS carries the same protocol between compact terminals)." },
+    "framing": { "approach": "Preamble & length", "summary": "Frames are ordinary IEEE 802.3 with EtherType `0x88A4`. Inside, one EtherCAT frame carries several datagrams, each with its own command, address, length and working counter; the slave controller scans the datagram headers as the bits arrive." },
+    "topology": { "approach": "Daisy chain", "summary": "Every slave's out port feeds the next slave. Line, tree, star and combinations all fall out of that rule, and closing the ring gives **cable redundancy** that reroutes around a break in microseconds. Up to 65,535 nodes per segment." },
+    "access": { "approach": "Master–slave", "summary": "The master alone transmits, on a timer. Slaves read and write their slice of the flying frame as it passes, and replies travel in the reverse direction or in the next cycle's frame - so there is no contention to arbitrate." },
+    "discovery": { "approach": "Software ID registers", "summary": "Each slave's EEPROM (the Slave Information Interface) stores vendor ID, product code and PDO mapping. The master scans the chain, reads the registers and assigns node or logical addresses - enumeration by walking the wire." },
+    "flow": { "approach": "Scheduled / reserved", "summary": "Process data occupies fixed slots in each cycle's frame, so capacity is booked by design; mailbox (SDO) traffic shares the leftover space. Each datagram's working counter tells the master whether every addressed device kept up." },
+    "error": { "approach": "CRC (detect only)", "summary": "The Ethernet FCS is checked in hardware by every slave as the frame streams through; datagrams carry a working counter instead of an ACK. Recovery is by frame repetition on the next cycle and by cable redundancy rerouting around the fault." },
+    "timing": { "approach": "Time-synchronized", "summary": "Distributed clocks: each slave measures the frame's arrival drift against the first slave's reference clock and corrects its local clock every cycle, holding jitter **significantly below 1 µs** on a 64-bit, 1 ns time base. Drives and I/O interlock against that shared clock." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Three addressing modes coexist: positional (auto-increment per hop), node address, and logical addressing that maps process-image bytes directly into one read/write datagram spanning hundreds of devices. Mailboxes tunnel CoE, SoE and even whole Ethernet frames (EoE) as payload." },
+    "software": { "approach": "Application library", "summary": "The master is a user-space library (SOEM) or kernel module (IgH EtherCAT Master) on an ordinary NIC - no special card. Slaves expose the state machine (Init, Pre-Operational, Safe-Operational, Operational) and CoE object dictionaries that application code drives every cycle." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "title": "One frame flies through the chain; close the loop for cable redundancy",
+    "ring": true,
+    "nodes": [
+      { "label": "Master", "sub": "software on a standard NIC (SOEM / IgH)" },
+      { "label": "Terminal 1", "sub": "digital I/O · ~1 µs pass-through" },
+      { "label": "Terminal 2", "sub": "servo drive · distributed clock" },
+      { "label": "Terminal 3", "sub": "encoder · DC time-stamped" },
+      { "label": "Terminal 4", "sub": "out port loops back for redundancy" }
+    ]
+  },
+  "tryIt": {
+    "intro": "The master is software, so any Linux PC with a spare NIC can run one - and honestly report that no slaves are attached.",
+    "steps": [
+      { "os": "linux", "title": "Get the open-source master", "cmd": "git clone --depth 1 https://github.com/OpenEtherCATsociety/SOEM.git", "expect": "A `SOEM` directory with the library sources and test programs such as `slaveinfo`." },
+      { "os": "linux", "title": "Scan a NIC for EtherCAT slaves", "do": "Build the library and the `slaveinfo` example per the README, then run `slaveinfo` against a spare interface (for example `slaveinfo eth1`).", "expect": "The NIC is opened and polled; with no EtherCAT devices attached it reports that no slaves were found - proof the master spoke raw EtherCAT frames on ordinary Ethernet." },
+      { "os": "windows", "title": "Pick the NIC a master would use", "cmd": "Get-NetAdapter | Select-Object Name, InterfaceDescription, LinkSpeed", "expect": "Rows such as `Ethernet 10 Gbps Up` - the same commodity port a software EtherCAT master drives." },
+      { "os": "any", "title": "See a real cycle", "do": "In any lab with an EtherCAT machine, capture the link with Wireshark and filter EtherType `0x88A4` while the machine runs.", "expect": "Identical-length frames at a fixed period, each carrying datagrams whose working counters tick once per cycle." }
+    ]
+  },
+  "prompts": [
+    "Why can an ordinary Ethernet switch not sit between two EtherCAT slaves?",
+    "How do EtherCAT distributed clocks differ from IEEE 1588 PTP in mechanism and in result?",
+    "When would you pick EtherCAT over TSN Ethernet for a machine, and what does each choice cost?"
+  ],
+  "related": ["ethernet", "tsn", "can", "flexray", "profinet"],
+  "references": [
+    { "label": "EtherCAT Technology Group", "url": "https://www.ethercat.org/" },
+    { "label": "Beckhoff ESC datasheet section 1: EtherCAT technology (PDF)", "url": "https://download.beckhoff.com/download/document/io/ethercat-development-products/ethercat_esc_datasheet_sec1_technology_v2.5.pdf" },
+    { "label": "EtherCAT - Wikipedia", "url": "https://en.wikipedia.org/wiki/EtherCAT" }
+  ]
+}

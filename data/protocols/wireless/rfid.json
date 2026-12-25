@@ -1,0 +1,83 @@
+{
+  "id": "rfid",
+  "name": "RFID (ISO 18000 & EPC Gen2)",
+  "short": "RFID",
+  "family": "wireless",
+  "lineage": "rfid",
+  "core": false,
+  "year": 1996,
+  "status": "current",
+  "statusNote": "Animal tags, access badges, library books, tolling and trillions of UHF retail labels",
+  "type": "Passive tags at LF/HF/UHF/microwave inventoried by a reader; UHF uses backscatter (EPC Gen2 / ISO/IEC 18000-6C)",
+  "width": "One half-duplex bit stream per reader field",
+  "pins": "No connector: a passive tag is an antenna (a coil below 30 MHz, a dipole at UHF), a few hundred to a few thousand gates and a small memory (Gen2 banks: Reserved with the 32-bit kill and access passwords, EPC, TID, User). Battery-assisted tags add a cell for the logic, never for a transmitter.",
+  "domains": ["peripheral", "field"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.004193, "peakOneWay": 0.64, "note": "The tag's fastest over-the-air rate in common use in each generation; years are when the standard was published. 4.19 kb/s is the ISO 11785 (1996) FDX-B animal-tag reply at 134.2 kHz. 106 kb/s is the ISO/IEC 14443 (2001) HF base rate. 640 kb/s is EPC Gen2 (2004; ISO/IEC 18000-6C in 2006) at BLF 640 kHz with FM0 (counted as Miller-1) — note that 640 is the tag's backscatter return link, while the reader-to-tag forward link tops out near 160 kb/s with the 6.25 µs Tari." },
+  "versions": [
+    { "year": 1996, "label": "ISO 11785 animal tags · FDX-B · 4.19 kb/s", "oneWay": 0.004193 },
+    { "year": 2001, "label": "ISO/IEC 14443 · HF proximity · 106 kb/s", "oneWay": 0.106 },
+    { "year": 2004, "label": "EPC Gen2 (ISO/IEC 18000-6C) · UHF backscatter · 640 kb/s", "oneWay": 0.64 }
+  ],
+  "mentalModel": "A reader shouting into the dark with no idea who is listening: it fires a Query that opens 2^Q slots, and every tag in the field — powered by the reader's own carrier — answers in the slot it secretly picked, by wiggling the reflection of the reader's signal like a flicked mirror.",
+  "whyInvented": "Identity without contact or battery: after the 1973 Cardullo patent and the 1970s road-toll trials, LF and HF tags settled into animal ID (ISO 11784/11785, 1996) and contactless cards (ISO/IEC 14443, 2000-2001). Retail wanted pallet-scale inventory, and EPCglobal's Class 1 Generation 2 (December 2004) — folded into ISO/IEC 18000-6 as Type C in 2006 — became the UHF answer.",
+  "coreTradeoff": "Tags that cost cents and outlive the reader, bought with harvested microwatts: no tag transmitter, no reader authentication in Gen2v1, and 32-bit passwords that published attacks have cracked — plus an inventory round that slows and sheds tags as the population grows.",
+  "aiAngle": "Portal and handheld readers emit a stream of EPC reads with timestamps, antennas and signal levels; deduplicating that stream and tuning Q and sessions against tag populations is genuinely statistical work — and Gen2v2's tag buffering exists because raw tag chatter outruns the reader's uplink.",
+  "solved": "Made it routine to inventory hundreds of passive tags a second with no line of sight and no battery in any of them.",
+  "changed": "Standardised slotted random access for batteryless devices: Query with a Q parameter, 16-bit handles, and sessions that let two readers share one field.",
+  "aged": "Very well: a 2005 Gen2 chip still answers a 2025 reader unchanged; security arrived late (Gen2v2, 2013, with cover-coding hardened), but the same Query still opens every round.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "LF (125-134.2 kHz) and HF (13.56 MHz) tags are inductive like NFC; UHF (860-960 MHz) and 2.45 GHz tags are dipoles. A passive tag has no transmitter: FM0 or Miller on the return link is the tag switching its antenna reflection between two load states, at a backscatter link frequency of 40-640 kHz." },
+    "framing": { "approach": "Tokens & sync patterns", "summary": "The reader's PIE carries fixed command codes with known layouts — Query is 1000, then DR, M, TRext, Sel, Session, Target and Q, 17 bits closed by a 5-bit CRC. Replies begin on the backscatter carrier; the RN16 and its echo in the ACK delimit whose turn it is." },
+    "topology": { "approach": "Multidrop", "summary": "One reader field, hundreds of tags. Every reply belongs to the 16-bit RN16 handle handed out that round; further commands (Read, Write, Lock, Kill) address a tag only by its handle." },
+    "access": { "approach": "Random access (unsensed)", "summary": "Slotted ALOHA, deliberately unsensed: Query sets Q (0-15), each tag picks one of 2^Q slots and answers there. A tag cannot hear the reader while replying, cannot tell collision from silence, and simply re-enters the next round; QueryAdjust moves Q up or down as slots fill or stay empty." },
+    "discovery": { "approach": "Software ID registers", "summary": "There is no address table. Whatever answers reveals a 16-bit RN and then, once ACKed, its PC word and 96-bit EPC; the TID bank identifies the silicon. Four sessions (S0-S3, from field-transient to effectively permanent) and the Select flag SL let independent readers work the same field without confusing each other's rounds." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "After a tag answers with RN16, the reader must echo it in an ACK before the short t2 timeout or the tag returns to Arbitrate. The state machine has six states — Ready, Arbitrate, Acknowledged, Open, Secured, Killed — and Open or Secured is reached only past the access password; a lost race costs nothing but the slot." },
+    "error": { "approach": "CRC (detect only)", "summary": "CRC-5 closes Query; CRC-16 protects the longer tag replies. RN16 and ACK carry no CRC at all — the handle's exact echo is its own check. Recovery is not link-layer: the next inventory round just retries the tag." },
+    "timing": { "approach": "No guarantees", "summary": "A round reads what it reads: replies, collisions and empty slots each burn one of the 2^Q slots. The reader picks the BLF (40-640 kHz) and a Tari (6.25, 12.5 or 25 µs) per round, trading speed against spectral mask and weak-tag margin." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "The RN16 handle multiplexes the field; the PC word (and Gen2v2's XPC words) ride alongside every EPC as per-tag attributes, while the Reserved bank keeps the 32-bit kill and access passwords out of the inventory conversation." },
+    "software": { "approach": "Application library", "summary": "A fixed reader is a network appliance: clients speak LLRP (EPCglobal's Low Level Reader Protocol) over TCP/IP to load a ROSpec — antennas, power, Q, sessions — and receive tag-report messages. Hobby modules expose AT-style serial commands instead." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "One EPC Gen2 inventory exchange (Q = 4: sixteen slots)",
+    "rows": [
+      { "name": "Reader → field", "fields": [
+        { "label": "Query (1000)", "size": "4 bits", "w": 1, "role": "control" },
+        { "label": "DR · M · TRext · Sel · Session · Target", "size": "9 bits", "w": 3, "role": "control" },
+        { "label": "Q (2^Q slots)", "size": "4 bits", "w": 1, "role": "control" },
+        { "label": "CRC-5", "size": "5 bits", "w": 1, "role": "error" }
+      ] },
+      { "name": "Tag → reader (in its chosen slot)", "fields": [
+        { "label": "RN16 handle (no CRC)", "size": "16 bits", "w": 2, "role": "id" }
+      ] },
+      { "name": "Reader → tag, then tag → reader", "fields": [
+        { "label": "ACK (01000001 + RN16 echoed)", "size": "24 bits", "w": 2, "role": "control" },
+        { "label": "PC + EPC (96 bits) + CRC-16", "size": "128 bits", "w": 4, "role": "data" }
+      ] }
+    ],
+    "notes": ["Collisions and empty slots end silently; QueryAdjust re-rolls Q until the round runs clean.", "Return link: BLF 40-640 kHz, FM0 or Miller M=2/4/8 — each Miller bit spans M BLF periods, so FM0 (counted as M=1) at 640 kHz is the full 640 kb/s. Forward link: PIE at a Tari of 6.25-25 µs.", "From here on the handle addresses everything: Read, Write, Lock, Kill."]
+  },
+  "tryIt": {
+    "intro": "The reader half of this page is already in your pocket if you carry an NFC phone; the desktop steps show what a machine without RFID hardware reports.",
+    "steps": [
+      { "os": "windows", "title": "Look for RFID and smart-card readers", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'RFID|Smart Card'", "expect": "Empty on a desktop without card hardware — this Windows 11 machine returns no rows, and the SmartCardReader device class comes back with no objects. A laptop with a contactless reader lists entries such as `Alcor Micro USB Smart Card Reader`." },
+      { "os": "any", "title": "Be the reader", "do": "On an Android phone with NFC, open the NFC Tools app and hold it against a work badge, transit card or hotel key.", "expect": "The app reports the tag technology, for example `ISO 14443-3 (Type A)` or `ISO 15693`, plus its UID: your phone powered the field, ran an anticollision and collected an identity — the reader's side of this page, minus the UHF part." },
+      { "os": "any", "title": "Shield a tag", "do": "Wrap the same card completely in kitchen aluminium foil and try the phone read again.", "expect": "The read fails: a continuous conductive layer detunes the antenna and dissipates the induced field — the same physics as the foil sleeves sold for passports and contactless cards." }
+    ]
+  },
+  "prompts": [
+    "Why did EPC Gen2 choose slotted ALOHA with an adjustable Q over Type A's binary-search anticollision?",
+    "What can an attacker do with a Gen2v1 tag whose 32-bit passwords are too short, and what did Gen2v2 change?",
+    "Compare a passive backscatter link budget at 10 metres with an inductive NFC link at 4 cm."
+  ],
+  "related": ["nfc", "aloha", "uwb", "lora"],
+  "references": [
+    { "label": "RFID Journal: Gen 2 EPC protocol approved as ISO 18000-6C", "url": "https://www.rfidjournal.com/news/gen-2-epc-protocol-approved-as-iso-18000-6c/79339" },
+    { "label": "ISO 11784 and ISO 11785 (animal RFID) — Wikipedia", "url": "https://en.wikipedia.org/wiki/ISO_11784_and_ISO_11785" },
+    { "label": "Radio-frequency identification — Wikipedia", "url": "https://en.wikipedia.org/wiki/Radio-frequency_identification" }
+  ]
+}

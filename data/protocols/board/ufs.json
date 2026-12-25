@@ -1,0 +1,81 @@
+{
+  "id": "ufs",
+  "name": "Universal Flash Storage (UFS)",
+  "short": "UFS",
+  "family": "board",
+  "lineage": "ufs",
+  "core": false,
+  "year": 2013,
+  "status": "current",
+  "statusNote": "Standard storage in smartphones and tablets since the mid-2010s; also in cars",
+  "type": "Full-duplex serial storage fabric: MIPI M-PHY lanes under UniPro, SCSI-style commands on top",
+  "width": "2 lanes, each a differential pair per direction; 8b/10b encoded",
+  "pins": "No connector: a BGA package or a card. Per lane, TX and RX differential pairs (2 lanes = 8 signal pins), a REFCLK pair, RESET_n and sideband. UFS cards use an 11/12-pin JEDEC card format with the same lanes.",
+  "domains": ["board", "storage"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 11660, "peakOneWay": 93280, "note": "Two lanes, one direction, line rate before decoding: 2 x 5.83 Gb/s (UFS 2.0), 2 x 23.32 Gb/s (UFS 4.0, about 4.2 GB/s useful) and 2 x 46.6 Gb/s (UFS 5.0, about 10.8 GB/s useful)." },
+  "versions": [
+    { "year": 2013, "label": "UFS 2.0 · 2 lanes x 5.83 Gb/s (Gear 3)", "oneWay": 11660 },
+    { "year": 2018, "label": "UFS 3.0 · 2 lanes x 11.66 Gb/s (Gear 4)", "oneWay": 23320 },
+    { "year": 2022, "label": "UFS 4.0 · 2 lanes x 23.32 Gb/s (Gear 5)", "oneWay": 46640 },
+    { "year": 2025, "label": "UFS 5.0 · 2 lanes x 46.6 Gb/s (M-PHY 6.0)", "oneWay": 93280 }
+  ],
+  "mentalModel": "NVMe thinking on phone wires: a SCSI-tinged command queue with 32 outstanding tasks, running over MIPI's phone-qualified PHY stack instead of PCIe.",
+  "whyInvented": "eMMC's shared half-duplex bus did one transaction at a time, and phones were becoming cameras and game consoles. JEDEC's first 2011 standard (UFS 1.0) defined the layered architecture, and UFS 2.0 (2013) gave it the M-PHY gears that made it fast: full-duplex, queued, built from MIPI's M-PHY and UniPro rather than new silicon.",
+  "coreTradeoff": "True full duplex and deep command queueing at SATA-beating rates, paid for in stack complexity: four specifications (M-PHY, UniPro, UFS, UFSHCI) must interoperate where eMMC needed one.",
+  "aiAngle": "On-device AI loads models from UFS into unified memory; flagship phones advertise UFS 4.0 the way PCs advertise NVMe Gen4, and model load time is gated by its sequential read rate.",
+  "solved": "Gave phones a storage link that could keep both directions busy and run many commands at once, breaking eMMC's one-transaction ceiling.",
+  "changed": "Applied the layered serial fabric pattern - PHY, transport, command set - to embedded flash instead of a bespoke parallel bus.",
+  "aged": "Well and quickly: roughly doubling per-lane rate every 4-5 years, with UFS 4.0 now standard in flagships and UFS 5.0 (2025) doubling it again.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Each lane is a differential pair per direction running M-PHY HS gears: 1.248 to 23.32 Gb/s per lane, 8b/10b encoded, with a low-power PWM mode for idle. Rates per lane doubled at each UFS generation." },
+    "framing": { "approach": "Preamble & length", "summary": "Bursts are led by SYNC symbols so the receiver locks; UPIU packets (32-byte header) carry type, task tag, LUN and length fields, and data segments declare their size. UniPro frames wrap them with CRC." },
+    "topology": { "approach": "Point-to-point", "summary": "One host, one device, two lanes. The card extension just re-exposes the same device interface in removable form; no shared medium ever exists." },
+    "access": { "approach": "None (point-to-point)", "summary": "The link is dedicated, so there is no arbitration. Ordering is handled by UniPro sequencing and the command queue, not by medium contention." },
+    "discovery": { "approach": "Descriptors", "summary": "The host reads a hierarchy of descriptors - device, geometry, unit, string, power parameters - that describe LUNs, queue depth, supported gears and recommended settings. Much closer to USB descriptors than to eMMC's registers." },
+    "flow": { "approach": "Credits", "summary": "UniPro runs credit-based flow control per layer: each end advertises receive buffer space and only transmits when credits exist, so a slow device backs the sender off instead of dropping data." },
+    "error": { "approach": "CRC + retransmit", "summary": "UniPro frames carry CRC-16; a receiver that fails the check returns NAC and the sender retransmits from its buffer. M-PHY symbols also carry 8b/10b code violations, which show up as link errors." },
+    "timing": { "approach": "No guarantees", "summary": "There is no isochronous mode: commands complete as fast as flash and the queue allow. Priority comes from the command queue's ordering hints, not from reserved time slots." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Every request carries a logical unit (LUN) and a task tag, so 32 commands can be outstanding at once against different LUNs; replies match by tag. UniPro layers and ports multiplex control and data traffic the same way." },
+    "software": { "approach": "Command queue (storage)", "summary": "The UFSHCI host controller exposes a doorbell register file: software fills command slots with SCSI-style descriptors (READ/WRITE/UNMAP), rings the doorbell, and collects completions - structurally NVMe, syntactically SCSI." }
+  },
+  "diagram": {
+    "kind": "layers",
+    "title": "The UFS stack: three specifications meeting in the middle",
+    "stacks": [
+      { "name": "Host (phone SoC)", "layers": [
+        { "label": "UFS + UFSHCI", "sub": "SCSI-style commands, doorbell queue" },
+        { "label": "MIPI UniPro", "sub": "credits, CRC, retransmit" },
+        { "label": "MIPI M-PHY", "sub": "Gear 1-5, 8b/10b, low-power modes" }
+      ] },
+      { "name": "UFS device", "layers": [
+        { "label": "UFS + NAND controller", "sub": "descriptors, LUNs, flash translation" },
+        { "label": "MIPI UniPro", "sub": "same link layer" },
+        { "label": "MIPI M-PHY", "sub": "same physical lane" }
+      ] }
+    ],
+    "notes": ["Two lanes run in both directions: unlike eMMC's shared bus, reads and writes never contend for the wire."]
+  },
+  "tryIt": {
+    "intro": "No PC speaks UFS - the point of the exercise is to notice that, then go look at the device that does.",
+    "steps": [
+      { "os": "windows", "title": "Check what your PC uses instead", "cmd": "Get-PhysicalDisk | Select-Object FriendlyName, MediaType, BusType", "expect": "`NVMe` or `SSD` on `PCIe`/`NVMe` bus - and no UFS anywhere. The phone-class link never appears in PC storage stacks." },
+      { "os": "any", "title": "Find your phone's storage generation", "do": "Look up your phone model's spec page: storage is listed as `UFS 2.1`, `UFS 3.1` or `UFS 4.0`. Flagships from 2022 on are UFS 4.0, at 23.32 Gb/s per lane.", "expect": "A spec line like `UFS 4.0` next to the capacity - the same page that says `LPDDR5X` for the DRAM generation." },
+      { "os": "linux", "title": "Benchmark the idea, not the link", "cmd": "fio --name=q --filename=/tmp/fio.tmp --size=256m --rw=randread --iodepth=32 --bs=4k --runtime=10 --time_based", "expect": "`iodepth=32` keeps many reads outstanding at once - the same trick UFS uses over its queue. Install fio from the standard repositories if missing." }
+    ]
+  },
+  "prompts": [
+    "Why did JEDEC build UFS on MIPI M-PHY/UniPro instead of adapting PCIe like SD Express did?",
+    "Where exactly does eMMC lose to UFS on random writes - the bus, the queue, or the duplex?",
+    "How does UFS's descriptor-based discovery compare with eMMC's CID/CSD register reads?"
+  ],
+  "related": ["emmc", "scsi", "nvme"],
+  "references": [
+    { "label": "JEDEC UFS standards overview", "url": "https://www.jedec.org/" },
+    { "label": "Universal Flash Storage — Wikipedia", "url": "https://en.wikipedia.org/wiki/Universal_Flash_Storage" },
+    { "label": "Synopsys: what is Universal Flash Storage", "url": "https://www.synopsys.com/glossary/what-is-universal-flash-storage.html" }
+  ]
+}

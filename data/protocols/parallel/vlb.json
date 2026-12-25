@@ -1,0 +1,68 @@
+{
+  "id": "vlb",
+  "name": "VLB (VESA Local Bus)",
+  "short": "VLB",
+  "family": "parallel",
+  "core": false,
+  "year": 1992,
+  "status": "obsolete",
+  "statusNote": "Extinct; a brief 1992-1994 window on 486 motherboards",
+  "type": "Synchronous shared local bus",
+  "width": "32-bit @ 33 or 40 MHz",
+  "pins": "116-pin inline extension connector rigidly attached behind a standard 16-bit ISA slot, carrying the 486's own pins: 32 data, address, ADS#, W/R#, M/IO#, LRDY#, LDEV#, LREQ/LGNT arbitration.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1056, "peakOneWay": 1280, "note": "Whole shared local bus, one transfer at a time; line rate = clock x 32 bits (a few 50 MHz boards existed but never became common)" },
+  "versions": [
+    { "year": 1992, "label": "32-bit @ 33 MHz · 132 MB/s", "oneWay": 1056 },
+    { "year": 1993, "label": "40 MHz boards · 160 MB/s", "oneWay": 1280 }
+  ],
+  "mentalModel": "The 486's own local bus brought straight out to a slot: one generation of extreme speed, and nothing that survives a CPU change.",
+  "whyInvented": "Windows 3.1 GUI rendering and fast IDE drives choked on 8 MB/s ISA, and VLB was the cheapest way to give video cards 132 MB/s on 486 PCs right now.",
+  "coreTradeoff": "A large speed jump at near-zero cost, in exchange for terrible electrical loading and total dependence on the 486's pin timing.",
+  "aiAngle": "Shows what happens when an expansion slot is wired directly to a CPU bus: the ecosystem accelerates, then dies with the next CPU generation.",
+  "solved": "ISA was far too slow for Windows 3.1 video graphics and fast IDE drives.",
+  "changed": "Tapped directly into the 486 CPU's local bus for the bandwidth jump.",
+  "aged": "Poorly: tied to the 486 and electrically unstable beyond two or three slots, replaced by PCI within two years.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "Raw 486 bus signals on an inline connector: every slot is a direct capacitive load on the CPU, which is why boards stopped at two or three VLB slots and why 40+ MHz systems grew flaky." },
+    "framing": { "approach": "Control-line handshake", "summary": "A cycle looks exactly like a 486 bus cycle: ADS# marks the address phase, M/IO and W/R# say what it is, and the transfer completes when the target releases LRDY#." },
+    "topology": { "approach": "Multidrop", "summary": "Up to three slots hang directly off the CPU bus, with the ISA connector below providing the legacy card side; there is no bridge chip between CPU and slot." },
+    "access": { "approach": "Central arbiter", "summary": "Each slot has a private LREQ/LGNT pair to a small arbiter (usually part of the motherboard chipset) that hands the CPU bus to one card at a time." },
+    "discovery": { "approach": "None (hardwired)", "summary": "The bus has no ID mechanism at all. Setup software and drivers relied on the ISA side of the slot and manual configuration, sometimes with blind probing." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "LRDY# works like the 486's RDY#: a card holds it to stretch a cycle; nothing else throttles a sender." },
+    "error": { "approach": "None", "summary": "No parity or error reporting; a marginal card simply corrupts data or hangs the machine. The ISA slot's IOCHCK# line remains the only alarm." },
+    "timing": { "approach": "Common clock", "summary": "The bus clock is the CPU clock (25/33/40 MHz, often divided); every timing parameter is the 486's own, which is both the speed and the limitation." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "M/IO#, D/C# and W/R# tag each cycle as memory, I/O or code — enough for one bus protocol with no packets or channels." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Video cards map their frame buffer into the A0000 region and, on capable cards, a linear framebuffer above 16 MB; the driver is written against the VGA/486 model." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "The CPU bus, wired straight to a slot",
+    "ends": ["486 CPU", "Bus end"],
+    "label": "VL-Bus · D[31:0] · A[31:2] · ADS#/LRDY#/LDEV# · LREQ/LGNT · CPU clock",
+    "nodes": [
+      { "label": "VLB slot 1", "sub": "video card" },
+      { "label": "VLB slot 2", "sub": "IDE (optional)" },
+      { "label": "ISA slot", "sub": "legacy card below" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Nothing modern carries VLB, but photographs make its central design decision — and its flaw — visible in seconds.",
+    "steps": [
+      { "os": "any", "title": "See the slot", "do": "Look at the VESA Local Bus photographs on Wikipedia: a short extension connector rigidly attached behind a standard ISA slot.", "expect": "One 116-pin inline slot wired to 486 pins; boards usually stopped at two, because each slot loads the CPU bus directly." },
+      { "os": "windows", "title": "What replaced the direct tap", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "PCI devices with bus/device/function numbers; a switchable bridge between the CPU and the slot was the fix for VLB's portability problem." }
+    ]
+  },
+  "prompts": [
+    "Why did capacitive loading limit VLB motherboards to only 2 or 3 slots?",
+    "Why couldn't VLB cleanly transition from the 486 to the Pentium?"
+  ],
+  "related": ["isa16", "eisa", "pci", "agp"],
+  "references": [
+    { "label": "VESA Local Bus — Wikipedia", "url": "https://en.wikipedia.org/wiki/VESA_Local_Bus" }
+  ]
+}

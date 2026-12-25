@@ -1,0 +1,71 @@
+{
+  "id": "ht",
+  "name": "HyperTransport (HT)",
+  "short": "HyperTransport",
+  "family": "cpu",
+  "lineage": "amd-fabric",
+  "core": false,
+  "year": 2001,
+  "status": "legacy",
+  "statusNote": "Displaced by AMD Infinity Fabric from 2017; HT 3.1 silicon lingers in some embedded boards",
+  "type": "Packetized point-to-point serial link",
+  "width": "2-32 lanes per link, packetized",
+  "pins": "Variable: each lane is a differential pair per direction (2/4/8/16/32 lanes), plus a forwarded clock pair per direction and CTL/LDTSTOP# control; a full 32-bit link is on the order of 130 pins.",
+  "domains": ["chip", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 25600, "peakOneWay": 102400, "note": "Widest (32-bit) link, one direction; line rate = transfers per second x 32 lanes. The headline numbers (6.4 to 25.6 GB/s) add both directions together. Socket-to-socket coherent links often used narrower 16-bit links" },
+  "versions": [
+    { "year": 2001, "label": "HT 1.0 · 800 MT/s · 32-bit · 3.2 GB/s each way", "oneWay": 25600 },
+    { "year": 2004, "label": "HT 2.0 · 1600 MT/s · 6.4 GB/s each way", "oneWay": 51200 },
+    { "year": 2006, "label": "HT 3.0 · 2600 MT/s · 10.4 GB/s each way", "oneWay": 83200 },
+    { "year": 2008, "label": "HT 3.1 · 3200 MT/s · 12.8 GB/s each way", "oneWay": 102400 }
+  ],
+  "mentalModel": "Turn the CPU's one shared highway into direct private expressways between sockets, memory and I/O, each carrying typed packets instead of bus cycles.",
+  "whyInvented": "AMD needed Opteron multi-socket servers to scale without hitting Intel's shared FSB wall.",
+  "coreTradeoff": "Introduced NUMA — software must now understand which memory is near which socket — in exchange for huge aggregate memory and inter-socket bandwidth.",
+  "aiAngle": "Understanding NUMA and direct socket-to-socket fabrics is essential for debugging multi-GPU and multi-socket inference and training performance.",
+  "solved": "Replaced the shared FSB on AMD Athlon 64/Opteron systems with point-to-point links.",
+  "changed": "Linked CPU sockets directly to each other and to I/O hubs at low latency.",
+  "aged": "Very well: it carried AMD's server line for 15 years and laid the groundwork for Infinity Fabric.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Low-voltage differential NRZ pairs clocked double-data-rate from a forwarded clock; each lane is one bit per direction, and link width is chosen per application (2-32 lanes)." },
+    "framing": { "approach": "Fixed-length words", "summary": "Packets are integer multiples of 4-byte units streamed on the CAD lines; the CTL line distinguishes control packets (flow control, sync) from data packets." },
+    "topology": { "approach": "Point-to-point", "summary": "Every link joins exactly two ends; systems are built from chains (CPU to tunnel to tunnel to I/O) and direct socket-to-socket coherent links, with bridges routing between chains." },
+    "access": { "approach": "None (point-to-point)", "summary": "A link has one transmitter and one receiver per direction, so there is nothing to arbitrate; sequencing between chains is a routing problem for bridges and firmware." },
+    "discovery": { "approach": "Link training", "summary": "At reset each link runs an initialization sequence and settles its width and clock; BIOS then programs chain routing tables and link frequencies before the OS sees a PCI-like tree behind the tunnels." },
+    "flow": { "approach": "Credits", "summary": "During initialization the two ends exchange per-virtual-channel buffer counts, and NOP flow-control packets keep the credit totals updated, so a sender never overruns a receiver." },
+    "error": { "approach": "CRC + retransmit", "summary": "Every packet carries a 32-bit CRC; on a CRC error the link tears down in-flight state and retransmits, keeping delivery clean without OS involvement." },
+    "timing": { "approach": "Common clock", "summary": "Not clock-data-recovery: each direction carries its own forwarded differential clock pair, and both ends derive timing from that source-synchronous clock (LDTSTOP# pauses it for hot events)." },
+    "tunneling": { "approach": "Virtual channels", "summary": "Three independent virtual channels — Posted, Non-Posted and Response — share the link without blocking each other, ordered so that deadlock cannot occur." },
+    "software": { "approach": "Memory-mapped registers", "summary": "On AMD K8 and later, HT chains carry PCI configuration cycles to the devices behind tunnels, and HT capability registers expose link width/speed settings to firmware." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "A 16-bit HyperTransport link",
+    "left": { "label": "CPU (Opteron)", "sub": "root of one HT chain" },
+    "right": { "label": "I/O hub or second socket", "sub": "tunnel" },
+    "wires": [
+      { "label": "CAD[15:0] differential pairs", "dir": "both", "note": "packets, of up to 32 lanes" },
+      { "label": "CLK forwarded clock pair", "dir": "both" },
+      { "label": "CTL control", "dir": "both" }
+    ]
+  },
+  "tryIt": {
+    "intro": "HyperTransport hides inside silicon with no OS-visible registers, but its software model (a PCI tree behind tunnels) is on every AMD machine, and period tools still show the trained link.",
+    "steps": [
+      { "os": "windows", "title": "The fabric's software heir", "cmd": "Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'PCI\\*'", "expect": "PCI devices with bus/device/function numbers; on Athlon 64/Opteron boards these chips hung off HT chains and were reached through tunneled config cycles." },
+      { "os": "any", "title": "See a trained link", "do": "Run CPU-Z on an AMD Athlon 64/Opteron-era system; its Mainboard panel reports the HyperTransport link clock and multiplier that firmware settled at boot.", "expect": "Values like `HyperTransport: 1000 MHz, x5` — width and speed fixed by the link-training flow." }
+    ]
+  },
+  "prompts": [
+    "Why do separate virtual channels (Posted, Non-Posted, Response) prevent deadlocks?",
+    "How did HyperTransport make NUMA a first-class concern for operating systems?"
+  ],
+  "related": ["qpi", "fsb", "cxl", "nvlink", "pcie1"],
+  "references": [
+    { "label": "HyperTransport — Wikipedia", "url": "https://en.wikipedia.org/wiki/HyperTransport" }
+  ]
+}

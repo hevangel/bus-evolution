@@ -1,0 +1,74 @@
+{
+  "id": "lora",
+  "name": "LoRa & LoRaWAN",
+  "short": "LoRa",
+  "family": "wireless",
+  "core": false,
+  "year": 2010,
+  "status": "current",
+  "statusNote": "Public and private networks worldwide; building telemetry, agriculture trackers and Meshtastic keep it growing",
+  "type": "Chirp spread spectrum radio with an ALOHA-style network layer",
+  "width": "One radio per device, one 125 / 250 / 500 kHz channel at a time",
+  "pins": "A transceiver such as the Semtech SX1276 (QFN-28) sits behind an SPI bus from the host MCU, with an antenna pad covering 137 to 1020 MHz. In practice a wire or PCB-loop antenna and a coin cell: no connector reaches the air.",
+  "domains": ["wan", "field"],
+  "signaling": "radio",
+  "media": ["wireless"],
+  "topology": "star",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 0.0375, "peakOneWay": 0.0375, "note": "The fastest LoRa PHY rate: SF6 in a 500 kHz channel at coding rate 4/5; the SX1276 datasheet quotes 0.3 to 37.5 kb/s across the mode table. LoRaWAN networks rarely grant it: regional parameters top out at SF7 in 500 kHz (21.9 kb/s, US915) and most sub-GHz plans use SF7 to SF12 in 125 kHz (5.5 down to 0.3 kb/s), with an optional 50 kb/s FSK mode. Year convention: 2010, when Cycleo introduced the LoRa modulation; Semtech acquired it in 2012 and shipped the first LoRa chips in 2013." },
+  "versions": [
+    { "year": 2010, "label": "LoRa (Cycleo CSS) · 37.5 kb/s", "oneWay": 0.0375 }
+  ],
+  "mentalModel": "A radar trick turned inside out: instead of one fast bit stream, information rides in how a frequency chirp drifts, and the slowest symbols can be demodulated 20 dB below the noise floor.",
+  "whyInvented": "Meters, trackers and farm sensors needed kilometres of range from a coin cell, and cellular was too hungry while Wi-Fi and Bluetooth had no range. Cycleo's chirp spread spectrum traded data rate for link budget inside the free ISM bands.",
+  "coreTradeoff": "Ten kilometres from 20 mW and a few dollars of silicon, paid for in seconds of airtime per message, a 1 percent duty-cycle limit in Europe, and a shared channel with no collision detection at all.",
+  "aiAngle": "LoRaWAN is the cheapest way to feed sensor data into a pipeline, and its pure-ALOHA uplink is why fleets must be planned around airtime, not bandwidth. The spreading-factor-versus-battery trade is an optimization you will actually run.",
+  "solved": "Made kilometre-scale telemetry possible on milliwatts and coin cells in the free ISM bands.",
+  "changed": "Brought chirp spread spectrum down to a few dollars, with the spreading factor as a software dial between range and speed.",
+  "aged": "Very well: the 2013-era SX127x radios are still the reference design, and the LoRaWAN stack keeps adding features around them.",
+  "problems": {
+    "physical": { "approach": "Radio", "summary": "Chirp spread spectrum: each symbol sweeps 125, 250 or 500 kHz of bandwidth for a duration set by the spreading factor SF7 to SF12. Higher SF is slower but reaches further: SF12 demodulates at SNR near −20 dB, for sensitivity about −137 dBm at SF12 in 125 kHz and −148 dBm in the datasheet's narrowest mode." },
+    "framing": { "approach": "Preamble & length", "summary": "Every transmission opens with 8 up-chirp preamble symbols and a sync word, then a header that states payload length and coding rate so the receiver knows when to stop. The PHY may append a CRC-16; LoRaWAN adds a 4-byte message integrity code." },
+    "topology": { "approach": "Star / tree", "summary": "Every gateway in range hears an end device and forwards the packet to the network server, which deduplicates and answers through whichever gateway it chooses. Devices never talk to each other directly." },
+    "access": { "approach": "Random access (unsensed)", "summary": "Pure ALOHA: a sensor transmits when it has data, with no listen-before-talk and no slots, so overlapping transmissions are simply lost. The capture effect often lets the strongest of two colliding uplinks survive. A recent LoRa Alliance recommendation adds carrier-sense by channel activity detection, but classic networks stay unsensed." },
+    "discovery": { "approach": "Network protocols", "summary": "OTAA: the device sends a join request using keys provisioned at manufacture, and the server answers with a fresh 32-bit DevAddr and session keys. ABP hard-codes address and keys instead, which repeats frame counters across resets unless handled carefully." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Unconfirmed uplinks get no acknowledgement at all. A confirmed uplink opens the two receive windows after sending and retries a few times if no ack lands; beyond that the server can only speak when the device next transmits." },
+    "error": { "approach": "FEC + CRC", "summary": "The PHY's forward error correction (a Hamming code at rates 4/5 to 4/8) repairs most symbol errors on the fly; a CRC-16 and the 4-byte AES message integrity code catch the rest. Retransmission is the application's call, not the MAC's." },
+    "timing": { "approach": "No guarantees", "summary": "Class A delivers downlink only in two short windows after each uplink: RX1 one second after, RX2 two seconds after at a fixed rate. Class B adds beacons every 128 s with scheduled slots; class C leaves the receiver on. Latency is whatever the duty cycle makes it." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "A 32-bit DevAddr and an 8-bit FPort tag each message for its device and application; the network server routes by DevAddr and hands each FPort's payload, opaque to the network, to its application." },
+    "software": { "approach": "Application library", "summary": "An MCU drives the radio over SPI through a LoRaWAN stack such as LMIC or the vendor SDK; gateways forward raw frames to the network server over UDP or TLS, and applications see MQTT or REST from there." }
+  },
+  "diagram": {
+    "kind": "waveform",
+    "title": "LoRaWAN class A: two receive windows, then silence",
+    "cells": ["UL", "UL", "RX1", "gap", "RX2", "sleep", "sleep", "UL", "UL", "RX1", "RX2", "sleep"],
+    "signals": [
+      { "name": "Device transmits", "bits": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0] },
+      { "name": "Device listens", "bits": [0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0] }
+    ],
+    "marks": [
+      { "at": 2, "label": "RX1 opens 1 s after the uplink, at the uplink's data rate" },
+      { "at": 4, "label": "RX2 opens 2 s after, at a fixed rate" },
+      { "at": 5, "label": "Nothing waiting: radio off until the next uplink. That is class A" }
+    ],
+    "notes": ["Class B adds a beacon every 128 s with scheduled slots; class C just leaves the receiver on. The server can only reach a class A device right after an uplink."]
+  },
+  "tryIt": {
+    "intro": "LoRa's whole personality is the spreading-factor trade. You can compute it exactly with one formula, then see what regulators do on top.",
+    "steps": [
+      { "os": "any", "title": "Compute the spreading-factor trade", "do": "In a spreadsheet, list SF = 7 to 12 down column A and compute the bit rate at 125 kHz bandwidth with coding rate 4/5 in column B as =125000*A1/2^A1*4/5, filled down. Then replace the 125000 with 500000 and try SF6.", "expect": "At 125 kHz the column falls from about `5469 b/s` at SF7 to `293 b/s` at SF12 — the 0.3 kb/s floor every source quotes. SF6 at 500 kHz gives exactly `37500 b/s`, the fastest mode in the SX1276 datasheet." },
+      { "os": "any", "title": "See the regulatory ceiling", "do": "Open The Things Network's duty-cycle documentation and find the European sub-band table.", "expect": "Most 868 MHz sub-bands allow `1%` airtime — 36 seconds per hour — and the public network adds a fair-use cap of `30 seconds per day` per node on top of it." }
+    ]
+  },
+  "prompts": [
+    "Why does an SF12 uplink take about 64 times the airtime of an SF7 uplink for the same payload, and when is that a good trade?",
+    "LoRaWAN's MAC is pure ALOHA. Why is that tolerable under a 1 percent duty cycle and unbearable at 100?",
+    "Compare a LoRaWAN gateway with an NB-IoT base station: who owns the spectrum, the hardware and the acknowledgement?"
+  ],
+  "related": ["nbiot", "zigbee", "aloha", "satellite"],
+  "references": [
+    { "label": "LoRa — Wikipedia", "url": "https://en.wikipedia.org/wiki/LoRa" },
+    { "label": "Semtech SX1276 product page", "url": "https://www.semtech.com/products/wireless-rf/lora-connect/sx1276" },
+    { "label": "The Things Network: duty cycle", "url": "https://www.thethingsnetwork.org/docs/lorawan/duty-cycle/" }
+  ]
+}

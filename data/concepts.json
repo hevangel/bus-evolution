@@ -1,0 +1,333 @@
+{
+  "concepts": [
+    {
+      "id": "physical", "num": 1,
+      "title": "Representing bits",
+      "question": "How does a voltage, a light pulse or a radio wave stand for a 1 or a 0?",
+      "short": "Parallel versus serial, differential pairs, line coding, PAM4, fiber, radio and the modem on a phone line.",
+      "intro": [
+        "A link starts with a physical fact: something at the receiving end can measure a difference. In copper it is a voltage, in fiber a burst of light, in radio the amplitude, phase or frequency of a carrier. Everything else in this site is built on that one measurable difference.",
+        "The first choice is how many wires carry the bits at once. A parallel bus sends a whole byte or word at the same moment, one bit per wire. It needs no serializer and adds no latency, but every wire has to arrive within the same bit cell. That forces length-matched traces, and it puts a ceiling on the clock: by the late 1990s shared parallel buses were running out of window at a few hundred megahertz. The alternative is to send the bits one after another over a single pair. The clock stops being a separate wire and is recovered from the transitions in the data itself, so there is nothing left to skew against.",
+        "From there the remaining choices are about pushing more bits through the same pair: line codes that guarantee transitions and DC balance at the cost of overhead, differential signalling that rejects common-mode noise, multi-level signalling such as PAM4 that packs two bits into one symbol and shrinks the eye, and leaving copper altogether for light or radio.",
+        "Some links never get a pair of their own. A telephone call passes only 300 to 3,400 Hz, a cable TV network and the mains wiring were built for something else, and a radio channel is shared with every other transmitter in range. There the bits are modulated onto one or more tones that fit the channel, and the receiver tunes to them. A modem is a link designed to live inside somebody else's medium."
+      ],
+      "approaches": [
+        { "label": "Parallel single-ended", "blurb": "Many wires, one bit per wire, each voltage referenced to ground." },
+        { "label": "Parallel differential", "blurb": "Many wires, each a differential pair, for noise margin over longer cables." },
+        { "label": "Analog", "blurb": "The signal is a continuous voltage, not digits." },
+        { "label": "Serial single-ended", "blurb": "One wire per direction with two voltage levels." },
+        { "label": "Serial differential (NRZ)", "blurb": "One differential pair per lane, two levels, clock embedded in the transitions." },
+        { "label": "Multi-level (PAM)", "blurb": "Four or more voltage levels per symbol, so one symbol carries several bits." },
+        { "label": "Optical", "blurb": "Bits are light pulses, on glass or plastic fiber or through open air." },
+        { "label": "Radio", "blurb": "Bits modulate a carrier sent through the air." },
+        { "label": "Modulated analog channel", "blurb": "Bits ride tones shaped to fit a channel built for something else: a phone call, cable TV, mains wiring, an FM station." }
+      ],
+      "readNext": [
+        { "id": "unibus", "why": "A flat parallel bus with every device in one address space" },
+        { "id": "isa16", "why": "Sixteen single-ended wires sampled on one shared clock" },
+        { "id": "pcie3", "why": "Serial differential pairs with the clock recovered from the data" },
+        { "id": "pcie6", "why": "Four voltage levels per symbol on the same pair" },
+        { "id": "ethernet", "why": "One MAC over coax, twisted pair, fiber and PAM4" },
+        { "id": "dialup", "why": "Bits as audio tones inside a 3.1 kHz telephone channel" }
+      ],
+      "prompts": [
+        "Why does a parallel bus need length-matched traces, and what sets the physical limit on its clock rate?",
+        "Compare the overhead of 8b/10b, 64b/66b and 128b/130b, and explain why each was chosen for its generation.",
+        "What does PAM4 buy and what does it cost? Why did PCIe 6.0 need forward error correction once it adopted it?"
+      ]
+    },
+    {
+      "id": "framing", "num": 2,
+      "title": "Framing",
+      "question": "How does the receiver know where one unit of data starts and ends?",
+      "short": "Start bits, flags, sync patterns, length fields, and protocols with no frame at all.",
+      "intro": [
+        "A receiver sees a continuous stream of changes. To make sense of it, it has to know where one unit of data begins and ends. That is framing, and it is the difference between a wire and a protocol.",
+        "The simplest answers need no extra information at all. SPI has no frame: a select line and a count of clocks say what the bits are. UART uses the idle state of the line: a start bit begins a frame of known length and a stop bit returns to idle. I²C defines start and stop as transitions that cannot occur while the clock is running. Fixed-length words, as in MIL-STD-1553 and ARINC 429, need only a sync pattern so that the receiver can start counting bits.",
+        "Variable-length frames need a stronger marker. HDLC and CAN reserve a bit pattern and keep it out of the payload by bit stuffing. Ethernet sends a known preamble to train the receiver and then a header that says how long the payload is. PCIe 1.0 used special 8b/10b symbols that data can never produce; later generations frame fixed-size blocks. The choice ripples into error control as well: you can only checksum or retransmit something that has edges."
+      ],
+      "approaches": [
+        { "label": "Chip select & count", "blurb": "No frame; a select line and a known number of clocks define the unit." },
+        { "label": "Start & stop bits", "blurb": "The line idles in one state; a transition starts the frame and the return to idle ends it." },
+        { "label": "Start & stop conditions", "blurb": "A transition pattern that data can never produce opens and closes the frame." },
+        { "label": "Fixed-length words", "blurb": "Every unit has the same size, so counting bits is enough." },
+        { "label": "Flags & escaping", "blurb": "A reserved bit pattern marks frame edges; bit stuffing keeps it out of the data." },
+        { "label": "Tokens & sync patterns", "blurb": "Special coded symbols that cannot occur in data delimit packets." },
+        { "label": "Preamble & length", "blurb": "A leading pattern trains the receiver; a header field says how long the rest is." },
+        { "label": "Control-line handshake", "blurb": "Dedicated control lines open and close a burst." }
+      ],
+      "readNext": [
+        { "id": "uart", "why": "Start and stop bits around every byte" },
+        { "id": "ppp", "why": "One flag, one escape byte, and a protocol number for whatever rides inside" },
+        { "id": "ethernet", "why": "A preamble and a length field" },
+        { "id": "can", "why": "A flag that bit stuffing keeps out of the data" },
+        { "id": "pcie3", "why": "Layered framing: TLP, DLLP and physical blocks" }
+      ],
+      "prompts": [
+        "How does a UART receiver synchronize to a byte, and why is its tolerance for clock error only a few percent?",
+        "Compare how CAN, Ethernet and HDLC mark the end of a frame. What does each method make possible or impossible?",
+        "Why can SPI have no framing at all, and what does that push onto the software?"
+      ]
+    },
+    {
+      "id": "topology", "num": 3,
+      "title": "Topology & addressing",
+      "question": "Who is connected to whom, and how do you name them?",
+      "short": "Shared buses, chains, switches, rings and meshes, and the addresses that make them work.",
+      "intro": [
+        "Two devices need one link between them. Everything beyond that is topology: who is connected to whom, and how a frame finds its recipient.",
+        "A shared bus is the cheapest: one medium, every device taps it, and only one can talk at a time. A daisy chain passes control from device to device, so priority is where a card sits. A star puts a controller in the middle. A switch joins many point-to-point links so that several pairs can talk at once. A ring gives every node two neighbours and a second path. A mesh connects everything to everything and pays in wires.",
+        "Topologies need addresses. A two-device link needs none. A bus needs one address per device: 7 bits on I²C, a slot number, an 11-bit identifier on CAN. A switched network needs addresses that mean something across the whole fabric, such as a 48-bit MAC address or a PCI bus, device and function number. The history of interconnect is largely the story of moving from shared media to switched point-to-point links: Ethernet did it in the 1990s, PCIe did it in 2002, and AI clusters are doing it again with NVLink and InfiniBand."
+      ],
+      "approaches": [
+        { "label": "Point-to-point", "blurb": "Two ends and nothing else. Every other topology is built from these." },
+        { "label": "Multidrop", "blurb": "One shared medium that every device taps." },
+        { "label": "Daisy chain", "blurb": "Each device repeats to the next, so priority is physical." },
+        { "label": "Switched fabric", "blurb": "Switches join many point-to-point links into a network." },
+        { "label": "Star / tree", "blurb": "A controller or hub sits at the center; devices hang off it." },
+        { "label": "Ring", "blurb": "A closed chain; data circulates past every node." },
+        { "label": "Mesh", "blurb": "Many direct links between nodes, trading wires for resilience and bandwidth." }
+      ],
+      "readNext": [
+        { "id": "pci", "why": "A shared bus with a central arbiter" },
+        { "id": "jtag", "why": "One chain through every chip: data in, data out, four wires" },
+        { "id": "usb", "why": "A tiered star of point-to-point links" },
+        { "id": "ethernet", "why": "From one shared cable to switched links" },
+        { "id": "infiniband", "why": "A switched fabric of point-to-point links" }
+      ],
+      "prompts": [
+        "What does a switched fabric buy over a shared bus, and what does it cost inside the switch?",
+        "How do I²C addresses, CAN identifiers, PCI bus/device/function numbers and Ethernet MAC addresses differ in scope and in who assigns them?",
+        "Why did a full mesh become worthwhile for GPU clusters when it was never used for PC peripherals?"
+      ]
+    },
+    {
+      "id": "access", "num": 4,
+      "title": "Medium access",
+      "question": "Who is allowed to transmit, and when?",
+      "short": "Arbitration, polling, tokens, collisions and switched links: thirteen ways to share a wire.",
+      "intro": [
+        "Whenever more than two devices share a medium, someone has to decide who transmits when. Every answer to that question is a trade between wiring, fairness and the time lost to deciding.",
+        "The early answer was not to decide at all: one master, and slaves that speak only when spoken to. SPI, a single-master I²C bus, LIN and USB still work this way. Daisy-chained grants let several masters share a bus with one wire; PCI gave each master its own request and grant pair so that priority could be a policy. The first radio data network went further and skipped deciding altogether: ALOHAnet let each terminal transmit the moment it had a packet, and simply sent it again if two collided. On a shared cable, Ethernet listened before talking and detected collisions; Wi-Fi cannot listen and talk at once, so it avoids collisions with random backoffs. Token Ring and FDDI passed a permit. CAN lets every contender transmit at once and lets the dominant bit win. Cellular networks, FlexRay and the telephone network skip contention by scheduling slots in advance, or by giving each conversation its own frequency channel.",
+        "The modern answer is to stop sharing the medium. A switch gives every link a single talker, and the only arbitration left is inside the switch. PCIe, InfiniBand and NVLink all took this route."
+      ],
+      "approaches": [
+        { "label": "None (point-to-point)", "blurb": "Only two ends, so nobody contends." },
+        { "label": "Master–slave", "blurb": "One node decides; the others speak only when addressed." },
+        { "label": "Polling", "blurb": "A controller asks each device in turn whether it needs the medium." },
+        { "label": "Daisy-chain grant", "blurb": "A grant signal walks down a chain; the first requester keeps it." },
+        { "label": "Central arbiter", "blurb": "Every requester has a private request and grant pair to one arbiter." },
+        { "label": "Wired-AND priority", "blurb": "All contenders transmit at once; the electrically dominant bit wins." },
+        { "label": "Token passing", "blurb": "A rotating permit gives each node a turn." },
+        { "label": "CSMA/CD", "blurb": "Listen, talk, and stop if a collision is detected." },
+        { "label": "CSMA/CA", "blurb": "Listen, wait a random backoff, then talk; collisions are avoided, not detected." },
+        { "label": "Scheduled / TDMA", "blurb": "Time is divided into slots assigned to nodes." },
+        { "label": "Random access (unsensed)", "blurb": "Transmit whenever ready, without listening; a collision is resolved by trying again later." },
+        { "label": "Channelized (FDMA)", "blurb": "Each conversation gets its own frequency band, so they never meet." },
+        { "label": "Switched fabric", "blurb": "Every link serves one pair; the switch, not the medium, decides." }
+      ],
+      "readNext": [
+        { "id": "unibus", "why": "Daisy-chained grants and the starvation they cause" },
+        { "id": "aloha", "why": "Transmit at random, collide, and try again: the idea Ethernet improved on" },
+        { "id": "pci", "why": "Per-master request and grant, with arbitration hidden behind the current transfer" },
+        { "id": "ethernet", "why": "CSMA/CD and why it was abandoned" },
+        { "id": "can", "why": "Wired-AND arbitration on every identifier" },
+        { "id": "i2c", "why": "Two masters starting at once, losslessly" }
+      ],
+      "prompts": [
+        "Compare daisy-chained grants, a central arbiter and CSMA/CD on wiring cost, fairness and worst-case latency.",
+        "How does I²C arbitration guarantee that the winning master's data is never corrupted?",
+        "Why did Ethernet abandon CSMA/CD, and why can Wi-Fi not do the same?"
+      ]
+    },
+    {
+      "id": "discovery", "num": 5,
+      "title": "Discovery & configuration",
+      "question": "How do the two ends find each other and agree on settings?",
+      "short": "Jumpers, configuration space, descriptors, link training, auto-negotiation and firmware tables.",
+      "intro": [
+        "Before two ends can exchange data, each has to know that the other exists, what it is, and which settings to use. For thirty years that was a person's job.",
+        "On S-100, UNIBUS and ISA machines a user set addresses and interrupts with jumpers, told the operating system what had been set, and hoped nothing collided. NuBus gave each slot an address and each card a ROM. MCA and EISA let software read a card's identity. PCI settled the model that still exists: a standard block of configuration space at a known bus, device and function address, which the operating system walks to learn what each device is and to hand out memory windows.",
+        "Discovery is also negotiation. Ethernet adapters exchange capability codes and pick a common speed and duplex. PCIe, SATA and DisplayPort train the link: they probe the channel and settle on the fastest rate it can carry. USB devices return nested descriptors that describe their endpoints. And for devices with no discovery of their own, such as an I²C sensor on a motherboard, the firmware passes the information on in an ACPI table or a device tree."
+      ],
+      "approaches": [
+        { "label": "None (hardwired)", "blurb": "The wiring itself says what is connected." },
+        { "label": "Jumpers & switches", "blurb": "A person sets addresses and interrupts by hand." },
+        { "label": "Fixed addresses", "blurb": "Each device type owns an address by convention." },
+        { "label": "Software ID registers", "blurb": "A card can be asked for its identity through a simple register read." },
+        { "label": "Slot ID & ROM", "blurb": "The slot supplies an address; a ROM on the card describes it." },
+        { "label": "Config space (BDF)", "blurb": "A standardized register block is walked to build the device tree." },
+        { "label": "Descriptors", "blurb": "The device returns nested structures describing its configurations and endpoints." },
+        { "label": "Link training", "blurb": "The two ends probe the link and settle on speed and width." },
+        { "label": "Auto-negotiation", "blurb": "The ends exchange capability codes and pick the best common mode." },
+        { "label": "Firmware tables", "blurb": "BIOS, ACPI or a device tree tells the OS what is attached where." },
+        { "label": "Network protocols", "blurb": "Discovery is itself a protocol on the link: addressing, association, neighbours." }
+      ],
+      "readNext": [
+        { "id": "isa16", "why": "Jumpers, and the IRQ clash" },
+        { "id": "jtag", "why": "An IDCODE register that every boundary-scanned chip answers with" },
+        { "id": "pci", "why": "Configuration space, BARs and bus/device/function" },
+        { "id": "usb", "why": "Nested descriptors" },
+        { "id": "ethernet", "why": "Auto-negotiation" }
+      ],
+      "prompts": [
+        "How does BAR sizing work, and why does it need a write before a read?",
+        "Compare PCI configuration space, USB descriptors and ACPI device trees. What can each express that the others cannot?",
+        "What does PCIe link training decide, and why does a good card in a bad slot still work?"
+      ]
+    },
+    {
+      "id": "flow", "num": 6,
+      "title": "Flow control",
+      "question": "How does a fast sender avoid drowning a slow receiver?",
+      "short": "Handshakes, clock stretching, acknowledgements, windows, credits and PAUSE frames.",
+      "intro": [
+        "Senders and receivers are rarely matched in speed. Flow control is whatever keeps a fast sender from overrunning a slow receiver, and it appears in some form on every link that carries more than one word.",
+        "The oldest form is a handshake: a ready line, or a two-signal request and acknowledge, qualifies every transfer. It adapts to any device speed but spends a round trip per word. A shared clock turns the same idea into a ready signal sampled every cycle, with wait states when the receiver is busy. I²C lets a slave hold the clock line itself. Packet protocols acknowledge: one packet at a time is stop-and-wait, several in flight is a sliding window, and a receiver that advertises buffer space is granting credits. Ethernet can send a PAUSE frame, and telephone networks avoid overflow altogether by allotting capacity in advance.",
+        "One number governs all of them: the bandwidth-delay product, the amount of data sitting on the wire when the link is full. A window smaller than that leaves the link idle no matter how fast it is."
+      ],
+      "approaches": [
+        { "label": "None", "blurb": "The sender trusts that the receiver keeps up." },
+        { "label": "Ready / wait-state handshake", "blurb": "A ready line, or a two-way handshake, qualifies every transfer." },
+        { "label": "Clock stretching", "blurb": "A slave holds the clock line to buy time." },
+        { "label": "Stop-and-wait / ACK", "blurb": "One unit at a time; the next waits for an acknowledgement." },
+        { "label": "Sliding window", "blurb": "Several units in flight, bounded by a window of sequence numbers." },
+        { "label": "Credits", "blurb": "The receiver advertises buffer space; the sender consumes credits." },
+        { "label": "PAUSE frames", "blurb": "The receiver asks the sender to stop for a while." },
+        { "label": "Scheduled / reserved", "blurb": "Capacity is allotted in advance, so overflow cannot happen." }
+      ],
+      "readNext": [
+        { "id": "tcp", "why": "The sliding window everyone knows" },
+        { "id": "axi", "why": "VALID and READY on every channel" },
+        { "id": "pcie3", "why": "Credits" }
+      ],
+      "prompts": [
+        "Why does stop-and-wait collapse on a long, fast link, and how large does a window have to be?",
+        "Compare AXI VALID/READY, PCI IRDY#/TRDY# and I²C clock stretching. What is each one trading away?",
+        "How do PCIe credits interact with virtual channels, and what rules keep the combination from deadlocking?"
+      ]
+    },
+    {
+      "id": "error", "num": 7,
+      "title": "Error control",
+      "question": "How do you know the bits arrived intact, and what do you do when they did not?",
+      "short": "Parity, checksums, CRC, ECC, forward error correction, and when to resend.",
+      "intro": [
+        "Every link has a bit error rate. What separates the protocols is whether they notice, and what they do next.",
+        "Detection costs check bits. Parity adds one bit per byte and catches an odd number of errors. A CRC adds a polynomial remainder and catches essentially everything short of a deliberate multiple. ECC adds enough bits to correct the common case, which is what memory needs. Forward error correction goes further and repairs errors on the fly, at the price of redundancy on every packet.",
+        "Then there is recovery. A link that only detects can drop the packet and let a higher layer resend, as Ethernet does, or keep a replay buffer and fix it in hardware, as PCIe, SATA and InfiniBand do. The strategy for resending matters too: one frame at a time, a whole window, or only the missing frame. And the best choice shifts with speed: when errors are rare, resend; when they are frequent, repair."
+      ],
+      "approaches": [
+        { "label": "None", "blurb": "Errors are not detected on the link." },
+        { "label": "Parity", "blurb": "One extra bit reveals an odd number of flipped bits." },
+        { "label": "Checksum", "blurb": "A simple sum over the data." },
+        { "label": "CRC (detect only)", "blurb": "A polynomial check detects errors; recovery is left to a higher layer." },
+        { "label": "CRC + retransmit", "blurb": "Detected errors trigger an automatic resend." },
+        { "label": "ECC", "blurb": "Enough check bits to correct common errors, not just detect them." },
+        { "label": "FEC + CRC", "blurb": "Redundant symbols repair errors on the fly; a CRC catches the rest." }
+      ],
+      "readNext": [
+        { "id": "pci", "why": "Parity and its blind spot" },
+        { "id": "pcie3", "why": "CRC and the replay buffer" },
+        { "id": "pcie6", "why": "Forward error correction in front of the CRC" },
+        { "id": "tcp", "why": "A checksum with retransmission" }
+      ],
+      "prompts": [
+        "Why can parity not detect a two-bit error, and what exactly does CRC-32 guarantee?",
+        "When is forward error correction cheaper than retransmission, and what does it force onto the packet format?",
+        "Compare go-back-N and selective repeat in receiver complexity and efficiency under loss."
+      ]
+    },
+    {
+      "id": "timing", "num": 8,
+      "title": "Timing & QoS",
+      "question": "Is the data on time? Bandwidth is not latency, and neither is a guarantee.",
+      "short": "Common clocks, embedded clocks, isochronous streams, reserved slots and synchronized time.",
+      "intro": [
+        "Bandwidth says how much arrives per second. It says nothing about when any particular byte arrives. For a file that is fine; for audio, a motor or a sensor reading, it is the whole question.",
+        "The first timing question is how the receiver knows when to sample. An asynchronous handshake needs no clock at all. A common clock distributes one reference to both ends and is capped by its skew. An embedded clock is recovered from the data. Beyond that, some traffic is periodic: a sound card needs its sample every period, a camera its frame every interval. Isochronous transfers, TDM slots and time-aware shapers all reserve capacity for such streams so that other traffic cannot delay them.",
+        "The newest addition is synchronized time. Precision Time Measurement on PCIe and gPTP on Ethernet give every end the same clock, to well under a microsecond, so that timestamps, schedules and sensor readings agree across a system."
+      ],
+      "approaches": [
+        { "label": "No guarantees", "blurb": "Data arrives when it arrives." },
+        { "label": "Asynchronous handshake", "blurb": "Every transfer takes as long as the slowest side needs." },
+        { "label": "Common clock", "blurb": "One clock is distributed to both ends." },
+        { "label": "Embedded clock", "blurb": "The receiver recovers the clock from the data transitions." },
+        { "label": "Periodic (isochronous)", "blurb": "A fixed number of units is delivered every period." },
+        { "label": "Time-synchronized", "blurb": "The ends share a synchronized clock, so timestamps and schedules agree." }
+      ],
+      "readNext": [
+        { "id": "usb", "why": "Isochronous transfers" },
+        { "id": "timecode", "why": "IRIG time codes, a pulse per second, and White Rabbit's sub-nanosecond Ethernet" },
+        { "id": "tsn", "why": "Reserved slots and synchronized time on Ethernet" }
+      ],
+      "prompts": [
+        "What is the difference between bandwidth, latency and jitter, and which one hurts a real-time audio stream?",
+        "How does TSN guarantee a worst-case latency on Ethernet, which was designed as best effort?",
+        "Why would a data center want synchronized clocks across PCIe devices?"
+      ]
+    },
+    {
+      "id": "tunneling", "num": 9,
+      "title": "Multiplexing & tunneling",
+      "question": "How can one link carry many kinds of traffic?",
+      "short": "Addresses, tags, virtual channels, time slots, and whole protocols carried as payload.",
+      "intro": [
+        "One link usually carries more than one conversation. Multiplexing is how the receiver tells them apart, and tunneling is the extreme case where what is carried is a whole foreign protocol.",
+        "The lightest form is an address or tag in the header: a device address on I²C, an identifier on CAN, a command code on PCI. Virtual channels take this further and give each traffic class its own queue and credits, so that a blocked class cannot stall another. Time-division multiplexing assigns slots in advance. VLAN tags mark frames as belonging to one of several virtual networks on the same wire.",
+        "Tunneling carries packets of a different protocol as payload. USB4 and Thunderbolt carry PCIe, DisplayPort and USB 3 over one cable. CXL rides on PCIe's physical layer and discovery. The gain is reuse: one connector, one PHY and one discovery model serve many device classes. The cost is a shared bandwidth budget and an extra layer of headers."
+      ],
+      "approaches": [
+        { "label": "None", "blurb": "One protocol, one purpose." },
+        { "label": "Addresses & tags", "blurb": "Headers say which stream or destination a unit belongs to." },
+        { "label": "Virtual channels", "blurb": "Independent queues share a link without blocking each other." },
+        { "label": "Time-division", "blurb": "Fixed time slots are assigned in advance to different streams." },
+        { "label": "Tagged frames", "blurb": "Extra header bytes identify a virtual network or stream." },
+        { "label": "Tunneling", "blurb": "Whole foreign packets are carried as payload." }
+      ],
+      "readNext": [
+        { "id": "tb", "why": "PCIe, DisplayPort and USB 3 on one cable" },
+        { "id": "lpc", "why": "eSPI carries flash, SMBus and port traffic over four wires" },
+        { "id": "cxl", "why": "Three protocols over PCIe's wires" }
+      ],
+      "prompts": [
+        "What problem does tunneling solve for a laptop with one USB-C port, and what does it cost?",
+        "How do PCIe virtual channels and traffic classes keep a slow target from blocking the whole link?",
+        "How does CXL reuse PCIe without breaking existing operating systems?"
+      ]
+    },
+    {
+      "id": "software", "num": 10,
+      "title": "What the CPU sees",
+      "question": "How does software actually drive the link?",
+      "short": "Registers, port I/O, DMA, descriptor rings, sockets, and queues with doorbells.",
+      "intro": [
+        "Every link ends in software. The most useful question about a protocol is often: what does the processor actually have to do to move data across it?",
+        "The oldest answer is to do it by hand: read a device register, write it to memory, repeat. Programmed I/O costs a bus transaction per word and all of the processor's attention. DMA hands the transfer to the device: the processor writes a source, a destination and a length, then waits for an interrupt. The modern answer is a descriptor ring: the driver writes small descriptors into a shared ring in memory and rings a doorbell; the device fetches them with DMA and posts completions the same way. NVMe allows up to 65,535 of these queues; network cards, GPUs and InfiniBand channel adapters are driven the same way.",
+        "Above that, the link depends on which subsystem of the operating system owns it: the memory-mapped BARs of a PCI device, the block layer's command queue, the kernel network stack behind a socket, or a vendor library. RDMA goes one step further and lets user code talk to the hardware directly."
+      ],
+      "approaches": [
+        { "label": "Bit-banged GPIO", "blurb": "Software toggles the pins directly." },
+        { "label": "Port I/O", "blurb": "Special CPU instructions address device registers in a separate I/O space." },
+        { "label": "Memory-mapped registers", "blurb": "Device registers appear in the physical address space." },
+        { "label": "DMA", "blurb": "The device moves data itself once the CPU programs a transfer." },
+        { "label": "Descriptor rings", "blurb": "Queued descriptors in memory describe many transfers; a doorbell starts them." },
+        { "label": "Kernel network stack", "blurb": "Applications use sockets; the kernel drives the device." },
+        { "label": "Kernel bypass (RDMA)", "blurb": "User code posts work requests straight to the hardware." },
+        { "label": "Command queue (storage)", "blurb": "A block layer submits commands to a storage command set." },
+        { "label": "Media framework", "blurb": "Audio, video or camera frameworks manage the stream." },
+        { "label": "Application library", "blurb": "A vendor or community library wraps the hardware." }
+      ],
+      "readNext": [
+        { "id": "nvme", "why": "Up to 65,535 descriptor rings and a doorbell per queue" },
+        { "id": "dialup", "why": "Hayes AT commands: a modem driven as a serial port by a chat script" },
+        { "id": "pcie3", "why": "BARs, MSI-X and the driver's view of a device" }
+      ],
+      "prompts": [
+        "How does a descriptor ring decouple a driver from a device, and what exactly does the doorbell do?",
+        "Compare programmed I/O, single DMA and descriptor rings in processor cost per transfer.",
+        "What does RDMA remove compared with a socket, and why does it matter for distributed training?"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "id": "ata",
+  "name": "Parallel ATA / IDE",
+  "short": "PATA (IDE)",
+  "family": "storage",
+  "lineage": "ata",
+  "core": false,
+  "year": 1986,
+  "status": "legacy",
+  "statusNote": "No new drives in over a decade; CompactFlash cards still speak it",
+  "type": "Parallel register interface (the task file) over a 16-bit ribbon",
+  "width": "16-bit data",
+  "pins": "40-pin IDC connector on a 40- or 80-conductor ribbon, 45 cm maximum, pin 20 keyed. 16 data lines (DD), register selects (DA, CS0#, CS1#), strobes DIOR#/DIOW#, IORDY, INTRQ, DMARQ/DMACK#, PDIAG#/DASP#, CSEL on pin 28. Power arrives on a separate 4-pin Molex; the 44-pin laptop variant carries power on the cable.",
+  "domains": ["storage", "chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 66.4, "peakOneWay": 1064, "note": "One 16-bit cable shared by up to two drives. Ultra DMA/133 drives shipped in 2001-2002; the ATA-7 document that defines mode 6 was ratified in 2005." },
+  "versions": [
+    { "year": 1986, "label": "IDE · 16-bit PIO, before standard modes · up to 8.3 MB/s", "oneWay": 66.4 },
+    { "year": 1994, "label": "ATA-1 (X3.221) · PIO 0-2 · up to 8.3 MB/s", "oneWay": 66.4 },
+    { "year": 1996, "label": "ATA-2 · PIO 4 · 16.7 MB/s", "oneWay": 133.6 },
+    { "year": 1998, "label": "ATA-4 · Ultra DMA/33", "oneWay": 266.4 },
+    { "year": 2000, "label": "ATA-5 · Ultra DMA/66 · 80-conductor cable", "oneWay": 533.6 },
+    { "year": 2002, "label": "ATA-6 · Ultra DMA/100 · LBA48", "oneWay": 800 },
+    { "year": 2005, "label": "ATA-7 · Ultra DMA/133", "oneWay": 1064 }
+  ],
+  "mentalModel": "The drive's controller was bolted onto the drive itself, and what remains on the cable is a handful of CPU-style registers - the task file - that software reads and writes like I/O ports.",
+  "whyInvented": "In 1986 Compaq and Western Digital needed small machines without a full-height drive cage and its controller cards. ST-506 drives needed a card each; integrating the controller onto the drive and exposing only a register block took the cards out of the PC.",
+  "coreTradeoff": "A register interface simple enough for the BIOS to drive, in exchange for two devices per cable, master/slave jumper rituals, and a protocol whose every speed bump needed new cables or new mode tables.",
+  "aiAngle": "ATAPI smuggled SCSI commands inside ATA, and AHCI later rebuilt the task file around queues. Reading `hdparm -I` or a SATA register FIS makes sense once you know the task-file registers they still imitate.",
+  "solved": "Removed the separate drive controller card and its ribbon jungle from every PC.",
+  "changed": "Made the drive the controller: one command register block addressed by the CPU, later LBA sector numbers instead of cylinder/head/sector geometry.",
+  "aged": "Badly at the end: 45 cm cables, two devices, half duplex, modes layered on modes - but its register model survived as the interface SATA still emulates.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "16 data lines and control lines, 5 V single-ended against a 45 cm ribbon. From ATA/66 in 2000 the 80-conductor cable interleaved ground wires to cut crosstalk, and Ultra DMA clocked the strobe on both edges to double the rate." },
+    "framing": { "approach": "Control-line handshake", "summary": "There are no frames. CS0#/CS1# and DA2-DA0 select one of a dozen task-file registers; DIOR# or DIOW# strobes each 16-bit word, and a sector count written to a register defines how many words follow." },
+    "topology": { "approach": "Multidrop", "summary": "One host controller and at most two drives per cable. Device 0 (master) and device 1 (slave) are chosen by jumper, or by the CSEL pin: grounded pin 28 at the end connector means device 0, open in the middle means device 1." },
+    "access": { "approach": "Master–slave", "summary": "The host is the only master; drives speak only when their device bit selects them. The two drives still negotiate between themselves - the master reports the slave ready (PDIAG#) before the host may talk to it, and DASP# blinks the slave's activity LED." },
+    "discovery": { "approach": "Software ID registers", "summary": "The IDENTIFY DEVICE command returns 512 bytes describing geometry, modes, and serial number. That, plus polling device 0 and device 1, is the whole discovery story; cable select decides who is who." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "A device that cannot keep up raises IORDY, stretching the host's read cycle until it releases the line. Ultra DMA inverted the model: the receiver drives the strobe and can pause it." },
+    "error": { "approach": "CRC (detect only)", "summary": "PIO transfers carried no checking at all. Ultra DMA appends a CRC word to every burst; on mismatch the command aborts with an error bit set and software retries the sector." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "Timing is defined by mode tables - 600 ns cycles for PIO 0 down to 30 ns double-edge strobes for Ultra DMA mode 6 - not by any clock line. The host strobes; the device answers or stretches with IORDY." },
+    "tunneling": { "approach": "Tunneling", "summary": "The PACKET feature wraps complete 12- or 16-byte command packets - really SCSI CDBs - so CD-ROMs and tapes could ride the ATA cable as ATAPI devices, while disk commands keep the register shape." },
+    "software": { "approach": "Port I/O", "summary": "The task file lived in the x86 I/O space at ports 0x1F0: write sector count and LBA, issue command 0x20, poll status or wait for INTRQ. Later bus-master DMA added a descriptor table in physical memory." }
+  },
+  "diagram": {
+    "kind": "pins",
+    "title": "The 40-pin ATA connector (pin 20 keyed out)",
+    "note": "Power is not on this connector - a separate 4-pin Molex feeds the drive. On 80-conductor cables only the host and end connectors ground CSEL.",
+    "pins": [
+      { "n": "3-18", "name": "DD15-DD0", "role": "data" },
+      { "n": "1", "name": "RESET#", "role": "control" },
+      { "n": "33-36", "name": "DA2-DA0 register select", "role": "addr" },
+      { "n": "37", "name": "CS0# (command block)", "role": "addr" },
+      { "n": "38", "name": "CS1# (control block)", "role": "addr" },
+      { "n": "23", "name": "DIOW# write strobe", "role": "control" },
+      { "n": "25", "name": "DIOR# read strobe", "role": "control" },
+      { "n": "27", "name": "IORDY ready", "role": "control" },
+      { "n": "31", "name": "INTRQ interrupt", "role": "control" },
+      { "n": "21", "name": "DMARQ DMA request", "role": "control" },
+      { "n": "29", "name": "DMACK# DMA acknowledge", "role": "control" },
+      { "n": "34", "name": "PDIAG#/CBLID", "role": "control" },
+      { "n": "39", "name": "DASP# activity/slave present", "role": "control" },
+      { "n": "28", "name": "CSEL cable select", "role": "control" },
+      { "n": "20", "name": "key - pin removed", "role": "control" },
+      { "n": "2,19,22,24,26,30,40", "name": "ground", "role": "ground" }
+    ]
+  },
+  "tryIt": {
+    "intro": "PATA hardware is gone from new machines, but Windows still lists the controller class, and Linux hdparm still speaks the register protocol over the SATA descendants.",
+    "steps": [
+      { "os": "windows", "title": "List IDE-class controllers", "cmd": "Get-CimInstance Win32_IDEController | Select-Object Name, Manufacturer, DriverVersion", "expect": "One row per IDE/SATA controller class device, often `Standard SATA AHCI Controller`." },
+      { "os": "linux", "title": "Read a drive's IDENTIFY data (install hdparm)", "cmd": "sudo apt install -y hdparm && sudo hdparm -I /dev/sda | grep -E \"ATA-|UDMA|PIO|DMA\"", "expect": "A `Standards:` block such as `ATA-10` and mode lists where the active mode is starred, ending in `udma6` - Ultra DMA mode 6, 133 MB/s." },
+      { "os": "any", "title": "Look at a real ribbon", "do": "Open an old PC and study the drive cable: 40 conductors up to Ultra DMA/33, 80 from ATA/66 on. On an 80-conductor cable the colors matter - blue toward the host, black at the end for device 0, gray in the middle for device 1.", "expect": "You can tell master from slave by position alone, no jumpers consulted." }
+    ]
+  },
+  "prompts": [
+    "Why did Ultra DMA/66 need an 80-conductor cable if the connector stayed 40 pins?",
+    "How does the ATA task file map onto the SATA register FIS, field by field?",
+    "Compare PIO with Ultra DMA strobing: who owns the transfer clock in each?"
+  ],
+  "related": ["sata", "scsi", "nvme", "st506"],
+  "references": [
+    { "label": "T13 Committee (ATA standards)", "url": "https://www.t13.org/" },
+    { "label": "Parallel ATA - Wikipedia", "url": "https://en.wikipedia.org/wiki/Parallel_ATA" }
+  ]
+}

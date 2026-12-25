@@ -1,0 +1,92 @@
+{
+  "id": "ppp",
+  "name": "PPP (Point-to-Point Protocol)",
+  "short": "PPP",
+  "family": "telecom",
+  "lineage": "ppp",
+  "core": false,
+  "year": 1990,
+  "status": "current",
+  "statusNote": "Still the session layer of PPPoE broadband and many tethered-cellular links",
+  "type": "Byte-oriented HDLC-like framing, negotiation and authentication for point-to-point links",
+  "width": "One 8-bit byte stream per direction; 16-bit protocol field per frame",
+  "pins": "No pins of its own — it borrows the port underneath: RS-232 DE-9 over dial-up, an Ethernet RJ-45 under PPPoE, an ATM virtual circuit under PPPoA, or a plain leased serial line.",
+  "domains": ["lan", "wan"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 0.0096, "peakOneWay": 24, "note": "PPP defines no line rate of its own — it carries whatever the link under it carries. Each rung is the downstream rate of the fastest consumer access link PPP commonly rode in that year: V.34 and V.90 dial-up, then ADSL and ADSL2+ under PPPoE/PPPoA. Year = when that access rate went mainstream" },
+  "versions": [
+    { "year": 1990, "label": "RFC 1171 over V.32 dial-up · 9.6 kb/s", "oneWay": 0.0096 },
+    { "year": 1994, "label": "over V.34 dial-up · 28.8 kb/s", "oneWay": 0.0288 },
+    { "year": 1998, "label": "over V.90 dial-up · 56 kb/s", "oneWay": 0.056, "asymmetric": true },
+    { "year": 1999, "label": "PPPoE over ADSL (G.992.1) · 8 Mb/s", "oneWay": 8, "asymmetric": true },
+    { "year": 2003, "label": "PPPoE over ADSL2+ (G.992.5) · 24 Mb/s", "oneWay": 24, "asymmetric": true }
+  ],
+  "mentalModel": "A serial-line envelope with a built-in conversation starter: every frame is flag-address-control-protocol-payload-CRC, and before any payload flows the two ends negotiate the link's terms with LCP, authenticate with CHAP, and only then open IP with an NCP.",
+  "whyInvented": "In 1989 serial lines and dial-up modems carried one protocol at a time with no way to agree settings: SLIP had no error checking, no protocol identifier and no negotiation. PPP (proposed November 1989 in RFC 1134, rewritten into today's form by RFC 1661 in July 1994) replaced it with negotiated, CRC-checked, multiprotocol framing.",
+  "coreTradeoff": "It buys a self-configuring link that carries any protocol over any point-to-point medium, paid for in per-frame overhead and a setup conversation — LCP, authentication, NCP — before the first byte of real data.",
+  "aiAngle": "PPPoE is still how millions of homes reach their ISP, and PPP's state machine is what any VPN or mobile-broadband debugging session walks through; magic numbers, MTU 1492 and CHAP failures are a permanent part of network troubleshooting.",
+  "solved": "Gave serial and dial-up links error-checked, multiprotocol framing that negotiated its own settings instead of being configured by hand at both ends.",
+  "changed": "Made the link itself the negotiator: capabilities, authentication and addresses are settled by protocol exchange, not by matching config files.",
+  "aged": "Very well: the RFC 1661 framing and LCP/CHAP/NCP state machine still authenticate every PPPoE home connection thirty years on.",
+  "problems": {
+    "physical": { "approach": "Serial single-ended", "summary": "Defined over asynchronous and synchronous serial links (RS-232/V.24 modem lines, leased lines); today the 'physical layer' is usually Ethernet (PPPoE) or ATM AAL5 (PPPoA, RFC 2364). PPP assumes no clock: it runs over async start-stop bytes as happily as over bit-synchronous links." },
+    "framing": { "approach": "Flags & escaping", "summary": "Each frame opens with the flag 0x7E, followed by the fixed address/control bytes 0xFF 0x03, and closes with another 0x7E. Inside the frame, a 0x7E is sent as 0x7D 0x5E and a 0x7D as 0x7D 0x5D (byte stuffing), with an FCS-16 — optionally FCS-32 — before the closing flag." },
+    "topology": { "approach": "Point-to-point", "summary": "Exactly two peers per link, so the frame carries no real address: 0xFF just means 'the other end'. Multilink PPP bonds several serial lines into one logical pipe; PPPoE stretches the model slightly, with a Session_ID and the Ethernet MAC pair selecting one of several sessions on one wire." },
+    "access": { "approach": "None (point-to-point)", "summary": "Two ends, nothing to arbitrate. On dial-up the modem call itself is the access control; under PPPoE, Ethernet's rules govern until the session is established, and from then on the session is the link." },
+    "discovery": { "approach": "Network protocols", "summary": "LCP opens every link: Configure-Request/Ack/Nak negotiate MRU, authentication protocol, magic number and header compression. PPPoE adds Discovery in front: PADI broadcast, PADO offer, PADR request, PADS session (RFC 2516). Authentication then runs PAP (cleartext) or CHAP (RFC 1994, hashed challenge)." },
+    "flow": { "approach": "None", "summary": "PPP defines no link-level flow control: a slow receiver's frames queue or drop and TCP backs off. The only knob is the MRU negotiated in LCP — 1492 under PPPoE." },
+    "error": { "approach": "CRC (detect only)", "summary": "FCS-16 covers address through payload (FCS-32 optional, RFC 1662). A bad frame is counted and dropped; nothing resends on the link — recovery is left to TCP or the application above it." },
+    "timing": { "approach": "No guarantees", "summary": "An asynchronous dial-up session delivers bytes whenever the modem does, and PPPoE inherits Ethernet's best effort. Nothing in the protocol bounds delay, jitter or rate." },
+    "tunneling": { "approach": "Tunneling", "summary": "The 16-bit protocol field multiplexes IPv4 (0x0021), IPv6 (0x0057), LCP (0xC021), IPCP (0x8021) and more on one link — and PPP itself then travels as payload inside Ethernet (PPPoE), ATM AAL5 (PPPoA), GRE (PPTP) or UDP (L2TP)." },
+    "software": { "approach": "Kernel network stack", "summary": "The OS sees a PPP interface like any other: Linux runs pppd against /dev/ppp, Windows drives its WAN Miniports from RAS. Above the negotiated interface, applications just open sockets." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "One frame alone, and one wrapped for the ADSL era",
+    "rows": [
+      {
+        "name": "PPP frame (RFC 1661)",
+        "fields": [
+          { "label": "Flag 0x7E", "size": "1 B", "w": 1, "role": "timing" },
+          { "label": "Address 0xFF + Control 0x03", "size": "2 B", "w": 2, "role": "control" },
+          { "label": "Protocol", "size": "2 B: 0x0021 IPv4, 0x0057 IPv6, 0xC021 LCP", "w": 2, "role": "id" },
+          { "label": "Payload (bounded by MRU)", "size": "up to 1492 B under PPPoE", "w": 12, "role": "data" },
+          { "label": "FCS-16", "size": "2 B", "w": 2, "role": "error" },
+          { "label": "Flag 0x7E", "size": "1 B", "w": 1, "role": "timing" }
+        ]
+      },
+      {
+        "name": "PPPoE session over Ethernet (RFC 2516)",
+        "fields": [
+          { "label": "Ethernet header", "size": "14 B", "w": 14, "role": "addr" },
+          { "label": "PPPoE header", "size": "6 B: code, session ID", "w": 6, "role": "control" },
+          { "label": "PPP protocol", "size": "2 B", "w": 2, "role": "id" },
+          { "label": "PPP payload", "size": "up to 1492 B", "w": 14, "role": "data" }
+        ]
+      }
+    ],
+    "notes": ["MTU 1492 under PPPoE is arithmetic: the 1500-byte Ethernet payload minus the 6-byte PPPoE header minus the 2-byte PPP protocol field."]
+  },
+  "tryIt": {
+    "intro": "Every Windows machine still carries PPP's connection points, and complete dial-up and PPPoE handshakes are downloadable as sample captures.",
+    "steps": [
+      { "os": "windows", "title": "Find the WAN Miniports", "cmd": "Get-NetAdapter -IncludeHidden | Format-Table Name, InterfaceDescription, Status, LinkSpeed", "expect": "Rows such as `Local Area Connection* 6   WAN Miniport (PPPOE)   Disconnected   0 bps`, plus hidden miniports for (IP), (IPv6), (L2TP), (PPTP), (SSTP) and (IKEv2). Every Windows install carries these PPP endpoints whether or not any is ever used." },
+      { "os": "any", "title": "Watch a real dial-up negotiation", "do": "Download `ppp_lcp_ipcp.pcap` from the Wireshark SampleCaptures page (wiki.wireshark.org/SampleCaptures, PPP section) and open it in Wireshark.", "expect": "LCP Configure-Requests and Configure-Acks negotiating options such as MRU and the magic number, then IPCP negotiating IP addresses, plus a protocol reject for the compression protocol — each frame flag-delimited with its protocol field." },
+      { "os": "any", "title": "Watch PPPoE discovery", "do": "Open `telecomitalia-pppoe.pcap` from the same page.", "expect": "The four-step Discovery: a broadcast PADI, a PADO offer from the access concentrator, PADR, then PADS assigning a Session_ID — after which IPv4 flows inside PPP frames at MTU 1492." }
+    ]
+  },
+  "prompts": [
+    "Why does a point-to-point link need no addresses on the link itself, and what does PPPoE change by adding Session_IDs?",
+    "Walk through LCP, CHAP and IPCP in order: what breaks if they run out of order?",
+    "Where does PPPoE's MTU of 1492 come from, and what symptoms does a wrong MTU produce?"
+  ],
+  "related": ["dialup", "isdn", "dsl", "tcp"],
+  "references": [
+    { "label": "RFC 1661: The Point-to-Point Protocol (PPP)", "url": "https://www.rfc-editor.org/info/rfc1661" },
+    { "label": "RFC 2516: A Method for Transmitting PPP Over Ethernet (PPPoE)", "url": "https://www.rfc-editor.org/info/rfc2516" },
+    { "label": "Point-to-Point Protocol — Wikipedia", "url": "https://en.wikipedia.org/wiki/Point-to-Point_Protocol" }
+  ]
+}

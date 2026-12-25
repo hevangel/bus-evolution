@@ -1,0 +1,96 @@
+{
+  "id": "nvme",
+  "name": "NVM Express",
+  "short": "NVMe",
+  "family": "storage",
+  "lineage": "nvme",
+  "core": true,
+  "year": 2011,
+  "status": "current",
+  "statusNote": "The interface of every modern SSD, client and enterprise",
+  "type": "Register-light command queue protocol over PCIe (or a fabric)",
+  "width": "PCIe x4 typical",
+  "pins": "M.2 2280 socket (PCIe x4, key M) or U.2/U.3 SFF-8639 drive slots. NVMe adds no pins of its own - it is PCIe configuration space plus memory-mapped queues and doorbells.",
+  "domains": ["storage", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 20000, "peakOneWay": 128000, "note": "PCIe line rate for one x4 drive, the standard NVMe configuration: PCIe 2.0 x4 for 1.0 (2 GB/s payload after 8b/10b), then Gen 3/4/5 x4 (about 3.9, 7.9 and 15.8 GB/s payload after 128b/130b). First Gen 5 drives shipped in 2023." },
+  "versions": [
+    { "year": 2011, "label": "1.0 · PCIe 2.0 x4 · 20 Gb/s line rate, 2 GB/s payload", "oneWay": 20000 },
+    { "year": 2014, "label": "1.2 · PCIe 3.0 x4 · 4 GB/s payload", "oneWay": 32000 },
+    { "year": 2019, "label": "1.4 · PCIe 4.0 x4 · 8 GB/s payload", "oneWay": 64000 },
+    { "year": 2021, "label": "2.0 · PCIe 5.0 x4 · 16 GB/s payload", "oneWay": 128000 }
+  ],
+  "mentalModel": "A storage protocol with no registers to poke per command: memory queues you fill with 64-byte commands, one doorbell write, and an interrupt back - the PCI way of doing storage, rebuilt for NAND latencies.",
+  "whyInvented": "AHCI was designed for spinning disks: one 32-deep queue per port and register access per command. NAND could absorb tens of thousands of concurrent commands without latency cost, so in 2011 Intel and the storage industry specified queues as the interface itself.",
+  "coreTradeoff": "Massive parallelism with almost no lock contention, in exchange for depending wholly on PCIe (or a fabric transport) and on software sophisticated enough to manage many queues.",
+  "aiAngle": "Every fast disk next to a GPU is NVMe over PCIe x4, and NVMe over Fabrics carries the same queues across RDMA, TCP and Fibre Channel into training clusters. `nvme list` and queue depth are daily bread for AI infrastructure.",
+  "solved": "Removed the AHCI bottleneck: up to 65,535 queues of 65,536 commands each, no register access per command, and no ATA register baggage.",
+  "changed": "Made the storage interface a queue-and-doorbell memory protocol, with PRP page lists moving data instead of drive-side DMA descriptor engines.",
+  "aged": "Extremely well: 1.0 drives still work with 2.x hosts, and the spec absorbed fabrics, ZNS and key-value extensions without breaking the queue model.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "NVMe owns no PHY: it rides PCIe, so Gen 2 x4 (8b/10b), Gen 3/4 x4 and Gen 5 x4 (128b/130b) define the wire. The protocol is generation-agnostic; the bandwidth is always PCIe's." },
+    "framing": { "approach": "Fixed-length words", "summary": "Every submission is a 64-byte command and every completion a 16-byte entry; host and controller just trade head and tail indices. Payload moves separately as PCIe memory writes through PRP (page) lists named in the command." },
+    "topology": { "approach": "Point-to-point", "summary": "One controller per PCIe function, fanned out through PCIe switches. NVMe over Fabrics (2016) stretches the same queue model across RDMA, Fibre Channel and TCP to controllers across the data center; NVMe/TCP arrived with Fabrics 1.1 in 2019." },
+    "access": { "approach": "None (point-to-point)", "summary": "The host owns its submission queues and the controller owns completion queues; there is nothing to arbitrate. Contention is a PCIe switch matter, not a protocol one." },
+    "discovery": { "approach": "Config space (BDF)", "summary": "PCIe enumeration finds the controller by bus:device:function; Identify Controller and Identify Namespace then report capabilities and namespace geometry. Over fabrics, a discovery controller answers with NQN addresses instead." },
+    "flow": { "approach": "Credits", "summary": "There is no NVMe-level handshake: queue depth plus the controller's MAXCMD cap how many commands are outstanding, and PCIe link-layer credits keep the wire itself from overrunning. Fabrics transports add end-to-end flow control." },
+    "error": { "approach": "CRC + retransmit", "summary": "PCIe's data-link LCRC and hardware replay recover wire errors invisibly. NVMe finishes every command with a status code - media error, LBA out of range, invalid opcode - that software turns into retries or I/O errors." },
+    "timing": { "approach": "No guarantees", "summary": "Latency is whatever the controller and PCIe deliver; there is no bandwidth or deadline service. Interrupt coalescing trades latency for efficiency and is tunable." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Every command carries a 16-bit command ID (CID) and lives in a numbered queue pair, so thousands of streams interleave without blocking. Fabrics capsules add the queue pair ID to each message crossing the network." },
+    "software": { "approach": "Command queue (storage)", "summary": "Software builds submission queue entries in memory, writes the SQ tail doorbell register once, and receives MSI-X interrupts on completion queues - no register access per command. Linux nvme and Windows storNVMe do exactly this." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The whole transaction is three structures",
+    "rows": [
+      {
+        "name": "Submission queue entry · 64 B",
+        "fields": [
+          { "label": "Opcode · FUSE · CID", "size": "4 B", "w": 4, "role": "control" },
+          { "label": "Flags", "size": "4 B", "w": 4, "role": "control" },
+          { "label": "Metadata pointer", "size": "8 B", "w": 8, "role": "data" },
+          { "label": "PRP entry 1", "size": "8 B", "w": 8, "role": "data" },
+          { "label": "PRP entry 2", "size": "8 B", "w": 8, "role": "data" },
+          { "label": "Command-specific dwords 8-15", "size": "32 B", "w": 32, "role": "data" }
+        ]
+      },
+      {
+        "name": "Completion queue entry · 16 B",
+        "fields": [
+          { "label": "Command-specific", "size": "4 B", "w": 4, "role": "data" },
+          { "label": "Reserved", "size": "4 B", "w": 4, "role": "control" },
+          { "label": "Queue ID + head", "size": "4 B", "w": 4, "role": "id" },
+          { "label": "Status + CID", "size": "4 B", "w": 4, "role": "control" }
+        ]
+      },
+      {
+        "name": "Doorbell · one MMIO write",
+        "fields": [
+          { "label": "New submission queue tail index", "size": "4 B", "w": 4, "role": "control" }
+        ]
+      }
+    ],
+    "notes": ["PRP entries point at 4 KB memory pages, so a large transfer is a linked list of pages - no separate DMA descriptors."]
+  },
+  "tryIt": {
+    "intro": "Any modern machine with an M.2 drive can show the queue model; nvme-cli makes the identify structures readable.",
+    "steps": [
+      { "os": "windows", "title": "Confirm the bus type", "cmd": "Get-PhysicalDisk | Select-Object FriendlyName, BusType, MediaType", "expect": "`BusType NVMe` for the M.2 SSD, `MediaType SSD`." },
+      { "os": "linux", "title": "List controllers and namespaces (install nvme-cli)", "cmd": "sudo apt install -y nvme-cli && sudo nvme list", "expect": "A table with model, firmware, size and the `/dev/nvme0n1` namespace node." },
+      { "os": "linux", "title": "Read the identify controller data", "cmd": "sudo nvme id-ctrl /dev/nvme0 | grep -iE \"^vid|^mn|^fr|maxcmd|^nn\"", "expect": "`vid :` vendor, `mn :` model, `maxcmd :` the maximum in-flight commands, `nn :` namespaces - straight from the 64-byte-fetch identify structure." }
+    ]
+  },
+  "prompts": [
+    "Trace one 4 KB read end to end: SQE, doorbell write, completion entry, MSI-X interrupt.",
+    "Why are submissions 64 bytes and completions 16? What does that save over AHCI's register-per-command model?",
+    "How do PRP lists move multi-page transfers without a drive-side DMA descriptor engine?"
+  ],
+  "related": ["sata", "sas", "pcie4", "cxl", "nvmeof"],
+  "references": [
+    { "label": "NVM Express specifications", "url": "https://nvmexpress.org/developers/" },
+    { "label": "NVM Express - Wikipedia", "url": "https://en.wikipedia.org/wiki/NVM_Express" }
+  ]
+}

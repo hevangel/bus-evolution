@@ -1,0 +1,69 @@
+{
+  "id": "ibm360",
+  "name": "IBM System/360 I/O Channel",
+  "short": "IBM 360 I/O",
+  "family": "mainframe",
+  "lineage": "ibm360",
+  "core": false,
+  "year": 1964,
+  "status": "obsolete",
+  "statusNote": "Gone since the 1990s; the channel idea continues as ESCON and FICON links on IBM Z",
+  "type": "Parallel I/O channel (Bus & Tag)",
+  "width": "1 byte at a time (8 data bits + odd parity)",
+  "pins": "A channel hop is wired with heavy shielded cable pairs: a bus cable carrying one byte as 8 data bits plus odd parity, and a tag cable carrying the interlocked control lines (Select Out/In, Address Out, Service Out/In, Status In, Request In). Chained control units reach about 61 m (later 122 m), with the last unit terminated.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "daisy-chain",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 10, "peakOneWay": 36, "note": "One channel path, byte-serial over Bus & Tag; interface line rate (about 1.25 MB/s on early selector channels, up to 4.5 MB/s on late data-streaming channels)" },
+  "versions": [
+    { "year": 1964, "label": "S/360 selector channel · about 1.25 MB/s", "oneWay": 10 },
+    { "year": 1981, "label": "Data-streaming parallel channels · up to 4.5 MB/s", "oneWay": 36 }
+  ],
+  "mentalModel": "Treat I/O like a separate tiny computer running a channel program in memory, so the main CPU never waits on a spinning tape drive.",
+  "whyInvented": "Mainframe CPUs were too expensive to stall waiting for mechanical I/O. Vendors also needed one stable plug that worked across small and giant 360 models.",
+  "coreTradeoff": "Extra hardware cost and complex tag-handshake wiring, in exchange for true CPU/I/O concurrency and decade-spanning compatibility.",
+  "aiAngle": "Modern DMA engines, NVMe queues and SmartNICs are direct descendants of the channel concept: offload data movement so expensive compute stays busy.",
+  "solved": "Decoupled the CPU from slow peripherals using dedicated I/O processors (channels).",
+  "changed": "Standardized peripheral attachment across an entire family of mainframes.",
+  "aged": "Very well — the channel concept evolved into ESCON and FICON and still runs on IBM Z mainframes.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "One byte at a time on the bus cable as 8 data bits plus an odd-parity line, each signal on a conductor with a ground return inside heavy shielded cable; the tag cable carries the control lines. The byte-serial width is what let the same interface span tape drives and disk strings." },
+    "framing": { "approach": "Control-line handshake", "summary": "Tag lines open and close every operation: Address Out selects a device, Command Out starts it, and Service Out/Service In bracket each byte transferred on the bus." },
+    "topology": { "approach": "Daisy chain", "summary": "One channel port fans out through control units wired in a chain (string switching); Select Out enters the first control unit and Select In returns from the last, with every unit tapping the same bus cable." },
+    "access": { "approach": "Daisy-chain grant", "summary": "The channel initiates everything. When it polls, Select Out walks down the chain, and the highest-priority control unit holding Request In blocks the select from passing further." },
+    "discovery": { "approach": "Jumpers & switches", "summary": "Control-unit and device addresses are set by dials, jumpers or wiring on the device itself. Software sends a Sense command to learn the device's identity and status; nothing enumerates automatically." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "Every byte is qualified by the Service Out / Service In interlock, so a slow control unit simply takes longer to acknowledge and the channel waits." },
+    "error": { "approach": "Parity", "summary": "Odd parity over each byte on Bus Out and Bus In; a parity failure raises a channel check and the operation is terminated with sense codes the software can inspect." },
+    "timing": { "approach": "Asynchronous handshake", "summary": "Fully interlocked tag signalling with no common clock: an in-tag may rise only after its out-tag falls, so any mix of device speeds works over tens of meters of cable." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Address and command tags say which subchannel a byte belongs to, so a byte multiplexer can interleave bytes of many slow devices between block transfers of fast ones." },
+    "software": { "approach": "DMA", "summary": "Software builds a channel program of CCWs in memory and starts it with START SUBCHANNEL; the channel fetches the commands and moves the data itself, interrupting when done." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "title": "Select Out walks the chain of control units",
+    "nodes": [
+      { "label": "Channel", "sub": "Bus Out · Tag Out" },
+      { "label": "Control unit 1", "sub": "disk string" },
+      { "label": "Control unit 2", "sub": "tape" },
+      { "label": "Control unit 3", "sub": "printer · Select In returns" }
+    ]
+  },
+  "tryIt": {
+    "intro": "The channel is long gone from data centers, but the architecture is easy to run: open-source mainframe emulators execute channel programs exactly as the hardware did.",
+    "steps": [
+      { "os": "any", "title": "Run a mainframe channel on your PC", "do": "Install the open-source Hercules emulator from hercules-390.eu and boot one of the freely available System/370 or ESA/390 demo systems.", "expect": "Hercules device panels show channel-attached devices executing CCW channel programs — the same START I/O flow the 1964 hardware used." },
+      { "os": "any", "title": "See the cables", "do": "Look at the photographs and diagrams on Wikipedia's 'Bus and Tag' page, or IBM's GA22-6974 I/O interface manual on bitsavers.", "expect": "Thick shielded cable bundles with heavy in-line terminators: one bus cable for bytes, one tag cable for control." }
+    ]
+  },
+  "prompts": [
+    "Compare IBM 360 channel programs to modern NVMe submission/completion queues.",
+    "Why did IBM separate 'Bus' lines from 'Tag' lines instead of multiplexing them?"
+  ],
+  "related": ["unibus", "gpib", "nvme", "fchannel"],
+  "references": [
+    { "label": "Channel I/O — Wikipedia", "url": "https://en.wikipedia.org/wiki/Channel_I%2FO" },
+    { "label": "Bus and Tag — Wikipedia", "url": "https://en.wikipedia.org/wiki/Bus_and_Tag" }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "qpi",
+  "name": "Intel QPI / UPI",
+  "short": "QPI / UPI",
+  "family": "cpu",
+  "lineage": "cpu-fabric",
+  "core": false,
+  "year": 2008,
+  "status": "current",
+  "statusNote": "Lives on as UPI (2.0, up to 24 GT/s) in Intel Xeon Scalable servers",
+  "type": "Cache-coherent packetized serial fabric",
+  "width": "20 lanes per direction, packetized flits",
+  "pins": "84 signal pins per QPI link: 20 differential lane pairs in each direction plus one forwarded clock pair per direction; UPI links keep the same shape at higher rates.",
+  "domains": ["chip", "chassis"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 96000, "peakOneWay": 480000, "note": "One 20-lane direction, line rate = GT/s x 20 lanes (Intel quotes effective data after overhead: about 12.8 GB/s per direction for QPI 6.4, 48 GB/s per direction for UPI 2.0 at 24 GT/s)" },
+  "versions": [
+    { "year": 2008, "label": "QPI 4.8 GT/s · 20 lanes/direction", "oneWay": 96000 },
+    { "year": 2008, "label": "QPI 6.4 GT/s (Core i7-9xx)", "oneWay": 128000 },
+    { "year": 2011, "label": "QPI 8.0 GT/s (Sandy Bridge-EP)", "oneWay": 160000 },
+    { "year": 2013, "label": "QPI 9.6 GT/s (Ivy Bridge-EP)", "oneWay": 192000 },
+    { "year": 2017, "label": "UPI 10.4 GT/s (Skylake-SP)", "oneWay": 208000 },
+    { "year": 2021, "label": "UPI 11.2 GT/s (Ice Lake-SP)", "oneWay": 224000 },
+    { "year": 2022, "label": "UPI 2.0 · 16 GT/s (Sapphire Rapids)", "oneWay": 320000 },
+    { "year": 2023, "label": "UPI 2.0 · 20 GT/s (Emerald Rapids)", "oneWay": 400000 },
+    { "year": 2024, "label": "UPI 2.0 · 24 GT/s (Granite Rapids)", "oneWay": 480000 }
+  ],
+  "mentalModel": "PCIe-grade serial reliability upgraded with full cache coherence, so several sockets act like one shared-memory computer.",
+  "whyInvented": "When Intel moved memory controllers onto the CPU die (Nehalem), the FSB became obsolete and sockets needed a fast coherent fabric to stay in sync.",
+  "coreTradeoff": "Keeping cache coherence across sockets costs snoop traffic and added latency, but preserves the simple shared-memory programming model.",
+  "aiAngle": "Coherence across chips is exactly the problem now being extended from CPUs to GPUs and memory expanders via CXL and NVLink.",
+  "solved": "Replaced Intel's aging front-side bus once integrated memory controllers arrived.",
+  "changed": "Provided cache-coherent packetized links between multi-socket Xeon CPUs.",
+  "aged": "Well: renamed UPI, faster every generation, and still the inter-socket fabric in Intel servers.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Low-swing differential NRZ pairs, 20 lanes per direction, driven source-synchronously from a forwarded clock pair; each generation raises GT/s and tightens the equalization budget." },
+    "framing": { "approach": "Fixed-length words", "summary": "Traffic moves as 80-bit flits that assemble into typed packets (data, non-data, snoop, response); fixed flit size is what makes CRC, retry and credit accounting cheap." },
+    "topology": { "approach": "Point-to-point", "summary": "Each link joins two sockets directly; two- and four-socket systems wire the links into rings or meshes, and each hop is a private full-duplex fabric segment." },
+    "access": { "approach": "None (point-to-point)", "summary": "A link serves exactly its two ends; ordering and admission are handled by credit-based virtual networks rather than any shared-medium arbitration." },
+    "discovery": { "approach": "Firmware tables", "summary": "Links come up at a safe frequency at reset; firmware programs the final QPI/UPI frequency and maps the socket topology into ACPI SRAT/SLIT tables the OS reads." },
+    "flow": { "approach": "Credits", "summary": "Each virtual network (VNA, VN0, VN1) runs on pre-negotiated buffer credits between the two ends, so no sender can overrun a receiver's queues." },
+    "error": { "approach": "CRC + retransmit", "summary": "Link-level CRC guards every flit with flit-level retransmission on failure; lane failover routes around dead lanes and poison bits contain corrupted data instead of crashing the box." },
+    "timing": { "approach": "Common clock", "summary": "Both ends derive timing from a per-link forwarded clock (itself locked to the system reference clock); there is no clock-data-recovery from the data lanes." },
+    "tunneling": { "approach": "Virtual channels", "summary": "Message classes (DRS, NDR, NCB, NCS, RSP, SNP) map onto virtual networks so snoop traffic can never block data responses — the coherence protocol's ordering lives in this mapping." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Socket topology, NUMA distances and MSRs (via RDMSR) expose the fabric; the OS builds its NUMA policy from ACPI tables rather than enumerating a bus." }
+  },
+  "diagram": {
+    "kind": "link",
+    "title": "A coherent link between two sockets",
+    "left": { "label": "Socket 0", "sub": "CPU + integrated memory controller" },
+    "right": { "label": "Socket 1", "sub": "CPU + memory" },
+    "wires": [
+      { "label": "20 lane pairs per direction", "dir": "both", "note": "80-bit flits, typed message classes" },
+      { "label": "Forwarded clock pair per direction", "dir": "both" }
+    ]
+  },
+  "tryIt": {
+    "intro": "QPI/UPI links are invisible to ordinary drivers, but their whole purpose — multi-socket NUMA — is directly measurable from the command line.",
+    "steps": [
+      { "os": "linux", "title": "Measure the distance the link creates", "cmd": "cat /sys/devices/system/node/node*/distance", "expect": "A single socket prints `10`; two sockets print rows like `10 21 21 10` — the 21 is the extra cost of crossing the inter-socket link." },
+      { "os": "windows", "title": "Count the sockets", "cmd": "Get-CimInstance Win32_Processor | Select-Object Name, SocketDesignation", "expect": "One row per socket (for example `U3E1`); two rows on a 2-socket server means one QPI/UPI hop between them." }
+    ]
+  },
+  "prompts": [
+    "What is the difference between a 'poison bit' error containment strategy and crashing the whole server?",
+    "Why is cache coherence harder over point-to-point links than over a shared bus?"
+  ],
+  "related": ["ht", "fsb", "cxl", "nvlink"],
+  "references": [
+    { "label": "Intel QuickPath Interconnect — Wikipedia", "url": "https://en.wikipedia.org/wiki/Intel_QuickPath_Interconnect" },
+    { "label": "Intel Ultra Path Interconnect — Wikipedia", "url": "https://en.wikipedia.org/wiki/Intel_Ultra_Path_Interconnect" }
+  ]
+}

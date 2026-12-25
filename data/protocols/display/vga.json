@@ -1,0 +1,80 @@
+{
+  "id": "vga",
+  "name": "VGA (IBM analog video)",
+  "short": "VGA",
+  "family": "display",
+  "lineage": "vga",
+  "core": false,
+  "year": 1987,
+  "status": "legacy",
+  "statusNote": "Dropped from consumer PCs around 2015; still common on projectors and industrial gear",
+  "type": "Analog RGB raster link with separate sync",
+  "width": "3 analog color channels + 2 sync signals",
+  "pins": "DE-15 (three-row D-sub, often mislabeled HD-15): RGB at pins 1-3 with returns on 6-8, TTL HSYNC/VSYNC on 13/14, DDC I2C on 12 (SDA) and 15 (SCL), +5 V on 9 to power the monitor's EDID EEPROM.",
+  "domains": ["peripheral"],
+  "signaling": "analog",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 25.175, "peakOneWay": 162, "note": "Dot clock - pixels per second - from GPU to monitor; each pixel carries three continuous analog color levels. High-end cards later drove 2048x1536 at dot clocks near 390 MHz." },
+  "versions": [
+    { "year": 1987, "label": "IBM VGA · 640x480 @ 60 Hz · 25.175 MHz dot clock", "oneWay": 25.175 },
+    { "year": 1999, "label": "VESA UXGA · 1600x1200 @ 60 Hz · 162 MHz dot clock", "oneWay": 162 }
+  ],
+  "mentalModel": "Not data but light levels: three continuously driven voltages swept past the monitor in raster order, while two TTL pulses per line and per frame tell the display where the beam is.",
+  "whyInvented": "IBM's PS/2 (1987) needed color graphics integrated on the motherboard rather than a card cage of digital TTL. Driving a RAMDAC's analog output let the 4-bit-per-pixel palette address 262,144 colors, where digital wiring like EGA ran out of pins.",
+  "coreTradeoff": "A near-limitless color ramp on 15 pins and a connector that outlived every digital successor, in exchange for sync ambiguity, ghosting and no error detection whatsoever - a bad cable just looked bad.",
+  "aiAngle": "VGA survives on projectors, KVM switches and debug heads, and its idea never died: MIPI and LVDS panel links are the same raster scan digitized. EDID over I2C, born on pins 12 and 15, is still how every display introduces itself to a GPU.",
+  "solved": "Put 256-color graphics on the motherboard and made one 15-pin connector the monitor standard for 25 years.",
+  "changed": "Moved color from wire counts to a DAC per channel driven by a programmable raster: dot clock, CRTC registers, sync polarities.",
+  "aged": "Remarkably for analog: the same 15 pins carried 25 MHz to nearly 400 MHz dot clocks, and it died finally because flat panels had no CRT to please.",
+  "problems": {
+    "physical": { "approach": "Analog", "summary": "Each color is a 0.7 V full-scale voltage into 75 ohms, sampled by the monitor at the instant the dot clock implies. Nothing is quantized on the wire: 24-bit color leaves the GPU as three continuous voltages." },
+    "framing": { "approach": "Control-line handshake", "summary": "There are no frames to delimit. HSYNC ticks at the end of every scanline and VSYNC at the end of every field; the polarities of those pulses tell a multisync monitor which of the standard modes it is seeing." },
+    "topology": { "approach": "Point-to-point", "summary": "One source, one monitor, no addressing and no negotiation beyond 75-ohm termination at both ends." },
+    "access": { "approach": "None (point-to-point)", "summary": "The GPU is the only talker and the monitor cannot ask it to slow down. DDC/CI (1998) added a slow I2C command channel for monitor settings, but the video stream stays one-way." },
+    "discovery": { "approach": "Descriptors", "summary": "VESA DDC runs an I2C bus on pins 12 and 15; the monitor answers at address 0x50 with a 128-byte EDID block - timing ranges, name strings and literal descriptor records. Before DDC (1994 onward), users picked modes by hand." },
+    "flow": { "approach": "None", "summary": "The monitor draws whatever arrives at whatever rate. A mode a monitor cannot sync is a user problem, not a protocol error - you just see a rolling picture." },
+    "error": { "approach": "None", "summary": "No checksums exist anywhere in the video path. Sparkles, ghosting and color shifts were the only error report." },
+    "timing": { "approach": "Embedded clock", "summary": "No clock is sent down the cable: the monitor locks its own dot-clock PLL to HSYNC and VSYNC and samples mid-pixel by convention. The 25.175 MHz clock of 640x480 @ 60 Hz lives only inside the GPU." },
+    "tunneling": { "approach": "Tunneling", "summary": "Pins 12 and 15 carry a complete I2C bus (DDC) for EDID and monitor control - a foreign digital protocol riding beside an analog one. DVI-I (1999) later carried this same analog signal on four extra pins around its blade." },
+    "software": { "approach": "Memory-mapped registers", "summary": "Classic VGA put its framebuffer at 0xA0000 and its CRTC registers in I/O space; every mode change was software computing a dot clock and programming the CRTC. GPUs now expose scanout through a BAR, and KMS/DRM reads EDID to choose modes." }
+  },
+  "diagram": {
+    "kind": "pins",
+    "title": "DE-15: three voltages, two pulses, one I2C bus",
+    "note": "0.7 V full scale per color into 75 ohms. Pins 4 and 11 were monitor ID bits before DDC claimed 12 and 15.",
+    "pins": [
+      { "n": "1", "name": "Red, 0.7 V into 75 ohm", "role": "data" },
+      { "n": "2", "name": "Green", "role": "data" },
+      { "n": "3", "name": "Blue", "role": "data" },
+      { "n": "6-8", "name": "RGB returns (ground)", "role": "ground" },
+      { "n": "13", "name": "HSync, TTL", "role": "clock" },
+      { "n": "14", "name": "VSync, TTL", "role": "clock" },
+      { "n": "12", "name": "DDC SDA (I2C)", "role": "data" },
+      { "n": "15", "name": "DDC SCL (I2C)", "role": "clock" },
+      { "n": "9", "name": "+5 V for EDID EEPROM", "role": "power" },
+      { "n": "5, 10", "name": "ground", "role": "ground" },
+      { "n": "4, 11", "name": "ID0/ID3 (reserved)", "role": "control" }
+    ]
+  },
+  "tryIt": {
+    "intro": "Even a laptop with no VGA socket keeps the connection types in its firmware tables, and Linux names every connector the GPU has.",
+    "steps": [
+      { "os": "windows", "title": "Ask Windows how each monitor is connected", "cmd": "Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorConnectionParams | Select-Object InstanceName, VideoOutputTechnology", "expect": "`VideoOutputTechnology 0` means analog VGA; 4 = DVI, 5 = HDMI, 10 = DisplayPort external, 2147483648 = internal panel." },
+      { "os": "windows", "title": "See the raster being scanned out", "cmd": "Get-CimInstance Win32_VideoController | Select-Object Name, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate", "expect": "`CurrentHorizontalResolution 1920` - the mode the GPU is driving right now, dot clock and all." },
+      { "os": "linux", "title": "List the GPU's connectors", "cmd": "ls /sys/class/drm/", "expect": "Entries like `card0-VGA-1`, `card0-HDMI-A-1`, `card0-DP-1` - one directory per physical connector." },
+      { "os": "any", "title": "Watch a mode change with no negotiation", "do": "On a machine with a VGA port, change the screen resolution while watching the monitor.", "expect": "The picture blinks and resyncs instantly; nothing asks the monitor for permission - the GPU simply drives a new dot clock and sync polarity. DDC only tells the GPU what the monitor prefers." }
+    ]
+  },
+  "prompts": [
+    "Why can analog VGA carry 2048x1536 when a digital parallel bus with the same pin count cannot?",
+    "How does a multisync monitor identify the mode from sync polarity and rate alone?",
+    "Compare EDID over DDC with USB descriptor enumeration - what does each side learn?"
+  ],
+  "related": ["hdmi", "displayport", "i2c", "lvds"],
+  "references": [
+    { "label": "VGA connector - Wikipedia", "url": "https://en.wikipedia.org/wiki/VGA_connector" },
+    { "label": "VESA (DDC and EDID standards)", "url": "https://www.vesa.org/" }
+  ]
+}

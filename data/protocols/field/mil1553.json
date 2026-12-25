@@ -1,0 +1,97 @@
+{
+  "id": "mil1553",
+  "name": "MIL-STD-1553",
+  "short": "MIL-STD-1553",
+  "family": "field",
+  "core": false,
+  "year": 1973,
+  "status": "niche",
+  "statusNote": "Still standard on military aircraft, helicopters and spacecraft; the functional baseline has not changed since 1553B",
+  "type": "Serial, command/response, dual-redundant time-division bus",
+  "width": "20-bit words (3 sync + 16 data + odd parity); messages of 1-32 data words",
+  "pins": "No connector is defined by the standard. The bus is a 78 Ω shielded twisted pair (twinax), duplicated as bus A and bus B, terminated at both ends. Terminals attach through isolation resistors and transformer couplers on stubs up to 6.1 m (direct-coupled stubs up to 0.3 m).",
+  "domains": ["field"],
+  "signaling": "serial",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 1, "peakOneWay": 1, "note": "Whole bus, command/response: the bus controller licenses every transfer, so 1 Mb/s is shared among up to 31 remote terminals." },
+  "versions": [
+    { "year": 1973, "label": "MIL-STD-1553 · first USAF publication · 1 Mb/s Manchester II", "oneWay": 1 },
+    { "year": 1978, "label": "1553B · still the functional baseline", "oneWay": 1 },
+    { "year": 2018, "label": "1553C · functionally equivalent to 1553B", "oneWay": 1 }
+  ],
+  "mentalModel": "A military briefing where only the bus controller may call on speakers: every word is 20 bits with its own sync and parity, the controller issues commands, exactly one terminal answers within microseconds, and a bus monitor takes notes nobody reads until something goes wrong.",
+  "whyInvented": "By the late 1960s a fighter needed hundreds of dedicated analog wires between avionics boxes. Drafted with the SAE and first published by the U.S. Air Force in 1973, MIL-STD-1553 defined one weight-saving digital time-division bus; the F-16 was its first fleet user, and 1553A (1975) made it tri-service.",
+  "coreTradeoff": "Extreme reliability - dual redundancy, transformer isolation, strict timing - and rock-stable interoperability across decades, paid for with 1 Mb/s, a single-controller architecture, and transfers of at most 32 words per message.",
+  "aiAngle": "1553 still flies in every new military aircraft and many satellites, and its ecosystem (PCIe bus-controller cards, bus monitors, open log formats) is the classic case of debugging a bus you cannot physically tap - software simulators and recorded bus logs are how the work gets done.",
+  "solved": "Replaced hundreds of dedicated analog wires in aircraft with one standardized, redundant digital data bus.",
+  "changed": "Standardized command/response time-division multiplexing built from three fixed 20-bit word types, with a bus monitor that witnesses every transfer.",
+  "aged": "Frozen in amber, on purpose: 1553B from 1978 remains the baseline (1553C, 2018, changed nothing functional), and new avionics designs still speak it.",
+  "problems": {
+    "physical": { "approach": "Serial differential (NRZ)", "summary": "Manchester II biphase at 1 Mb/s on a 78 Ω shielded twisted pair, duplicated on bus A and bus B: the mid-bit transition carries the clock, so the signal has no DC buildup. Transmitters drive 18-27 V peak-to-peak through isolation transformers; a terminal answers on whichever bus it was addressed on." },
+    "framing": { "approach": "Fixed-length words", "summary": "Everything is a 20-bit word: a 3-bit sync pattern (one shape for command/status words, another for data words), 16 payload bits, odd parity. Words string into messages; at least 4 µs of silence separates messages so every terminal can reset." },
+    "topology": { "approach": "Multidrop", "summary": "Up to 31 remote terminals plus the bus controller tap both redundant buses through stubs; address 31 means broadcast. A bus monitor listens on both buses but is explicitly forbidden from transmitting." },
+    "access": { "approach": "Master–slave", "summary": "The bus controller initiates every message - even RT-to-RT transfers, which take two commands. Remote terminals answer with status and data only when commanded, within a **4-12 µs response window**; the controller role can be handed over by mode command." },
+    "discovery": { "approach": "None (hardwired)", "summary": "Terminal addresses are strapped into each RT with five hardware address lines, and the meaning of each subaddress is fixed in the aircraft's interface control document. Mode codes (including self-test) exist; enumeration does not." },
+    "flow": { "approach": "Stop-and-wait / ACK", "summary": "Every commanded transfer ends with a status word - the acknowledgement - and the controller waits out the 4-12 µs window before the next command. The command word announces the word count, so buffers can never overflow." },
+    "error": { "approach": "Parity", "summary": "One odd parity bit per word, plus Manchester coding that self-checks (a missing mid-bit transition is an error). A bad message sets the Message Error status bit; recovery is the controller retrying, since there is no CRC and no retransmit below that." },
+    "timing": { "approach": "Periodic (isochronous)", "summary": "The controller runs a minor-frame schedule that repeats every major frame, giving each message a fixed period and a bounded worst-case latency. Response windows and word timing are absolute, never negotiated." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Each command word addresses a terminal plus a subaddress (a data stream) or a mode code, and the word count tags payload length. What subaddresses mean is layered above: SAE standards and MIL-STD-1760 weapon interfaces define whole vocabularies on the same words." },
+    "software": { "approach": "Application library", "summary": "Applications drive 1553 cards through vendor libraries: the program builds a list of message descriptors, the card's bus-controller engine executes the schedule in hardware, and monitor mode time-stamps every word into a log. Simulators let software run against a virtual bus." }
+  },
+  "diagram": {
+    "kind": "packet",
+    "title": "The three 20-bit word types: command, data, status",
+    "rows": [
+      {
+        "name": "Command word (sent by the bus controller)",
+        "fields": [
+          { "label": "Sync", "size": "3 bits", "w": 3, "role": "timing" },
+          { "label": "RT address", "size": "5 bits", "w": 5, "role": "addr" },
+          { "label": "T/R", "size": "1 bit", "w": 1, "role": "control" },
+          { "label": "Subaddress / mode", "size": "5 bits", "w": 5, "role": "addr" },
+          { "label": "Word count / mode code", "size": "5 bits", "w": 5, "role": "control" },
+          { "label": "Parity", "size": "1 bit (odd)", "w": 1, "role": "error" }
+        ]
+      },
+      {
+        "name": "Data word",
+        "fields": [
+          { "label": "Sync", "size": "3 bits", "w": 3, "role": "timing" },
+          { "label": "Data", "size": "16 bits", "w": 16, "role": "data" },
+          { "label": "Parity", "size": "1 bit (odd)", "w": 1, "role": "error" }
+        ]
+      },
+      {
+        "name": "Status word (sent by the remote terminal)",
+        "fields": [
+          { "label": "Sync", "size": "3 bits", "w": 3, "role": "timing" },
+          { "label": "RT address", "size": "5 bits", "w": 5, "role": "id" },
+          { "label": "Status bits", "size": "11 bits", "w": 11, "role": "control" },
+          { "label": "Parity", "size": "1 bit (odd)", "w": 1, "role": "error" }
+        ]
+      }
+    ],
+    "notes": ["Command/status words use a high-low-high sync pattern; data words use low-high-low, so a receiver can tell the word type before decoding it."]
+  },
+  "tryIt": {
+    "intro": "You will not find 1553 wiring on a desk, but the standard is public and its word formats are documented in free vendor tutorials.",
+    "steps": [
+      { "os": "any", "title": "Read the word formats from a vendor tutorial", "do": "Open Holt Integrated Circuits' MIL-STD-1553 tutorial (holtic.com) or AIM Online's equivalent and read the message-formats section.", "expect": "The command, data and status word drawings with sync patterns, RT address, T/R bit and parity - exactly the three rows shown above." },
+      { "os": "any", "title": "Download the actual standard", "do": "Search the U.S. Defense Logistics Agency's ASSIST Quick Search for MIL-STD-1553B and download the public PDF.", "expect": "The 1978 baseline text with its change notices, including the coupling diagrams and the response-time requirements." },
+      { "os": "windows", "title": "Check for avionics interfaces", "cmd": "Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match '1553|MIL-STD|Abaco|DDC|AIM'", "expect": "Almost certainly nothing - 1553 interfaces live on PCIe/PMC cards in avionics benches, which is why simulators and recorded logs are the usual way in." }
+    ]
+  },
+  "prompts": [
+    "Why does 1553 use a 3-bit sync pattern instead of a start bit - and why two different sync patterns?",
+    "Walk through an RT-to-RT transfer: who transmits what, in what order, on which bus?",
+    "How did the 1553 bus monitor become the conceptual ancestor of packet capture?"
+  ],
+  "related": ["arinc429", "can", "rs485", "ethernet", "spacewire", "timecode"],
+  "references": [
+    { "label": "MIL-STD-1553 - Wikipedia", "url": "https://en.wikipedia.org/wiki/MIL-STD-1553" },
+    { "label": "Holt: MIL-STD-1553 tutorial", "url": "https://www.holtic.com/holt-mil-std-1553-tutorial" },
+    { "label": "ESA: MIL-STD-1553 overview", "url": "https://www.esa.int/articles/mil-std-1553" }
+  ]
+}

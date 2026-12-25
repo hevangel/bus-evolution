@@ -1,0 +1,75 @@
+{
+  "id": "fsb",
+  "name": "FSB (Front-Side Bus)",
+  "short": "FSB",
+  "family": "cpu",
+  "lineage": "cpu-fabric",
+  "core": false,
+  "year": 1993,
+  "status": "obsolete",
+  "statusNote": "Replaced from 2008 by integrated memory controllers plus point-to-point links (QPI/UPI, DMI)",
+  "type": "Shared parallel CPU-to-Northbridge bus",
+  "width": "64-bit data, 32-36 bit address",
+  "pins": "Hundreds of dedicated socket pins: 64 data lines, 32-36 address lines, ADS#/DBSY#/DRDY#/TRDY# control, AP/DP parity lines, BREQ#/BPRI# arbitration, differential BCLK and data strobes.",
+  "domains": ["chassis"],
+  "signaling": "parallel",
+  "media": ["copper"],
+  "topology": "multidrop",
+  "duplex": "half",
+  "bandwidth": { "introOneWay": 4224, "peakOneWay": 102400, "note": "Whole shared 64-bit data bus, one transaction phase at a time; line rate = data transfers per second x 64 bits (66 MT/s on the 1993 Pentium, up to 1600 MT/s quad-pumped on 2007 Xeons)" },
+  "versions": [
+    { "year": 1993, "label": "Pentium · 64-bit @ 66 MT/s", "oneWay": 4224 },
+    { "year": 1998, "label": "Pentium II · 100 MT/s", "oneWay": 6400 },
+    { "year": 2000, "label": "Pentium 4 · quad-pumped 400 MT/s", "oneWay": 25600 },
+    { "year": 2003, "label": "800 MT/s", "oneWay": 51200 },
+    { "year": 2006, "label": "1066 MT/s", "oneWay": 68224 },
+    { "year": 2007, "label": "1333 MT/s", "oneWay": 85312 },
+    { "year": 2007, "label": "1600 MT/s (Xeon 7300 / Caneland)", "oneWay": 102400 }
+  ],
+  "mentalModel": "A single town square where every CPU core had to broadcast its cache-coherence snoops and wait its turn just to reach RAM.",
+  "whyInvented": "For years, putting the memory controller in a separate Northbridge chip kept CPUs smaller and cheaper while everyone shared one 64-bit pipe.",
+  "coreTradeoff": "Cheap single-socket boards, in exchange for scaling collapse the moment multi-core and multi-socket servers demanded memory bandwidth.",
+  "aiAngle": "Every NUMA and memory-bandwidth bottleneck you hear about in LLM serving traces back to why the FSB died and integrated memory controllers won.",
+  "solved": "Connected the CPU to the Northbridge chipset (memory controller and graphics) over one standardized 64-bit pipe.",
+  "changed": "Scaled for 15 years by double- and quad-pumping the data lines instead of widening them.",
+  "aged": "Slowly then suddenly: it carried Pentiums to Core 2s, then choked as multi-core CPUs all fought over one shared bus.",
+  "problems": {
+    "physical": { "approach": "Parallel single-ended", "summary": "GTL+/AGTL+ single-ended signalling with stub-series termination: dozens of shared lines with reflected-wave timing, which is why trace length and slot count dominated board design." },
+    "framing": { "approach": "Control-line handshake", "summary": "ADS# opens a request phase carrying address and attributes; DBSY# qualifies the data phase and DRDY# marks each valid data beat until the transfer completes." },
+    "topology": { "approach": "Multidrop", "summary": "All agents (one or two CPU sockets, the Northbridge) tap the same wires and every transaction is broadcast, so snoops are free but bandwidth is not." },
+    "access": { "approach": "Central arbiter", "summary": "Agents arbitrate with shared BREQ# lines; BPRI# marks the priority agent (normally the Northbridge), which decides the next owner of the bus — there is no per-agent grant wiring." },
+    "discovery": { "approach": "Firmware tables", "summary": "The topology is fixed hardware: CPUID and motherboard straps tell firmware what is attached, and BIOS programs clock ratios and MSRs before the OS boots. Nothing enumerates at runtime." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "TRDY# says when the target can accept data and DRDY# qualifies each data beat; the target can also defer or retry a transaction rather than stall the bus." },
+    "error": { "approach": "Parity", "summary": "Address parity (AP) and data parity (DP) catch single-bit errors and raise IERR#/MCERR#; server chipsets add ECC over memory, with the Machine Check Architecture reporting fatal events." },
+    "timing": { "approach": "Common clock", "summary": "Address and control signals sample on the shared BCLK (100-400 MHz base), while the Pentium 4 generations added source-synchronous data strobes so data could run at four transfers per clock." },
+    "tunneling": { "approach": "Addresses & tags", "summary": "Request-phase attribute bits tag each transaction as memory, I/O, or a snoop/response, and say whether it is posted, so one bus carries data traffic and coherence messages together." },
+    "software": { "approach": "Memory-mapped registers", "summary": "RAM and device MMIO live in one physical address space the Northbridge routes; MSRs reached by RDMSR/WRMSR configure the CPU side of the bus." }
+  },
+  "diagram": {
+    "kind": "bus",
+    "title": "One broadcast bus between CPUs and the Northbridge",
+    "ends": ["CPU socket(s)", "Northbridge"],
+    "label": "GTL+ FSB · A[35:3] · D[63:0] · ADS#/DBSY#/DRDY#/TRDY# · BCLK",
+    "nodes": [
+      { "label": "Socket 0", "sub": "CPU agent" },
+      { "label": "Socket 1", "sub": "CPU agent (MP systems)" },
+      { "label": "Northbridge", "sub": "arbiter + memory controller" },
+      { "label": "PCI/graphics", "sub": "behind the bridge" }
+    ]
+  },
+  "tryIt": {
+    "intro": "The FSB is gone from new silicon, but its base clock still runs inside every PC and the bridge it fed is still listed by the OS.",
+    "steps": [
+      { "os": "any", "title": "Find the BCLK", "do": "Open a desktop PC's UEFI/BIOS setup screen and look for 'BCLK' or 'base clock' under overclocking or system clocks.", "expect": "A value around 100 MHz — the same reference clock the FSB generations multiplied into 400-1600 MT/s data rates." },
+      { "os": "linux", "title": "See the former Northbridge", "cmd": "lspci -nn | grep -i bridge", "expect": "`00:00.0 Host bridge: Intel Corporation ...` — the chip that once owned memory arbitration now lives inside the CPU package." }
+    ]
+  },
+  "prompts": [
+    "Why does broadcast cache snooping over a shared FSB stop scaling as core counts grow?",
+    "What happened to system latency when memory controllers moved onto the CPU die?"
+  ],
+  "related": ["ht", "qpi", "ddr", "pcie1"],
+  "references": [
+    { "label": "Front-side bus — Wikipedia", "url": "https://en.wikipedia.org/wiki/Front-side_bus" }
+  ]
+}

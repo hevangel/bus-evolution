@@ -1,0 +1,79 @@
+{
+  "id": "dialup",
+  "name": "Dial-up modem (Bell 103 to V.90)",
+  "short": "Dial-up",
+  "family": "telecom",
+  "lineage": "dialup",
+  "core": false,
+  "year": 1962,
+  "status": "legacy",
+  "statusNote": "Gone from most homes; still runs fax machines, dial backup and some rural lines",
+  "type": "Analog modem pair modulating data into a 3.1 kHz telephone voice channel",
+  "width": "One 2-wire voice channel per call, passing roughly 300-3,400 Hz",
+  "pins": "RJ-11 line jack (inner pair) to the local loop. RS-232 DE-9 or DB-25 to the computer, carrying TXD, RXD, DTR, DSR, RTS, CTS, DCD and RI. V.90 changed none of this: the modem still looks like a serial DCE.",
+  "domains": ["wan"],
+  "signaling": "analog",
+  "media": ["copper"],
+  "topology": "point-to-point",
+  "duplex": "full",
+  "bandwidth": { "introOneWay": 0.0003, "peakOneWay": 0.056, "note": "Downstream rate of a full-duplex modem call to an ISP. Through V.34+ the two directions were equal; the V.90 rung is asymmetric — 56 kb/s down, 33.6 kb/s up — because the upstream still passes a codec. Compression (V.42bis/MNP-5) is not counted. Years are when the standard was published or the service introduced" },
+  "versions": [
+    { "year": 1962, "label": "Bell 103 · 300 bit/s", "oneWay": 0.0003 },
+    { "year": 1980, "label": "V.22 · 1.2 kb/s", "oneWay": 0.0012 },
+    { "year": 1984, "label": "V.22bis · 2.4 kb/s", "oneWay": 0.0024 },
+    { "year": 1984, "label": "V.32 · 9.6 kb/s", "oneWay": 0.0096 },
+    { "year": 1991, "label": "V.32bis · 14.4 kb/s", "oneWay": 0.0144 },
+    { "year": 1994, "label": "V.34 · 28.8 kb/s", "oneWay": 0.0288 },
+    { "year": 1996, "label": "V.34+ · 33.6 kb/s", "oneWay": 0.0336 },
+    { "year": 1998, "label": "V.90 · 56 kb/s", "oneWay": 0.056, "asymmetric": true }
+  ],
+  "mentalModel": "A modulated telephone call: two modems sing tones at each other over the same 3.1 kHz channel built for voice, packing more bits into each symbol up to the channel's Shannon limit — and then V.90 jumps past it by stopping at the telephone network's digital edge.",
+  "whyInvented": "Bell needed computers to talk over ordinary phone plant, first for SAGE radar sites (the 110 bit/s Bell 101 dataset, 1958). The Bell 103 (introduced 1962) put full-duplex 300 bit/s on any line, and every later V-series recommendation squeezed the same voice channel harder.",
+  "coreTradeoff": "It runs on any telephone line anywhere in the world, but the 3.1 kHz voice channel caps analog signalling near 35 kb/s; getting 56 kb/s requires the ISP's end to be digital on the telco side, and it only works downstream.",
+  "aiAngle": "The V.90 handshake is a compact masterclass in channel measurement — probing, equalizer training, echo cancellation and rate negotiation that radio modems still imitate. The Hayes AT command set from 1981 still drives today's LTE and satellite terminals.",
+  "solved": "Let any computer reach any other over the world's existing telephone wiring, one call at a time.",
+  "changed": "Made data a mass-market utility: one universal dial number, in-band AT control, and a modem that dials and answers itself.",
+  "aged": "Badly: broadband displaced it within a decade of V.90, but its habits — PPP sessions, AT commands, fallback rate negotiation — survive inside every cellular modem.",
+  "problems": {
+    "physical": { "approach": "Modulated analog channel", "summary": "FSK first: Bell 103 sends 1,070/1,270 Hz (originate) against 2,025/2,225 Hz (answer), so both directions run at once. V.22 moved to QPSK, V.22bis and V.32 to QAM, V.34 to trellis-coded QAM with echo cancellation, filling the 300-3,400 Hz the channel passes. V.90 downstream is not analog at all: the ISP modem dictates exact mu-law codec symbols for the one DAC at your central office to play." },
+    "framing": { "approach": "Start & stop bits", "summary": "The serial port delivers 10-bit asynchronous characters (start bit, 8 data, stop bit); the modem strips them and ships a synchronous scrambled bit stream over the line. Error-correcting modes wrap the stream in LAPM (V.42) frames: HDLC flags, address, control and a CRC." },
+    "topology": { "approach": "Point-to-point", "summary": "Exactly two modems share one call, and the PSTN's switches build the path before the handshake starts. The V.90 asymmetry comes from where the call lands: the ISP terminates on digital T1/PRI lines, the home modem on an analog local loop." },
+    "access": { "approach": "None (point-to-point)", "summary": "Once established, the call is a dedicated circuit; the telephone network arbitrates by connecting exactly one caller to one modem-bank port. Carrier Detect on the serial port tells the DTE that the far end answered." },
+    "discovery": { "approach": "Link training", "summary": "The handshake discovers everything: the 2,100 Hz answer tone (phase-reversed ANSam under V.8) disables the network's echo cancellers, V.8/V.8bis exchange capability menus, V.34 probes the channel with test tones to train its equalizer and pick a rate, and V.90 measures the whole digital path (Digital Impairment Learning) before committing." },
+    "flow": { "approach": "Ready / wait-state handshake", "summary": "Between computer and modem, RS-232 RTS/CTS (or XON/XOFF) paces the byte stream. Across the line, V.42 LAPM runs a sliding window over frames and signals the sender to slow down when buffers fill." },
+    "error": { "approach": "CRC + retransmit", "summary": "A raw modem link ships unprotected bits — one error and your download is garbage. V.42 (LAPM, ITU 1990; the proprietary MNP-4 before it) wraps data in frames with a CRC-16 and resends damaged ones automatically. V.42bis (or MNP-5) then compresses the corrected stream as a separate layer." },
+    "timing": { "approach": "Embedded clock", "summary": "The DTE side is asynchronous start-stop, no clock. Inside the call the receiver recovers the symbol clock from the carrier and trains an adaptive equalizer on a scrambled pattern; end-to-end delay is whatever the PSTN gives you." },
+    "tunneling": { "approach": "None", "summary": "One byte stream, one purpose: whatever PPP or a terminal session puts on the line. Control shares the link in-band — AT commands in command mode, then the +++ escape sequence to switch back — and V.42bis compresses rather than multiplexes." },
+    "software": { "approach": "Port I/O", "summary": "The modem is a UART at COM1 (I/O port 0x3F8 on the first PC). A driver or chat script sends AT commands (ATDT to dial), watches for CONNECT, then the port carries raw PPP bytes. Late-1990s winmodems cut cost by moving the DSP into host software." }
+  },
+  "diagram": {
+    "kind": "chain",
+    "title": "The V.90 path: analog at the ends, digital in the middle",
+    "nodes": [
+      { "label": "Home PC", "sub": "RS-232 serial port" },
+      { "label": "Home modem", "sub": "analog V.34 upstream" },
+      { "label": "Local loop", "sub": "2-wire, 300-3,400 Hz" },
+      { "label": "Central office codec", "sub": "the only ADC: mu-law at 8 kHz" },
+      { "label": "Digital PSTN", "sub": "64 kb/s DS0s end to end" },
+      { "label": "ISP modem bank", "sub": "digital T1/PRI: no second codec" }
+    ]
+  },
+  "tryIt": {
+    "intro": "No dial tone left to hear on most desks, but the handshake is recorded and analyzed in public, and the modem's interface is still in every Windows install.",
+    "steps": [
+      { "os": "windows", "title": "Ask Windows for modems and serial ports", "cmd": "Get-PnpDevice -PresentOnly | Where-Object { $_.Class -match 'Modem|Ports' } | Format-Table Status, Class, FriendlyName", "expect": "A machine with a dial-up modem lists a `Modem` class entry such as `Standard 33600 bps Modem`. This machine has none: the query returns a single row, `OK  Ports  Communications Port (COM1)` — a serial-port stub with no modem behind it. On a machine with neither, the table comes back empty." },
+      { "os": "any", "title": "Listen to a 56k handshake with a map", "do": "Find a recording of a V.90 dial-up handshake (search 'dial up modem sound'), open Windytan's annotated spectrogram at https://www.windytan.com/2012/11/the-sound-of-dialup-pictured.html and follow along phase by phase.", "expect": "You hear DTMF dial tones, then the far modem's 2,100 Hz answer tone, short V.8bis chirps like a morse conversation, the repeated 'boing' of V.34 probing sweeps, and finally a flat hiss of scrambled data that means the call is up." }
+    ]
+  },
+  "prompts": [
+    "Why is V.90 limited to 56 kb/s downstream and 33.6 upstream when the phone network's core carries 64 kb/s per call?",
+    "How do V.34's probing and training compare with the initialization of a modern cable or DSL modem?",
+    "Why did V.42bis sometimes make a 28.8 kb/s modem feel faster than a 33.6 one running without it?"
+  ],
+  "related": ["ppp", "isdn", "uart", "dsl"],
+  "references": [
+    { "label": "Modem — Wikipedia (history table of dial-up speeds)", "url": "https://en.wikipedia.org/wiki/Modem" },
+    { "label": "ITU-T V.90 recommendation (56,000 bit/s downstream, 33,600 upstream)", "url": "https://www.itu.int/rec/T-REC-V.90" },
+    { "label": "Bell 103 — Wikipedia", "url": "https://en.wikipedia.org/wiki/Bell_103_modem" }
+  ]
+}
